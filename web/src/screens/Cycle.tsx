@@ -90,12 +90,14 @@ export function Cycle() {
             <Strip last={cycle.last_start} average={cycle.average_cycle_days ?? 28} />
             <div className="row small" style={{ marginTop: 12, gap: 14 }}>
               <span className="row" style={{ gap: 6 }}>
-                <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--accent)' }} /> Period
+                <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--accent)' }} /> {t.periodLegend}
               </span>
               <span className="row" style={{ gap: 6 }}>
-                <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--blue)' }} /> Fertile window
+                <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--blue)' }} /> {t.fertileLegend}
               </span>
-              <span className="muted">Avg {cycle.average_cycle_days} days</span>
+              <span className="muted">
+                {t.average} {cycle.average_cycle_days}
+              </span>
             </div>
           </>
         ) : (
@@ -119,7 +121,7 @@ export function Cycle() {
       <div className="box col">
         <label className="row">
           <span className="grow small" style={{ fontWeight: 600 }}>
-            Start date
+            {t.startDate}
           </span>
           <input type="date" value={date} max={todayIso()} onChange={(event) => setDate(event.target.value)} />
         </label>
@@ -132,18 +134,18 @@ export function Cycle() {
         </div>
         <label className="col" style={{ gap: 6 }}>
           <span className="small" style={{ fontWeight: 600 }}>
-            Pain {pain}/10
+            {t.pain} {pain}/10
           </span>
           <input type="range" min={0} max={10} value={pain} onChange={(event) => setPain(Number(event.target.value))} />
         </label>
         <button className="pill block" onClick={save}>
-          <Droplet size={18} /> Save
+          <Droplet size={18} /> {t.save}
         </button>
       </div>
 
       {home && home.periods.length > 0 && (
         <>
-          <div className="section-title">History</div>
+          <div className="section-title">{t.history}</div>
           <div className="box">
             {home.periods.map((p) => (
               <div key={p.id} className="list-item">
