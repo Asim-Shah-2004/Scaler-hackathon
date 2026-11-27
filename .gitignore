@@ -17,3 +17,4 @@ web/android/local.properties
 *.jks
 .DS_Store
 release/
+*.egg-info/
