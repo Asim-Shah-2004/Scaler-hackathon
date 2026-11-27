@@ -12,7 +12,13 @@ class Language:
 LANGUAGES: dict[str, Language] = {
     lang.code: lang
     for lang in (
-        Language("hi-IN", "Hindi", "हिन्दी", "simple everyday Hindi written only in Devanagari script, even when she types in Roman letters; common English words like doctor, test, period are fine in Devanagari"),
+        Language(
+            "hi-IN",
+            "Hindi",
+            "हिन्दी",
+            "simple everyday Hindi written only in Devanagari script, even when she types in Roman letters; "
+            "common English words like doctor, test, period are fine in Devanagari",
+        ),
         Language("en-IN", "English", "English", "simple Indian English"),
         Language("mr-IN", "Marathi", "मराठी", "simple everyday Marathi written only in Devanagari script"),
         Language("bn-IN", "Bengali", "বাংলা", "simple everyday Bengali in Bengali script"),
