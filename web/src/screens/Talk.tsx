@@ -60,7 +60,7 @@ export function Talk() {
 
   const keysMissing = config && !config.voice.assistant
   return (
-    <div className="talk">
+    <div className="talk" role="dialog" aria-modal="true" aria-label="Talk to Sakhi">
       <div className="talk-panel">
         <div className="talk-head">
           <button className="round-btn" onClick={close} aria-label="Close">
@@ -83,7 +83,7 @@ export function Talk() {
             {convo.handsFree ? <Ear size={19} /> : <EarOff size={19} />}
           </button>
         </div>
-        <div className="talk-log" ref={logRef}>
+        <div className="talk-log" ref={logRef} aria-live="polite" aria-relevant="additions">
           {keysMissing && <div className="bubble notice">AI {t.keyNotSet} (GROQ_API_KEYS)</div>}
           {convo.items.every((item) => item.kind === 'past') && (
             <div className="col" style={{ marginTop: 18 }}>
