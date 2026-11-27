@@ -78,3 +78,13 @@ def test_slot_fallback_when_none(monkeypatch, api):
     card = book(api, headers)
     confirmed = api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers).json()
     assert confirmed["result"] == {"error": "no_slot"}
+
+
+def test_queue_shows_latest_patient_profile(api):
+    patient = api.login("9876543210")
+    api.c.groq.replies.append(reply("कॉल करवा देती हूँ।", {"type": "request_callback", "reason": "report"}))
+    card = next(e["card"] for e in api.turn(patient, text="call me") if e["type"] == "card")
+    api.client.post(f"/v1/cards/{card['id']}/confirm", headers=patient)
+    api.client.patch("/v1/me", json={"name": "Meena", "city": "Indore"}, headers=patient)
+    task = api.client.get("/v1/coordinator/tasks", headers=api.login("9000000001")).json()["tasks"][0]
+    assert task["patient"]["name"] == "Meena" and task["patient"]["city"] == "Indore"
