@@ -32,3 +32,6 @@ def api() -> Iterator[Api]:
     app = create_app(c.settings, c)
     with TestClient(app) as client:
         yield Api(client, c)
+
+
+pytest_plugins = ["tests.http_mock"]
