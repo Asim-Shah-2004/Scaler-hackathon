@@ -1,0 +1,34 @@
+import json
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from tests import fakes
+
+
+class Api:
+    def __init__(self, client: TestClient, c: fakes.Container) -> None:
+        self.client = client
+        self.c = c
+
+    def login(self, phone: str = "+919876543210") -> dict[str, str]:
+        response = self.client.post("/v1/auth/demo", json={"phone": phone, "code": "123456"})
+        assert response.status_code == 200, response.text
+        return {"Authorization": f"Bearer {response.json()['token']}"}
+
+    def turn(self, headers: dict[str, str], text: str | None = None, audio: bytes | None = None) -> list[dict]:
+        files = {"audio": ("a.webm", audio, "audio/webm")} if audio else None
+        data = {"language": "hi-IN", **({"text": text} if text else {})}
+        response = self.client.post("/v1/voice/turn", data=data, files=files, headers=headers)
+        assert response.status_code == 200, response.text
+        return [json.loads(line) for line in response.text.splitlines()]
+
+
+@pytest.fixture
+def api() -> Iterator[Api]:
+    c = fakes.container()
+    app = create_app(c.settings, c)
+    with TestClient(app) as client:
+        yield Api(client, c)
