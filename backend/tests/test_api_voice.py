@@ -1,0 +1,71 @@
+import json
+
+CONCERN = (
+    "मैंने समझा, आपको पीरियड्स में बहुत दर्द है। क्या मैं इसे सेव करूँ?\n###\n"
+    + json.dumps({"actions": [
+        {"type": "log_concern", "summary": "Painful periods", "symptoms": ["pain"], "severity": 4,
+         "specialty": "gynaecology"},
+        {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
+    ]})
+)
+
+
+def types(events):
+    return [event["type"] for event in events]
+
+
+def test_audio_turn_streams_transcript_text_audio_cards(api):
+    api.c.groq.replies.append(CONCERN)
+    headers = api.login()
+    events = api.turn(headers, audio=b"\x1a\x45\xdf\xa3fake")
+    assert events[0] == {"type": "transcript", "text": "मुझे बहुत दर्द है", "ms": events[0]["ms"]}
+    assert types(events).count("card") == 2
+    assert "audio" in types(events) and events[-1]["type"] == "done"
+    texts = [e["text"] for e in events if e["type"] == "text"]
+    assert all("###" not in t for t in texts)
+
+
+def test_yes_confirms_pending_card_without_model(api):
+    api.c.groq.replies.append(CONCERN)
+    headers = api.login()
+    api.turn(headers, text="periods mein dard")
+    events = api.turn(headers, text="हाँ")
+    confirmed = [e["card"] for e in events if e["type"] == "card"]
+    assert confirmed and confirmed[0]["status"] == "confirmed"
+    assert len(api.c.groq.payloads) == 1
+    home = api.client.get("/v1/home", headers=headers).json()
+    assert home["care"]["open_requests"] == 1
+
+
+def test_emergency_is_raised_before_model(api):
+    api.c.groq.replies.append('कृपया 108 पर कॉल करें।\n###\n{"actions":[{"type":"emergency","reason":"x"}]}')
+    headers = api.login()
+    events = api.turn(headers, text="I am pregnant and bleeding heavily")
+    cards = [e["card"] for e in events if e["type"] == "card"]
+    assert types(events)[1] == "card" and len(cards) == 1
+    assert cards[0]["helplines"][0]["number"] in {"102", "108"}
+
+
+def test_profile_update_applies_immediately(api):
+    api.c.groq.replies.append(
+        'नमस्ते सुनीता।\n###\n{"actions":[{"type":"update_profile","name":"Sunita","city":"Pune","age":29}]}'
+    )
+    headers = api.login()
+    events = api.turn(headers, text="mera naam Sunita hai, Pune")
+    assert {"type": "profile", "profile": {"name": "Sunita", "age": 29, "city": "Pune"}} in events
+    assert api.client.get("/v1/me", headers=headers).json()["city"] == "Pune"
+
+
+def test_prompt_contains_pending_cards_and_language(api):
+    api.c.groq.replies += [CONCERN, "ठीक है।\n###\n{\"actions\":[]}"]
+    headers = api.login()
+    api.turn(headers, text="dard")
+    api.turn(headers, text="kal subah appointment chahiye")
+    system = api.c.groq.payloads[1]["messages"][0]["content"]
+    assert "Reply only in Hindi" in system and "pending_cards" in system and "crd_" in system
+
+
+def test_turn_requires_input(api):
+    headers = api.login()
+    response = api.client.post("/v1/voice/turn", data={"language": "hi-IN"}, headers=headers)
+    assert response.status_code == 422
