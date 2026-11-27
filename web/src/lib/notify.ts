@@ -21,15 +21,20 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean): P
   if (permission.display !== 'granted') return
   const pending = await LocalNotifications.getPending()
   if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications })
+  const now = Date.now()
   const notifications = reminders.flatMap((reminder) =>
-    reminder.times.map((time, index) => {
+    reminder.times.flatMap((time, index) => {
       const [hour, minute] = time.split(':').map(Number)
-      return {
-        id: idFor(reminder, index),
-        title: reminderTitle(reminder, discreet),
-        body: discreet ? 'Open the app to see it' : 'Tap to open CARE RELAY',
-        schedule: { on: { hour, minute }, allowWhileIdle: true },
-      }
+      const at = reminder.on ? new Date(`${reminder.on}T${time}:00`) : null
+      if (at && at.getTime() <= now) return []
+      return [
+        {
+          id: idFor(reminder, index),
+          title: reminderTitle(reminder, discreet),
+          body: discreet ? 'Open the app to see it' : 'Tap to open CARE RELAY',
+          schedule: at ? { at, allowWhileIdle: true } : { on: { hour, minute }, allowWhileIdle: true },
+        },
+      ]
     }),
   )
   if (notifications.length) await LocalNotifications.schedule({ notifications })
