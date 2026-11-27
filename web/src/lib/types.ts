@@ -1,0 +1,169 @@
+export type Role = 'patient' | 'coordinator'
+
+export interface Profile {
+  id: string
+  role: Role
+  phone: string
+  name?: string | null
+  age?: number | null
+  city?: string | null
+  lat?: number | null
+  lon?: number | null
+  language?: string | null
+  pregnant?: boolean | null
+  due_date?: string | null
+  discreet?: boolean | null
+  onboarded?: boolean | null
+}
+
+export interface Facility {
+  id: string
+  name: string
+  city: string
+  kind: string
+  phone: string
+  specialties: string[]
+  teleconsult: boolean
+  distance_km: number | null
+}
+
+export interface Helpline {
+  number: string
+  label: string
+}
+
+export type CardType =
+  | 'concern'
+  | 'appointment'
+  | 'reminder'
+  | 'period'
+  | 'barrier'
+  | 'callback'
+  | 'referral'
+  | 'info'
+  | 'emergency'
+  | 'profile'
+
+export interface Card {
+  id: string
+  type: CardType
+  status: 'proposed' | 'confirmed' | 'dismissed' | 'done'
+  needs_confirm: boolean
+  title: string
+  lines: { k: string; v: string | number | boolean }[]
+  data: Record<string, unknown> & { facility?: Facility; slot?: string }
+  options?: string[]
+  consent?: string
+  helplines?: Helpline[]
+  result?: Record<string, unknown>
+  created_at: string
+}
+
+export interface Appointment {
+  id: string
+  slot: string
+  facility_name: string
+  facility_phone?: string
+  specialty: string
+  mode: 'in_person' | 'teleconsult'
+  status: string
+}
+
+export interface Reminder {
+  id: string
+  kind: string
+  title: string
+  times: string[]
+  days?: number | null
+  on?: string | null
+  created_at: string
+}
+
+export interface Period {
+  id: string
+  start_date: string
+  flow?: string | null
+  pain?: number | null
+}
+
+export interface CycleSummary {
+  logged: number
+  status: 'empty' | 'regular' | 'irregular'
+  average_cycle_days?: number
+  last_start?: string
+  next_start?: string
+  days_until_next?: number
+  cycle_day?: number | null
+  fertile_window?: [string, string]
+  irregular?: boolean
+}
+
+export interface TimelineEvent {
+  id: string
+  kind: string
+  title: string
+  detail: string
+  created_at: string
+}
+
+export interface Referral {
+  id: string
+  facility_name: string
+  specialty: string
+  status: string
+}
+
+export interface Home {
+  profile: Profile
+  pending_cards: Card[]
+  appointments: Appointment[]
+  reminders: Reminder[]
+  cycle: CycleSummary
+  periods: Period[]
+  timeline: TimelineEvent[]
+  care: { open_requests: number; in_progress: number; referrals: Referral[] }
+}
+
+export interface Language {
+  code: string
+  name: string
+  native: string
+}
+
+export interface AppConfig {
+  firebase: { apiKey: string; authDomain: string; projectId: string; appId: string } | null
+  demo_login: boolean
+  voice: { stt: boolean; tts: boolean; assistant: boolean }
+  languages: Language[]
+}
+
+export type TurnEvent =
+  | { type: 'transcript'; text: string; ms?: number | null }
+  | { type: 'text'; index: number; text: string }
+  | { type: 'audio'; index: number; mime: string; data: string | null }
+  | { type: 'card'; card: Card }
+  | { type: 'profile'; profile: Partial<Profile> }
+  | { type: 'error'; code: string; message: string }
+  | { type: 'done'; timings: Record<string, number> }
+
+export interface Task {
+  id: string
+  user_id: string
+  kind: string
+  status: 'open' | 'in_progress' | 'done'
+  priority: 'critical' | 'high' | 'medium' | 'low'
+  title: string
+  detail: string
+  created_at: string
+  updated_at: string
+  patient: {
+    name: string
+    phone?: string
+    phone_masked: string
+    city?: string | null
+    language?: string | null
+    age?: number | null
+    pregnant?: boolean | null
+  }
+  notes: { by: string; text: string }[]
+}
