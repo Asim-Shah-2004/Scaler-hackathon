@@ -133,6 +133,7 @@ export interface Language {
 export interface AppConfig {
   firebase: { apiKey: string; authDomain: string; projectId: string; appId: string } | null
   demo_login: boolean
+  demo_phones: string[]
   voice: { stt: boolean; tts: boolean; assistant: boolean }
   languages: Language[]
 }
