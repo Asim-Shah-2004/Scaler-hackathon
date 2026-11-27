@@ -10,7 +10,8 @@ export type Item =
   | { id: string; kind: 'user'; text: string }
   | { id: string; kind: 'assistant'; text: string }
   | { id: string; kind: 'card'; card: Card }
-  | { id: string; kind: 'notice'; text: string }
+  | { id: string; kind: 'notice'; text: string; retry?: boolean }
+  | { id: string; kind: 'past'; text: string; role: 'user' | 'assistant' }
 
 interface Options {
   language: string
@@ -29,6 +30,7 @@ export function useConversation({ language, onProfile }: Options) {
   const recorder = useRef(new VoiceRecorder())
   const player = useRef(new SpeechPlayer())
   const abort = useRef<AbortController | null>(null)
+  const lastInput = useRef<{ audio?: Blob; text?: string } | null>(null)
   const handsFreeRef = useRef(handsFree)
   const listenRef = useRef<() => void>(() => undefined)
   handsFreeRef.current = handsFree
@@ -87,6 +89,7 @@ export function useConversation({ language, onProfile }: Options) {
       abort.current?.abort()
       const controller = new AbortController()
       abort.current = controller
+      lastInput.current = input
       player.current.reset()
       setPhase('thinking')
       if (input.text) setItems((list) => [...list, { id: key(), kind: 'user', text: input.text! }])
@@ -101,7 +104,7 @@ export function useConversation({ language, onProfile }: Options) {
         }
       } catch (error) {
         if ((error as Error).name === 'AbortError') return
-        setItems((list) => [...list, { id: key(), kind: 'notice', text: 'Network problem. Please try again.' }])
+        setItems((list) => [...list, { id: key(), kind: 'notice', text: 'Network problem. Your message is kept.', retry: true }])
       }
       if (spoke) player.current.finish()
       else setPhase('idle')
@@ -174,5 +177,17 @@ export function useConversation({ language, onProfile }: Options) {
     [listen],
   )
 
-  return { phase, items, level, latency, handsFree, setHandsFree, tap, send, stopAll, decide, playGreeting, setItems }
+  const retry = useCallback(() => {
+    if (!lastInput.current) return
+    setItems((list) => list.filter((item) => !(item.kind === 'notice' && item.retry)))
+    void send({ ...lastInput.current, text: lastInput.current.audio ? undefined : lastInput.current.text })
+  }, [send])
+
+  const loadHistory = useCallback(async () => {
+    const past = await api.history().catch(() => [])
+    const recent = past.slice(-6).map((m) => ({ id: key(), kind: 'past' as const, text: m.text, role: m.role }))
+    setItems((list) => [...recent, ...list])
+  }, [])
+
+  return { phase, items, level, latency, handsFree, setHandsFree, tap, send, stopAll, decide, playGreeting, retry, loadHistory }
 }
