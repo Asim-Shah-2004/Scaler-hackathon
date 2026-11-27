@@ -26,7 +26,7 @@ export function Care() {
     <div className="screen">
       <div className="h1">{t.care}</div>
 
-      <div className="section-title">Appointments</div>
+      <div className="section-title">{t.appointments}</div>
       <div className="box sky">
         {home?.appointments.length ? (
           home.appointments.map((a) => (
@@ -76,7 +76,7 @@ export function Care() {
 
       {home && home.care.referrals.length > 0 && (
         <>
-          <div className="section-title">Referrals</div>
+          <div className="section-title">{t.referrals}</div>
           <div className="box">
             {home.care.referrals.map((r) => (
               <div key={r.id} className="list-item">
@@ -97,7 +97,7 @@ export function Care() {
         </>
       )}
 
-      <div className="section-title">Near you</div>
+      <div className="section-title">{t.nearYou}</div>
       <div className="chips">
         {FILTERS.map((key) => (
           <button
@@ -129,7 +129,7 @@ export function Care() {
                 <Phone size={15} /> {t.call}
               </a>
               <button className="pill sm" onClick={() => openTalk(`${f.name} में ${SPECIALTY[specialty]} से अपॉइंटमेंट चाहिए`)}>
-                Book by voice
+                {t.bookByVoice}
               </button>
             </div>
           </div>

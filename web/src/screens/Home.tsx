@@ -143,9 +143,9 @@ export function Home({ onHide }: { onHide: () => void }) {
           </span>
           <div className="grow">
             <div className="h3">
-              {home?.care.open_requests ?? 0} open · {home?.care.in_progress ?? 0} in progress
+              {home?.care.open_requests ?? 0} {t.open} · {home?.care.in_progress ?? 0} {t.inProgress}
             </div>
-            <div className="tiny muted">A care coordinator follows every request until it is done</div>
+            <div className="tiny muted">{t.careBody}</div>
           </div>
         </div>
         {home?.timeline.slice(0, 4).map((event) => (

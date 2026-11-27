@@ -64,6 +64,13 @@ const en = {
   keyNotSet: 'key not set',
   emergency: 'Get help now',
   suggestions: 'Try saying',
+  open: 'open',
+  inProgress: 'in progress',
+  careBody: 'A care coordinator follows every request until it is done',
+  appointments: 'Appointments',
+  nearYou: 'Near you',
+  bookByVoice: 'Book by voice',
+  referrals: 'Referrals',
 }
 
 const hi: typeof en = {
@@ -132,6 +139,13 @@ const hi: typeof en = {
   keyNotSet: 'की सेट नहीं',
   emergency: 'तुरंत मदद लें',
   suggestions: 'ऐसे बोलकर देखें',
+  open: 'खुले',
+  inProgress: 'चल रहे',
+  careBody: 'हर अनुरोध पूरा होने तक एक केयर कोऑर्डिनेटर साथ रहती है',
+  appointments: 'अपॉइंटमेंट',
+  nearYou: 'आपके पास',
+  bookByVoice: 'बोलकर बुक करें',
+  referrals: 'रेफ़रल',
 }
 
 export type Strings = typeof en
