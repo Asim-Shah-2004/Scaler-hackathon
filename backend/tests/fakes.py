@@ -51,3 +51,9 @@ def container(replies: list[str] | None = None) -> Container:
         stt=FakeStt(),
         tts=FakeTts(),
     )
+
+
+def reply(speech: str, *actions: dict[str, Any]) -> str:
+    import json
+
+    return json.dumps({"actions": list(actions)}, ensure_ascii=False) + "\n###\n" + speech
