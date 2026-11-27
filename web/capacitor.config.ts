@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: false,
   },
-  android: { allowMixedContent: false },
+  android: { allowMixedContent: false, adjustMarginsForEdgeToEdge: 'force' },
   plugins: {
     LocalNotifications: { iconColor: '#B43C6A' },
   },
