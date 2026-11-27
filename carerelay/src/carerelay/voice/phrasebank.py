@@ -72,6 +72,9 @@ class Phrasebank:
     def __init__(self) -> None:
         self._cache: dict[tuple[str, str], PhraseEntry] = {}
 
+    def supported_languages(self) -> tuple[str, ...]:
+        return SUPPORTED_LANGUAGES
+
     def warm(self) -> int:
         for key, langs in PHRASES.items():
             for lang, text in langs.items():
