@@ -1,6 +1,7 @@
 from typing import Any
 
 from app.core.ids import stable_hash
+from app.domain.facilities import canonical_city
 from app.store import Doc, DocumentStore
 
 PROFILE_FIELDS = ("name", "age", "city", "lat", "lon", "language", "pregnant", "due_date", "discreet", "onboarded")
@@ -38,6 +39,8 @@ async def ensure(store: DocumentStore, phone: str, role: str) -> Doc:
 
 async def update(store: DocumentStore, user: Doc, changes: dict[str, Any]) -> Doc:
     clean = {key: value for key, value in changes.items() if key in PROFILE_FIELDS and value is not None}
+    if isinstance(clean.get("city"), str):
+        clean["city"] = canonical_city(clean["city"]) or clean["city"].strip()
     return await store.put("users", {**user, **clean}) if clean else user
 
 
