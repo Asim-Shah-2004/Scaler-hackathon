@@ -1,0 +1,179 @@
+import asyncio
+import base64
+import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+
+from app.agent import actions as act
+from app.agent import fastpath, prompt
+from app.agent.splitter import ReplySplitter
+from app.core.ids import new_id
+from app.domain import safety
+from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
+from app.services import cards, home
+from app.services.container import Container
+from app.store import Doc
+from app.voice.languages import resolve
+from app.voice.sentences import SentenceBuffer
+
+Event = dict[str, object]
+
+
+@dataclass
+class TurnInput:
+    user: Doc
+    language: str
+    text: str | None = None
+    audio: bytes | None = None
+    mime: str = "audio/webm"
+
+
+@dataclass
+class Clock:
+    started: float = field(default_factory=time.perf_counter)
+    marks: dict[str, int] = field(default_factory=dict)
+
+    def mark(self, name: str) -> None:
+        self.marks.setdefault(name, round((time.perf_counter() - self.started) * 1000))
+
+
+class Turn:
+    def __init__(self, container: Container, data: TurnInput) -> None:
+        self.c = container
+        self.data = data
+        self.user = data.user
+        self.language = resolve(data.language)
+        self.clock = Clock()
+        self.audio_tasks: list[asyncio.Task[bytes | None]] = []
+        self.sent_audio = 0
+        self.flagged = False
+
+    async def run(self) -> AsyncIterator[Event]:
+        self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
+        text = await self._transcript()
+        if text is None:
+            yield {"type": "error", "code": "stt_failed", "message": "Could not hear clearly. Please speak again."}
+            return
+        yield {"type": "transcript", "text": text, "ms": self.clock.marks.get("stt")}
+        if not text.strip():
+            yield {"type": "error", "code": "empty", "message": "No speech detected."}
+            return
+        async for event in self._respond(text):
+            yield event
+        yield {"type": "done", "timings": self.clock.marks}
+
+    async def _transcript(self) -> str | None:
+        if self.data.text is not None:
+            return self.data.text.strip()[:1000]
+        try:
+            result = await self.c.stt.transcribe(self.data.audio or b"", self.data.mime, self.language.code)
+        except (ProviderUnavailable, ProviderNotConfigured):
+            return None
+        finally:
+            self.clock.mark("stt")
+        return result.text
+
+    async def _respond(self, text: str) -> AsyncIterator[Event]:
+        flag = safety.detect(text)
+        self.flagged = flag is not None
+        if flag:
+            card = await cards.raise_emergency(self.c.store, self.user, flag.reason, flag.helplines)
+            yield {"type": "card", "card": card}
+        snapshot = await home.snapshot(self.c.store, self.user) if flag else await self.snapshot_task
+        quick = fastpath.intent(text, self.language.code) if snapshot["pending_cards"] and not flag else None
+        if quick:
+            async for event in self._fast(text, quick, snapshot["pending_cards"][0]):
+                yield event
+            return
+        async for event in self._converse(text, snapshot):
+            yield event
+
+    async def _fast(self, text: str, kind: str, card: Doc) -> AsyncIterator[Event]:
+        action = (
+            act.ConfirmCard(type="confirm_card", card_id=card["id"])
+            if kind == "yes"
+            else act.CancelCard(type="cancel_card", card_id=card["id"])
+        )
+        spoken = fastpath.reply(kind, self.language.code)
+        async for event in self._say([spoken]):
+            yield event
+        async for event in self._apply([action]):
+            yield event
+        async for event in self._drain():
+            yield event
+        await self._remember(text, spoken)
+
+    async def _converse(self, text: str, snapshot: Doc) -> AsyncIterator[Event]:
+        if not self.c.groq.configured:
+            yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
+            return
+        history = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
+        payload = self._payload(text, snapshot, history)
+        splitter, sentences = ReplySplitter(), SentenceBuffer()
+        try:
+            async for delta in self.c.groq.stream_chat(payload):
+                self.clock.mark("llm_first_token")
+                async for event in self._say(sentences.feed(splitter.feed(delta))):
+                    yield event
+        except ProviderUnavailable:
+            yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
+            return
+        self.clock.mark("llm_done")
+        async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
+            yield event
+        async for event in self._apply(act.parse(splitter.actions())):
+            yield event
+        async for event in self._drain():
+            yield event
+        await self._remember(text, splitter.spoken)
+
+    def _payload(self, text: str, snapshot: Doc, history: list[Doc]) -> Doc:
+        context = prompt.build_context(self.user, snapshot)
+        messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
+        messages += prompt.history(history) + [{"role": "user", "content": text}]
+        model = self.c.settings.llm_model
+        extra = {"include_reasoning": False, "reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
+        return {"model": model, "messages": messages, "temperature": 0.3, "max_completion_tokens": 700, **extra}
+
+    async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
+        for sentence in sentences:
+            index = len(self.audio_tasks)
+            self.audio_tasks.append(asyncio.create_task(self.c.tts.speak(sentence, self.language.code)))
+            yield {"type": "text", "index": index, "text": sentence}
+        while self.sent_audio < len(self.audio_tasks) and self.audio_tasks[self.sent_audio].done():
+            yield self._audio_event(self.sent_audio, self.audio_tasks[self.sent_audio].result())
+            self.sent_audio += 1
+
+    async def _drain(self) -> AsyncIterator[Event]:
+        while self.sent_audio < len(self.audio_tasks):
+            audio = await self.audio_tasks[self.sent_audio]
+            yield self._audio_event(self.sent_audio, audio)
+            self.sent_audio += 1
+
+    def _audio_event(self, index: int, audio: bytes | None) -> Event:
+        if index == 0:
+            self.clock.mark("first_audio")
+        encoded = base64.b64encode(audio).decode() if audio else None
+        return {"type": "audio", "index": index, "mime": "audio/mpeg", "data": encoded}
+
+    async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
+        for action in actions:
+            if isinstance(action, act.Emergency) and self.flagged:
+                continue
+            try:
+                card, self.user = await cards.handle(self.c.store, self.user, action)
+            except cards.CardError:
+                continue
+            yield {"type": "card", "card": card}
+            if isinstance(action, act.UpdateProfile):
+                yield {"type": "profile", "profile": {k: self.user.get(k) for k in ("name", "age", "city")}}
+
+    async def _remember(self, text: str, reply: str) -> None:
+        uid = self.user["id"]
+        await self.c.store.put(
+            "messages", {"id": new_id("msg"), "user_id": uid, "role": "user", "text": text, "ts": time.time()}
+        )
+        if reply:
+            await self.c.store.put(
+                "messages", {"id": new_id("msg"), "user_id": uid, "role": "assistant", "text": reply, "ts": time.time()}
+            )
