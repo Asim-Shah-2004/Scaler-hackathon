@@ -59,6 +59,7 @@ export const api = {
   updateMe: (patch: Partial<Profile>) => request<Profile>('/v1/me', json('PATCH', patch)),
   forget: () => request<{ removed: number }>('/v1/me/data', json('DELETE')),
   home: () => request<Home>('/v1/home'),
+  history: () => request<{ role: 'user' | 'assistant'; text: string }[]>('/v1/history'),
   decide: (id: string, decision: 'confirm' | 'dismiss') => request<Card>(`/v1/cards/${id}/${decision}`, json('POST')),
   stopReminder: (id: string) => request(`/v1/reminders/${id}`, json('DELETE')),
   cancelAppointment: (id: string) => request(`/v1/appointments/${id}`, json('DELETE')),
