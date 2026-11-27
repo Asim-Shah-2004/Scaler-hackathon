@@ -46,3 +46,6 @@ def next_escalation_role(current: Role, level: int) -> tuple[Role, int, timedelt
     if level <= 0 and current == Role.COORDINATOR:
         return Role.SENIOR_COORDINATOR, 1, timedelta(hours=4)
     return Role.ADMIN, 2, timedelta(hours=2)
+
+
+ReferralState = ReferralStatus

@@ -18,3 +18,8 @@ def handle_readback_turn(session: CallSessionState, text: str) -> tuple[Conversa
         session.correction_diffs.append({"slot": "concern", "old": old, "new": cleaned})
         return ConversationState.CONCERN_READBACK, f"Sudhaar ke baad: {cleaned}. Kya ab sahi hai?"
     return ConversationState.CONCERN_READBACK, "Kripya apni samasya dobara batayein."
+
+
+def is_positive_confirmation(text: str) -> bool:
+    low = text.lower().strip()
+    return any(token in low.split() for token in _YES) and not any(token in low.split() for token in _NO)

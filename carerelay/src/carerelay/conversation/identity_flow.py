@@ -16,3 +16,7 @@ def handle_identity_turn(
     session.confirmed_slots.append("identity")
     session.state = ConversationState.CONSENT
     return ConversationState.CONSENT, phrasebank.get("consent_prompt", session.language).text, False
+
+
+def identity_prompt() -> str:
+    return "Kripya apna naam ya dobara batayein taaki identity verify ho sake."

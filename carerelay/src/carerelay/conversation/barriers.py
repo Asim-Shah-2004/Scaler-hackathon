@@ -16,6 +16,10 @@ def extract_barrier(text: str) -> str:
     return "other"
 
 
+def classify_barrier(text: str) -> str:
+    return extract_barrier(text)
+
+
 def handle_barrier_turn(session: CallSessionState, text: str) -> tuple[ConversationState, str]:
     session.barrier_category = extract_barrier(text)
     session.confirmed_slots.append("barrier")

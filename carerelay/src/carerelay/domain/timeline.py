@@ -28,3 +28,6 @@ class TimelineEvent(BaseModel):
     prev_hash: str
     event_hash: str
     created_at: datetime
+
+
+HashChainedEvent = TimelineEvent

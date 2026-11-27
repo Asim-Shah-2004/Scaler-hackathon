@@ -15,6 +15,10 @@ def parse_consent_utterance(text: str) -> bool | None:
     return last_yes > last_no
 
 
+def consent_from_text(text: str) -> bool:
+    return parse_consent_utterance(text) is True
+
+
 def handle_consent_turn(session: CallSessionState, text: str) -> tuple[ConversationState, str]:
     decision = parse_consent_utterance(text)
     if decision is True:
