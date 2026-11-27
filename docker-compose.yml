@@ -1,0 +1,24 @@
+name: carerelay
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: carerelay:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      STORE_BACKEND: ${STORE_BACKEND:-sqlite}
+      SQLITE_PATH: /app/data/carerelay.db
+    volumes:
+      - carerelay-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  carerelay-data:
