@@ -1,3 +1,5 @@
+import asyncio
+
 from app.core.ids import new_id
 from app.services import timeline
 from app.services.users import mask
@@ -9,6 +11,18 @@ PATIENT_UPDATES = {
     "in_progress": "Your care coordinator is working on this",
     "done": "Your care coordinator closed this request",
 }
+
+
+def patient_view(user: Doc) -> Doc:
+    return {
+        "name": user.get("name") or "Unnamed",
+        "phone": user.get("phone"),
+        "phone_masked": mask(user.get("phone")),
+        "city": user.get("city"),
+        "language": user.get("language"),
+        "age": user.get("age"),
+        "pregnant": user.get("pregnant"),
+    }
 
 
 async def open_task(
@@ -24,15 +38,7 @@ async def open_task(
             "priority": priority,
             "title": title,
             "detail": detail,
-            "patient": {
-                "name": user.get("name") or "Unnamed",
-                "phone": user.get("phone"),
-                "phone_masked": mask(user.get("phone")),
-                "city": user.get("city"),
-                "language": user.get("language"),
-                "age": user.get("age"),
-                "pregnant": user.get("pregnant"),
-            },
+            "patient": patient_view(user),
             "notes": [],
         },
     )
@@ -40,6 +46,12 @@ async def open_task(
 
 async def queue(store: DocumentStore, status: str | None) -> list[Doc]:
     tasks = await store.find("tasks", status=status, limit=300)
+    ids = sorted({task["user_id"] for task in tasks})
+    people = dict(zip(ids, await asyncio.gather(*(store.get("users", uid) for uid in ids)), strict=True))
+    tasks = [
+        {**task, "patient": patient_view(people[task["user_id"]])} if people.get(task["user_id"]) else task
+        for task in tasks
+    ]
     return sorted(tasks, key=lambda task: (PRIORITY_RANK.get(task.get("priority", "low"), 9), task["created_at"]))
 
 
