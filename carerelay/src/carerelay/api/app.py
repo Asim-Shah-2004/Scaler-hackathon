@@ -7,6 +7,7 @@ from carerelay.api.routes.demo import router as demo_router
 from carerelay.api.routes.fault import router as fault_router
 from carerelay.api.routes.health import router as health_router
 from carerelay.api.routes.perf import router as perf_router
+from carerelay.api.routes.readiness import router as readiness_router
 from carerelay.api.routes.stream import router as stream_router
 from carerelay.api.routes.voice import router as voice_router
 from carerelay.config import get_settings
@@ -35,4 +36,5 @@ def create_app() -> FastAPI:
     app.include_router(voice_router)
     app.include_router(stream_router)
     app.include_router(fault_router)
+    app.include_router(readiness_router)
     return app
