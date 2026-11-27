@@ -1,0 +1,46 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
+
+    app_env: str = "local"
+    groq_api_keys: str = ""
+    sarvam_api_key: str = ""
+    llm_model: str = "openai/gpt-oss-20b"
+    llm_fallback_model: str = "openai/gpt-oss-120b"
+    stt_model: str = "saaras:v3"
+    whisper_model: str = "whisper-large-v3-turbo"
+    tts_model: str = "bulbul:v3"
+    tts_speaker: str = ""
+    session_secret: str = "local-dev-only-session-secret-change-me"
+    firebase_project_id: str = ""
+    firebase_api_key: str = ""
+    firebase_auth_domain: str = ""
+    firebase_app_id: str = ""
+    demo_login: bool = True
+    demo_otp: str = "123456"
+    coordinator_phones: str = "+919000000001"
+    store_backend: str = "sqlite"
+    sqlite_path: str = "data/carerelay.db"
+    cors_origins: str = ""
+    static_dir: str = "static"
+
+    @property
+    def groq_keys(self) -> list[str]:
+        return [key.strip() for key in self.groq_api_keys.split(",") if key.strip()]
+
+    @property
+    def coordinators(self) -> set[str]:
+        return {phone.strip() for phone in self.coordinator_phones.split(",") if phone.strip()}
+
+    @property
+    def firebase_enabled(self) -> bool:
+        return all((self.firebase_project_id, self.firebase_api_key, self.firebase_auth_domain, self.firebase_app_id))
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
