@@ -6,7 +6,7 @@
 2. Open http://localhost:8000.
 3. Optional: `cp .env.example .env`, add `GROQ_API_KEYS` and `SARVAM_API_KEY`, rebuild.
 
-Data is stored in the `carerelay-data` volume (SQLite). Networks that block pypi.org can pass a mirror: `PIP_INDEX_URL=<mirror> PIP_TRUSTED_HOST=<host> docker compose up --build`.
+Data is stored in the `carerelay-data` volume (SQLite). Networks that block pypi.org or npmjs.org can pass mirrors: `PIP_INDEX_URL=<pypi mirror> PIP_TRUSTED_HOST=<host> NPM_CONFIG_REGISTRY=<npm mirror> docker compose up --build`.
 
 ## Google Cloud Run
 
