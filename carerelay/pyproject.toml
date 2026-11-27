@@ -1,0 +1,119 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "carerelay"
+version = "0.1.0"
+description = "Voice-first women's healthcare access and follow-up backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "httptools>=0.6.1",
+    "uvloop>=0.19.0; sys_platform != 'win32'",
+    "orjson>=3.10.0",
+    "pydantic>=2.8.0",
+    "pydantic-settings>=2.4.0",
+    "sqlalchemy>=2.0.28",
+    "aiosqlite>=0.20.0",
+    "httpx[http2]>=0.27.0",
+    "PyJWT>=2.9.0",
+    "cryptography>=42.0.0",
+    "websockets>=12.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "hypothesis>=6.110.0",
+    "coverage[toml]>=7.6.0",
+    "anyio>=4.4.0",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+    "import-linter>=2.0",
+    "vulture>=2.11",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live_groq: marks tests requiring GROQ_API_KEY",
+]
+
+[tool.coverage.run]
+source = ["src/carerelay"]
+branch = true
+omit = [
+    "src/carerelay/__main__.py",
+    "src/carerelay/workers/__main__.py",
+]
+
+[tool.coverage.report]
+fail_under = 92
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+disallow_any_generics = true
+plugins = ["pydantic.mypy"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "TCH", "RUF", "ASYNC", "S"]
+ignore = ["S101", "S311", "S105", "S106"]
+
+[tool.importlinter]
+root_packages = ["carerelay"]
+
+[[tool.importlinter.contracts]]
+name = "Domain isolation"
+type = "independence"
+modules = [
+    "carerelay.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain does not import outer layers"
+type = "forbidden"
+source_modules = ["carerelay.domain"]
+forbidden_modules = [
+    "carerelay.api",
+    "carerelay.actions",
+    "carerelay.agents",
+    "carerelay.conversation",
+    "carerelay.ledger",
+    "carerelay.notifications",
+    "carerelay.persistence",
+    "carerelay.realtime",
+    "carerelay.seed",
+    "carerelay.voice",
+    "carerelay.workers",
+]
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "carerelay.api",
+    "carerelay.actions | carerelay.workers | carerelay.realtime | carerelay.voice | carerelay.conversation | carerelay.agents | carerelay.ledger | carerelay.notifications",
+    "carerelay.persistence",
+    "carerelay.domain",
+    "carerelay.core",
+]
