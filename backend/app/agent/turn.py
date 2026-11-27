@@ -47,6 +47,7 @@ class Turn:
         self.audio_tasks: list[asyncio.Task[bytes | None]] = []
         self.sent_audio = 0
         self.flagged = False
+        self.applied = False
 
     async def run(self) -> AsyncIterator[Event]:
         self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
@@ -113,7 +114,12 @@ class Turn:
         try:
             async for delta in self.c.groq.stream_chat(payload):
                 self.clock.mark("llm_first_token")
-                async for event in self._say(sentences.feed(splitter.feed(delta))):
+                speech = splitter.feed(delta)
+                if splitter.actions_pending():
+                    self.clock.mark("actions")
+                    async for event in self._apply(act.parse(splitter.actions())):
+                        yield event
+                async for event in self._say(sentences.feed(speech)):
                     yield event
         except ProviderUnavailable:
             yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
@@ -121,8 +127,9 @@ class Turn:
         self.clock.mark("llm_done")
         async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
             yield event
-        async for event in self._apply(act.parse(splitter.actions())):
-            yield event
+        if splitter.actions_pending() or not self.applied:
+            async for event in self._apply(act.parse(splitter.actions())):
+                yield event
         async for event in self._drain():
             yield event
         await self._remember(text, splitter.spoken)
@@ -157,6 +164,7 @@ class Turn:
         return {"type": "audio", "index": index, "mime": "audio/mpeg", "data": encoded}
 
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
+        self.applied = True
         for action in actions:
             if isinstance(action, act.Emergency) and self.flagged:
                 continue
