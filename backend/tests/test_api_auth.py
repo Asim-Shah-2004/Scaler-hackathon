@@ -1,7 +1,7 @@
 def test_config_reports_voice_and_languages(api):
     body = api.client.get("/v1/config").json()
     assert body["voice"] == {"stt": True, "tts": True, "assistant": True}
-    assert body["firebase"] is None and body["demo_login"] is True
+    assert body["firebase"] is None and body["demo_login"] is True and body["demo_phones"] == []
     assert any(lang["code"] == "ta-IN" for lang in body["languages"])
 
 
@@ -30,3 +30,9 @@ def test_protected_routes_need_session(api):
 def test_firebase_login_reports_key_not_set(api):
     response = api.client.post("/v1/auth/firebase", json={"id_token": "x"})
     assert response.status_code == 503
+
+
+def test_demo_login_restricted_to_listed_numbers(api):
+    api.c.settings.demo_phones = "+919000000002"
+    assert api.client.post("/v1/auth/demo", json={"phone": "9876543210", "code": "123456"}).status_code == 403
+    assert api.client.post("/v1/auth/demo", json={"phone": "9000000002", "code": "123456"}).status_code == 200
