@@ -1,12 +1,14 @@
-import json
-
 from app.domain import slots
+from tests.fakes import reply
 
 
 def book(api, headers):
-    api.c.groq.replies.append("बुक कर दूँ?\n###\n" + json.dumps({"actions": [
-        {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"}
-    ]}))
+    api.c.groq.replies.append(
+        reply(
+            "बुक कर दूँ?",
+            {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"},
+        )
+    )
     events = api.turn(headers, text="appointment")
     return next(e["card"] for e in events if e["type"] == "card")
 
@@ -39,15 +41,16 @@ def test_cards_are_private_to_owner(api):
 
 def test_coordinator_flow_updates_patient_timeline(api):
     patient = api.login("9876543210")
-    api.c.groq.replies.append('कॉल करवा देती हूँ।\n###\n{"actions":[{"type":"request_callback","reason":"report"}]}')
+    api.c.groq.replies.append(reply("कॉल करवा देती हूँ।", {"type": "request_callback", "reason": "report"}))
     card = next(e["card"] for e in api.turn(patient, text="call me") if e["type"] == "card")
     api.client.post(f"/v1/cards/{card['id']}/confirm", headers=patient)
     coordinator = api.login("9000000001")
     queue = api.client.get("/v1/coordinator/tasks", headers=coordinator).json()
     task = queue["tasks"][0]
     assert task["kind"] == "callback" and task["priority"] == "high" and queue["stats"]["urgent"] == 1
-    api.client.patch(f"/v1/coordinator/tasks/{task['id']}", json={"status": "done", "note": "Called, all ok"},
-                     headers=coordinator)
+    api.client.patch(
+        f"/v1/coordinator/tasks/{task['id']}", json={"status": "done", "note": "Called, all ok"}, headers=coordinator
+    )
     titles = [e["title"] for e in api.client.get("/v1/home", headers=patient).json()["timeline"]]
     assert "Message from your care coordinator" in titles
     detail = api.client.get(f"/v1/coordinator/patients/{task['user_id']}", headers=coordinator).json()
