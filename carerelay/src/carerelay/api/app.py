@@ -1,0 +1,26 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import ORJSONResponse
+
+from carerelay.config import get_settings
+from carerelay.persistence.engine import build_engine, build_session_factory
+from carerelay.persistence.schema import Base
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    engine = build_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    app.state.engine = engine
+    app.state.factory = build_session_factory(engine)
+    yield
+    await engine.dispose()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="CARE RELAY", default_response_class=ORJSONResponse, lifespan=lifespan)
+    app.state.settings = get_settings()
+    return app
