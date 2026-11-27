@@ -2,12 +2,16 @@ from app.agent import actions
 
 
 def test_parses_valid_actions_and_skips_invalid():
-    parsed = actions.parse({"actions": [
-        {"type": "set_reminder", "title": "Iron tablet", "times": ["21:00"], "days": 30},
-        {"type": "unknown"},
-        {"type": "log_concern"},
-        {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
-    ]})
+    parsed = actions.parse(
+        {
+            "actions": [
+                {"type": "set_reminder", "title": "Iron tablet", "times": ["21:00"], "days": 30},
+                {"type": "unknown"},
+                {"type": "log_concern"},
+                {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
+            ]
+        }
+    )
     assert [type(a).__name__ for a in parsed] == ["SetReminder", "RecordBarrier"]
 
 

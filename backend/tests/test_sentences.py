@@ -20,7 +20,7 @@ def test_splits_on_hindi_danda_and_question_mark():
 def test_first_long_sentence_is_cut_at_comma_for_fast_audio():
     chunks = stream("नमस्ते सुनीता, आप पुणे में रहती हैं और पिछले चार महीने से periods अनियमित हैं।")
     assert chunks[0] == "नमस्ते सुनीता,"
-    assert "".join(chunks).replace(" ", "") .startswith("नमस्तेसुनीता,")
+    assert "".join(chunks).replace(" ", "").startswith("नमस्तेसुनीता,")
 
 
 def test_short_fragments_are_merged():
