@@ -33,7 +33,7 @@ export class SpeechPlayer {
     this.generation += 1
     this.sources.forEach((source) => source.stop())
     this.sources.clear()
-    window.speechSynthesis?.cancel()
+    globalThis.speechSynthesis?.cancel()
     this.segments.clear()
     this.texts.clear()
     this.next = 0
@@ -105,7 +105,7 @@ export class SpeechPlayer {
   }
 
   private speakFallback(text: string): Promise<void> {
-    const synth = window.speechSynthesis
+    const synth = globalThis.speechSynthesis
     if (!synth || !text) return Promise.resolve()
     return new Promise((resolve) => {
       const utterance = new SpeechSynthesisUtterance(text)
