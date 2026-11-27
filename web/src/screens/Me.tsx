@@ -54,13 +54,13 @@ export function Me() {
             <UserRound size={22} />
           </span>
           <div className="grow">
-            <div className="h2">{profile?.name || 'Your profile'}</div>
+            <div className="h2">{profile?.name || t.yourProfile}</div>
             <div className="small" style={{ opacity: 0.7 }}>
               {profile?.phone} {profile?.city ? `· ${profile.city}` : ''} {profile?.age ? `· ${profile.age}` : ''}
             </div>
           </div>
           <button className="pill light sm" onClick={() => setEdit(true)}>
-            Edit
+            {t.edit}
           </button>
         </div>
       </div>
@@ -77,27 +77,26 @@ export function Me() {
         <Row icon={<LocateFixed size={18} />} title={t.location} body={profile?.lat ? 'Saved' : undefined} onClick={locate} />
       </div>
 
-      <div className="section-title">Voice</div>
+      <div className="section-title">{t.voice}</div>
       <div className="box small">
         {(['stt', 'assistant', 'tts'] as const).map((key) => (
           <div key={key} className="row" style={{ justifyContent: 'space-between', padding: '6px 0' }}>
-            <span>{{ stt: 'Speech recognition', assistant: 'Sakhi assistant', tts: 'Spoken replies' }[key]}</span>
+            <span>{{ stt: t.speechRecognition, assistant: t.assistant, tts: t.spokenReplies }[key]}</span>
             <span className="tag" style={{ background: 'var(--bg)' }}>
               <span className="dot" style={{ background: config?.voice[key] ? 'var(--ok)' : 'var(--red)' }} />
-              {config?.voice[key] ? 'Ready' : t.keyNotSet}
+              {config?.voice[key] ? t.ready : t.keyNotSet}
             </span>
           </div>
         ))}
       </div>
 
       <div className="box" style={{ marginTop: 14, padding: '4px 16px' }}>
-        <Row icon={<Trash2 size={18} />} title={t.deleteData} body="Conversations, cards, reminders, records" onClick={() => setConfirmDelete(true)} />
+        <Row icon={<Trash2 size={18} />} title={t.deleteData} body={t.deleteBody} onClick={() => setConfirmDelete(true)} />
         <Row icon={<LogOut size={18} />} title={t.signOut} onClick={signOut} />
       </div>
 
       <p className="tiny muted" style={{ margin: '18px 6px', lineHeight: 1.6 }}>
-        CARE RELAY does not diagnose or prescribe. Clinical decisions stay with qualified doctors. In an emergency call 108
-        or 112. Partner facilities shown are demo data.
+        {t.disclaimer}
       </p>
 
       <Sheet open={picker} onClose={() => setPicker(false)}>
@@ -127,16 +126,16 @@ export function Me() {
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <div className="h2">{t.deleteData}?</div>
         <p className="muted" style={{ margin: '8px 0 18px' }}>
-          This permanently deletes your conversations, cards, appointments, reminders and cycle history. It cannot be undone.
+          {t.deleteWarning}
         </p>
         <button className="pill block danger" onClick={wipe}>
-          Delete permanently
+          {t.deleteForever}
         </button>
       </Sheet>
 
       <Sheet open={edit} onClose={() => setEdit(false)}>
         <div className="h2" style={{ marginBottom: 12 }}>
-          Profile
+          {t.profile}
         </div>
         <div className="col">
           {(['name', 'age', 'city'] as const).map((field) => (
@@ -159,7 +158,7 @@ export function Me() {
                 .catch(() => toast('Please check the details'))
             }
           >
-            Save
+            {t.save}
           </button>
         </div>
       </Sheet>
