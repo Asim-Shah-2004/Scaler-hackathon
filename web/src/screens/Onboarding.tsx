@@ -51,7 +51,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const next = () => (step >= 2 ? onDone() : setStep(step + 1))
 
   return (
-    <div className="screen gradient-top" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <div className="screen gradient-top" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: 0 }}>
       <div className="row" style={{ height: 44 }}>
         {step >= 0 && (
           <button className="round-btn" onClick={() => setStep(step - 1)} aria-label="Back">
@@ -104,7 +104,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Slide step={step} />
         )}
       </div>
-      <div className="col" style={{ marginTop: 20 }}>
+      <div className="col sticky-cta" style={{ marginTop: 20 }}>
         {step >= 0 && (
           <div className="row" style={{ gap: 5 }}>
             {[0, 1, 2].map((i) => (

@@ -62,7 +62,7 @@ export function Login({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="screen gradient-top" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <div className="screen gradient-top" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: 0 }}>
       <button className="round-btn" onClick={stage === 'otp' ? () => setStage('phone') : onBack} aria-label="Back">
         <ArrowLeft size={20} />
       </button>
@@ -109,6 +109,7 @@ export function Login({ onBack }: { onBack: () => void }) {
           </div>
         )}
       </div>
+      <div className="sticky-cta">
       <button
         className="pill block accent"
         disabled={busy || (stage === 'phone' ? phone.length !== 10 : code.length !== 6)}
@@ -116,6 +117,7 @@ export function Login({ onBack }: { onBack: () => void }) {
       >
         {busy ? <span className="spinner" /> : stage === 'phone' ? t.sendCode : t.verify}
       </button>
+      </div>
     </div>
   )
 }

@@ -303,3 +303,12 @@
 
 .toggle.on { background: var(--ok); }
 .toggle.on::after { transform: translateX(20px); }
+
+.sticky-cta {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -18px;
+  padding: 14px 18px calc(14px + var(--safe-bottom));
+  background: linear-gradient(180deg, rgba(237, 239, 242, 0) 0%, var(--bg) 32%);
+  z-index: 5;
+}
