@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "/Users/vinayak.b/Desktop/care-relay-hack/Scaler-hackathon/backend/.venv/bin/uvicorn",
+      "runtimeArgs": ["app.main:app", "--port", "8077", "--app-dir", "/Users/vinayak.b/Desktop/care-relay-hack/Scaler-hackathon/backend"],
+      "port": 8077
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5173"],
+      "env": { "API_PROXY": "http://127.0.0.1:8077" },
+      "cwd": "/Users/vinayak.b/Desktop/care-relay-hack/Scaler-hackathon/web",
+      "port": 5173
+    }
+  ]
+}
