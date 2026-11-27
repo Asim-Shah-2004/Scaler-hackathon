@@ -16,3 +16,10 @@ def test_slots_are_future_and_deterministic():
 def test_closest_slot_prefers_requested_time():
     slot = slots.closest("fac_pune_chc", None, "15:00")
     assert slot is not None and slot[11:13] in {"14", "15", "16"}
+
+
+def test_city_aliases_in_devanagari_and_old_names():
+    assert facilities.canonical_city("नागपुर") == "Nagpur"
+    assert facilities.canonical_city(" bangalore ") == "Bengaluru"
+    assert facilities.canonical_city("Atlantis") is None
+    assert facilities.nearest("पुणे", None, None)[0]["city"] == "Pune"

@@ -36,3 +36,8 @@ def test_demo_login_restricted_to_listed_numbers(api):
     api.c.settings.demo_phones = "+919000000002"
     assert api.client.post("/v1/auth/demo", json={"phone": "9876543210", "code": "123456"}).status_code == 403
     assert api.client.post("/v1/auth/demo", json={"phone": "9000000002", "code": "123456"}).status_code == 200
+
+
+def test_profile_city_is_normalized(api):
+    headers = api.login()
+    assert api.client.patch("/v1/me", json={"city": "नागपुर"}, headers=headers).json()["city"] == "Nagpur"
