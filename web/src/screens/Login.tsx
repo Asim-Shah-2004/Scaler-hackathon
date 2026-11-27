@@ -4,8 +4,6 @@ import { api, ApiError } from '../lib/api'
 import { confirmCode, friendlyAuthError, sendCode } from '../lib/phoneAuth'
 import { useApp } from '../state'
 
-const TEST_NUMBER = '9999999999'
-
 function OtpInput({ value, onChange, onDone }: { value: string; onChange: (value: string) => void; onDone: () => void }) {
   return (
     <label className="otp">
@@ -34,13 +32,14 @@ export function Login({ onBack }: { onBack: () => void }) {
   const [stage, setStage] = useState<'phone' | 'otp'>('phone')
   const [busy, setBusy] = useState(false)
   const firebase = config?.firebase ?? null
-  const demo = !firebase && config?.demo_login !== false
+  const demoNumbers = config?.demo_phones ?? []
   const full = `+91${phone}`
+  const demo = config?.demo_login !== false && (demoNumbers.includes(full) || (!firebase && demoNumbers.length === 0))
 
   const start = async () => {
     setBusy(true)
     try {
-      if (firebase) await sendCode(firebase, full)
+      if (!demo && firebase) await sendCode(firebase, full)
       setStage('otp')
       setCode('')
     } catch (error) {
@@ -53,7 +52,7 @@ export function Login({ onBack }: { onBack: () => void }) {
   const verify = async () => {
     setBusy(true)
     try {
-      const session = firebase ? await api.firebaseLogin(await confirmCode(code)) : await api.demoLogin(full, code)
+      const session = demo ? await api.demoLogin(full, code) : await api.firebaseLogin(await confirmCode(code))
       signIn(session.token, session.user)
     } catch (error) {
       toast(error instanceof ApiError ? error.message : friendlyAuthError(error))
@@ -87,15 +86,26 @@ export function Login({ onBack }: { onBack: () => void }) {
         ) : (
           <OtpInput value={code} onChange={setCode} onDone={verify} />
         )}
-        {stage === 'phone' && firebase && (
-          <button className="box" style={{ textAlign: 'left' }} onClick={() => setPhone(TEST_NUMBER)}>
-            <div className="tiny muted">{t.testHint}</div>
-            <div style={{ fontWeight: 700 }}>+91 99999 99999 · code 123456</div>
-          </button>
+        {stage === 'phone' && demoNumbers.length > 0 && (
+          <div className="col" style={{ gap: 8 }}>
+            {demoNumbers.map((number) => (
+              <button key={number} className="box tap" style={{ textAlign: 'left' }} onClick={() => setPhone(number.slice(3))}>
+                <div className="tiny muted">{number.endsWith('1') ? 'Demo coordinator' : 'Demo patient'} · no SMS</div>
+                <div style={{ fontWeight: 700 }}>
+                  {number} · code {config?.demo_login ? '123456' : ''}
+                </div>
+              </button>
+            ))}
+          </div>
         )}
-        {demo && (
+        {stage === 'phone' && !firebase && demoNumbers.length === 0 && config?.demo_login && (
           <div className="box butter small">
-            {t.demoHint}: <b>{config?.demo_login ? '123456' : ''}</b> · any 10-digit number. Coordinator demo: 90000 00001
+            {t.demoHint}: <b>123456</b> · any 10-digit number. Coordinator: 90000 00001
+          </div>
+        )}
+        {stage === 'otp' && demo && (
+          <div className="box butter small">
+            {t.demoHint}: <b>123456</b>
           </div>
         )}
       </div>
