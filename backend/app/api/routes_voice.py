@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, UserDep
+from app.providers.errors import ProviderUnavailable
+from app.voice.greetings import greeting
 from app.voice.languages import resolve
 
 router = APIRouter(prefix="/v1/voice", tags=["voice"])
@@ -55,6 +57,39 @@ async def speak(body: SpeakRequest, _: UserDep, c: ContainerDep) -> Response:
     if not audio:
         raise HTTPException(503, "Voice is busy, please retry")
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/greeting")
+async def greet(c: ContainerDep, language: str = "hi-IN", first: bool = False) -> Response:
+    code = resolve(language).code
+    audio = await c.tts.speak(greeting(code, first), code)
+    if not audio:
+        raise HTTPException(503, "Voice key not set (SARVAM_API_KEY)")
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/greeting/text")
+async def greet_text(language: str = "hi-IN", first: bool = False) -> dict[str, str]:
+    code = resolve(language).code
+    return {"language": code, "text": greeting(code, first)}
+
+
+@router.post("/transcribe")
+async def transcribe(
+    user: UserDep, c: ContainerDep, audio: Annotated[UploadFile, File()], language: Annotated[str, Form()] = ""
+) -> dict[str, str]:
+    payload = await audio.read(MAX_AUDIO + 1)
+    if len(payload) > MAX_AUDIO:
+        raise HTTPException(413, "Recording too long")
+    if not c.stt.configured:
+        raise HTTPException(503, "Speech key not set (SARVAM_API_KEY or GROQ_API_KEYS)")
+    try:
+        result = await c.stt.transcribe(
+            payload, audio.content_type or "audio/webm", resolve(language or user.get("language")).code
+        )
+    except ProviderUnavailable as error:
+        raise HTTPException(503, "Could not transcribe, please retry") from error
+    return {"text": result.text}
 
 
 async def _ndjson(events: AsyncIterator[dict[str, object]]) -> AsyncIterator[bytes]:
