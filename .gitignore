@@ -20,3 +20,6 @@ release/
 *.egg-info/
 web/tsconfig.tsbuildinfo
 web/android/keystore.properties
+.claude/
+CLAUDE.md
+AGENTS.md
