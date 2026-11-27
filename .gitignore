@@ -19,3 +19,4 @@ web/android/local.properties
 release/
 *.egg-info/
 web/tsconfig.tsbuildinfo
+web/android/keystore.properties
