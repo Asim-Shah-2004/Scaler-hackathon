@@ -6,6 +6,7 @@ from fastapi.responses import ORJSONResponse
 from carerelay.api.routes.demo import router as demo_router
 from carerelay.api.routes.health import router as health_router
 from carerelay.api.routes.perf import router as perf_router
+from carerelay.api.routes.voice import router as voice_router
 from carerelay.config import get_settings
 from carerelay.persistence.engine import build_engine, build_session_factory
 from carerelay.persistence.schema import Base
@@ -29,4 +30,5 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(perf_router)
     app.include_router(demo_router)
+    app.include_router(voice_router)
     return app
