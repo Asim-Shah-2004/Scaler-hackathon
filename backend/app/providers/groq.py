@@ -13,9 +13,10 @@ RETRYABLE = {401, 403, 408, 409, 413, 429, 500, 502, 503, 504}
 
 
 class Groq:
-    def __init__(self, keys: list[str], max_attempts: int = 4) -> None:
+    def __init__(self, keys: list[str], max_attempts: int = 4, fallback_model: str = "") -> None:
         self.pool = KeyPool(keys)
         self._max_attempts = max_attempts
+        self._fallback = fallback_model
 
     @property
     def configured(self) -> bool:
@@ -35,6 +36,21 @@ class Groq:
         self.pool.rest(key, wait)
 
     async def stream_chat(self, payload: dict[str, Any]) -> AsyncIterator[str]:
+        models = [payload["model"]] + (
+            [self._fallback] if self._fallback and self._fallback != payload["model"] else []
+        )
+        for index, model in enumerate(models):
+            started = False
+            try:
+                async for delta in self._stream_model({**payload, "model": model}):
+                    started = True
+                    yield delta
+                return
+            except ProviderUnavailable:
+                if started or index == len(models) - 1:
+                    raise
+
+    async def _stream_model(self, payload: dict[str, Any]) -> AsyncIterator[str]:
         body = {**payload, "stream": True}
         for key in self._keys():
             started = False

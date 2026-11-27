@@ -18,7 +18,7 @@ class Container:
 
 
 def build_container(settings: Settings, store: DocumentStore | None = None) -> Container:
-    groq = Groq(settings.groq_keys)
+    groq = Groq(settings.groq_keys, fallback_model=settings.llm_fallback_model)
     sarvam = Sarvam(settings.sarvam_api_key, settings.stt_model, settings.tts_model, settings.tts_speaker)
     return Container(
         settings=settings,
