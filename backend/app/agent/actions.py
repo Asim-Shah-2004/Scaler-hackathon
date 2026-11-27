@@ -1,0 +1,128 @@
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+Specialty = Literal["gynaecology", "obstetrics", "endocrinology", "fertility", "mental_health", "nutrition", "general"]
+Barrier = Literal["transport", "distance", "childcare", "cost", "family", "work", "language", "stigma", "other"]
+
+
+class _Action(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class LogConcern(_Action):
+    type: Literal["log_concern"]
+    summary: str = Field(max_length=400)
+    symptoms: list[str] = Field(default_factory=list, max_length=12)
+    duration: str | None = None
+    severity: int = Field(2, ge=1, le=5)
+    specialty: Specialty = "gynaecology"
+
+
+class BookAppointment(_Action):
+    type: Literal["book_appointment"]
+    specialty: Specialty = "gynaecology"
+    facility_id: str | None = None
+    preferred_date: str | None = None
+    preferred_time: str | None = None
+    mode: Literal["in_person", "teleconsult"] = "in_person"
+    reason: str | None = Field(None, max_length=300)
+
+
+class SetReminder(_Action):
+    type: Literal["set_reminder"]
+    kind: Literal["medicine", "appointment", "test", "water", "other"] = "medicine"
+    title: str = Field(max_length=120)
+    times: list[str] = Field(default_factory=lambda: ["09:00"], max_length=6)
+    days: int | None = Field(None, ge=1, le=365)
+    notes: str | None = Field(None, max_length=200)
+
+
+class LogPeriod(_Action):
+    type: Literal["log_period"]
+    start_date: str
+    flow: Literal["light", "medium", "heavy"] | None = None
+    pain: int | None = Field(None, ge=0, le=10)
+    notes: str | None = Field(None, max_length=200)
+
+
+class RecordBarrier(_Action):
+    type: Literal["record_barrier"]
+    barrier: Barrier = "other"
+    note: str | None = Field(None, max_length=300)
+
+
+class RequestCallback(_Action):
+    type: Literal["request_callback"]
+    reason: str = Field(max_length=300)
+    preferred_time: str | None = None
+
+
+class ReferNearer(_Action):
+    type: Literal["refer_nearer"]
+    specialty: Specialty = "gynaecology"
+    facility_id: str | None = None
+    reason: str | None = Field(None, max_length=300)
+
+
+class UpdateProfile(_Action):
+    type: Literal["update_profile"]
+    name: str | None = Field(None, max_length=60)
+    age: int | None = Field(None, ge=10, le=100)
+    city: str | None = Field(None, max_length=60)
+    pregnant: bool | None = None
+    due_date: str | None = None
+
+
+class ShowInfo(_Action):
+    type: Literal["show_info"]
+    title: str = Field(max_length=100)
+    points: list[str] = Field(default_factory=list, max_length=6)
+
+
+class Emergency(_Action):
+    type: Literal["emergency"]
+    reason: str = Field(max_length=200)
+    helplines: list[str] = Field(default_factory=lambda: ["ambulance", "emergency"])
+
+
+class ConfirmCard(_Action):
+    type: Literal["confirm_card"]
+    card_id: str
+
+
+class CancelCard(_Action):
+    type: Literal["cancel_card"]
+    card_id: str
+
+
+Action = Annotated[
+    LogConcern
+    | BookAppointment
+    | SetReminder
+    | LogPeriod
+    | RecordBarrier
+    | RequestCallback
+    | ReferNearer
+    | UpdateProfile
+    | ShowInfo
+    | Emergency
+    | ConfirmCard
+    | CancelCard,
+    Field(discriminator="type"),
+]
+
+_ADAPTER: TypeAdapter[Action] = TypeAdapter(Action)
+
+
+def parse(raw: object) -> list[Action]:
+    items = raw.get("actions", []) if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        return []
+    actions: list[Action] = []
+    for item in items[:4]:
+        try:
+            actions.append(_ADAPTER.validate_python(item))
+        except ValidationError:
+            continue
+    return actions
