@@ -1,12 +1,15 @@
-import json
+from tests.fakes import reply
 
-CONCERN = (
-    "मैंने समझा, आपको पीरियड्स में बहुत दर्द है। क्या मैं इसे सेव करूँ?\n###\n"
-    + json.dumps({"actions": [
-        {"type": "log_concern", "summary": "Painful periods", "symptoms": ["pain"], "severity": 4,
-         "specialty": "gynaecology"},
-        {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
-    ]})
+CONCERN = reply(
+    "मैंने समझा, आपको पीरियड्स में बहुत दर्द है। क्या मैं इसे सेव करूँ?",
+    {
+        "type": "log_concern",
+        "summary": "Painful periods",
+        "symptoms": ["pain"],
+        "severity": 4,
+        "specialty": "gynaecology",
+    },
+    {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
 )
 
 
@@ -38,7 +41,7 @@ def test_yes_confirms_pending_card_without_model(api):
 
 
 def test_emergency_is_raised_before_model(api):
-    api.c.groq.replies.append('कृपया 108 पर कॉल करें।\n###\n{"actions":[{"type":"emergency","reason":"x"}]}')
+    api.c.groq.replies.append(reply("कृपया 108 पर कॉल करें।", {"type": "emergency", "reason": "x"}))
     headers = api.login()
     events = api.turn(headers, text="I am pregnant and bleeding heavily")
     cards = [e["card"] for e in events if e["type"] == "card"]
@@ -48,7 +51,7 @@ def test_emergency_is_raised_before_model(api):
 
 def test_profile_update_applies_immediately(api):
     api.c.groq.replies.append(
-        'नमस्ते सुनीता।\n###\n{"actions":[{"type":"update_profile","name":"Sunita","city":"Pune","age":29}]}'
+        reply("नमस्ते सुनीता।", {"type": "update_profile", "name": "Sunita", "city": "Pune", "age": 29})
     )
     headers = api.login()
     events = api.turn(headers, text="mera naam Sunita hai, Pune")
@@ -57,7 +60,7 @@ def test_profile_update_applies_immediately(api):
 
 
 def test_prompt_contains_pending_cards_and_language(api):
-    api.c.groq.replies += [CONCERN, "ठीक है।\n###\n{\"actions\":[]}"]
+    api.c.groq.replies += [CONCERN, reply("ठीक है।")]
     headers = api.login()
     api.turn(headers, text="dard")
     api.turn(headers, text="kal subah appointment chahiye")
@@ -81,3 +84,16 @@ def test_transcribe_returns_text(api):
     headers = api.login()
     files = {"audio": ("n.webm", b"abc", "audio/webm")}
     assert api.client.post("/v1/voice/transcribe", files=files, headers=headers).json() == {"text": "मुझे बहुत दर्द है"}
+
+
+def test_cards_arrive_before_speech(api):
+    api.c.groq.replies.append(CONCERN)
+    events = api.turn(api.login(), text="dard")
+    order = types(events)
+    assert order.index("card") < order.index("text")
+
+
+def test_model_without_format_still_speaks(api):
+    api.c.groq.replies.append("Bas aaram kijiye.")
+    events = api.turn(api.login(), text="hello")
+    assert [e["text"] for e in events if e["type"] == "text"] == ["Bas aaram kijiye."]
