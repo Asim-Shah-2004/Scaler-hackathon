@@ -69,3 +69,15 @@ def test_turn_requires_input(api):
     headers = api.login()
     response = api.client.post("/v1/voice/turn", data={"language": "hi-IN"}, headers=headers)
     assert response.status_code == 422
+
+
+def test_greeting_text_and_audio_are_public(api):
+    assert "सखी" in api.client.get("/v1/voice/greeting/text?language=hi-IN").json()["text"]
+    audio = api.client.get("/v1/voice/greeting?language=ta-IN")
+    assert audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
+
+
+def test_transcribe_returns_text(api):
+    headers = api.login()
+    files = {"audio": ("n.webm", b"abc", "audio/webm")}
+    assert api.client.post("/v1/voice/transcribe", files=files, headers=headers).json() == {"text": "मुझे बहुत दर्द है"}
