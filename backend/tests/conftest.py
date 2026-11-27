@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api import deps
 from app.main import create_app
 from tests import fakes
 
@@ -28,6 +29,7 @@ class Api:
 
 @pytest.fixture
 def api() -> Iterator[Api]:
+    deps.VOICE_LIMIT._buckets.clear()
     c = fakes.container()
     app = create_app(c.settings, c)
     with TestClient(app) as client:

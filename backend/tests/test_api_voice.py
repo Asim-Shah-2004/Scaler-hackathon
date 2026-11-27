@@ -97,3 +97,15 @@ def test_model_without_format_still_speaks(api):
     api.c.groq.replies.append("Bas aaram kijiye.")
     events = api.turn(api.login(), text="hello")
     assert [e["text"] for e in events if e["type"] == "text"] == ["Bas aaram kijiye."]
+
+
+def test_voice_turns_are_rate_limited(api, monkeypatch):
+    from app.api import deps
+    from app.core.ratelimit import TokenBucket
+
+    monkeypatch.setattr(deps, "VOICE_LIMIT", TokenBucket(capacity=1, refill_per_second=0))
+    headers = api.login()
+    api.c.groq.replies.append(reply("ठीक है।"))
+    api.turn(headers, text="hello")
+    response = api.client.post("/v1/voice/turn", data={"text": "again"}, headers=headers)
+    assert response.status_code == 429
