@@ -1,0 +1,97 @@
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+import orjson
+
+from app.core.http import client
+from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
+from app.providers.keypool import KeyPool
+
+BASE_URL = "https://api.groq.com/openai/v1"
+RETRYABLE = {401, 403, 408, 409, 413, 429, 500, 502, 503, 504}
+
+
+class Groq:
+    def __init__(self, keys: list[str], max_attempts: int = 4) -> None:
+        self.pool = KeyPool(keys)
+        self._max_attempts = max_attempts
+
+    @property
+    def configured(self) -> bool:
+        return len(self.pool) > 0
+
+    def _keys(self) -> list[str]:
+        if not self.configured:
+            raise ProviderNotConfigured("GROQ_API_KEYS not set")
+        return self.pool.order()[: self._max_attempts]
+
+    def _penalize(self, key: str, response: httpx.Response | None) -> None:
+        wait = None
+        if response is not None and response.headers.get("retry-after", "").replace(".", "").isdigit():
+            wait = min(float(response.headers["retry-after"]), 60.0)
+        if response is not None and response.status_code in {401, 403}:
+            wait = 3600.0
+        self.pool.rest(key, wait)
+
+    async def stream_chat(self, payload: dict[str, Any]) -> AsyncIterator[str]:
+        body = {**payload, "stream": True}
+        for key in self._keys():
+            started = False
+            try:
+                async with client().stream(
+                    "POST", f"{BASE_URL}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"}
+                ) as response:
+                    if response.status_code != 200:
+                        await response.aread()
+                        self._penalize(key, response)
+                        if response.status_code in RETRYABLE:
+                            continue
+                        raise ProviderUnavailable(f"groq chat {response.status_code}")
+                    async for delta in _deltas(response):
+                        started = True
+                        yield delta
+                    return
+            except (httpx.TransportError, httpx.TimeoutException):
+                self._penalize(key, None)
+                if started:
+                    return
+        raise ProviderUnavailable("groq chat exhausted keys")
+
+    async def complete(self, payload: dict[str, Any]) -> str:
+        return "".join([delta async for delta in self.stream_chat(payload)])
+
+    async def transcribe(self, audio: bytes, filename: str, mime: str, model: str, language: str) -> str:
+        data = {"model": model, "response_format": "json", "temperature": "0"}
+        if language and language != "unknown":
+            data["language"] = language.split("-")[0]
+        for key in self._keys():
+            try:
+                response = await client().post(
+                    f"{BASE_URL}/audio/transcriptions",
+                    data=data,
+                    files={"file": (filename, audio, mime)},
+                    headers={"Authorization": f"Bearer {key}"},
+                    timeout=8.0,
+                )
+            except (httpx.TransportError, httpx.TimeoutException):
+                self._penalize(key, None)
+                continue
+            if response.status_code == 200:
+                return str(response.json().get("text", "")).strip()
+            self._penalize(key, response)
+        raise ProviderUnavailable("groq transcription failed")
+
+
+async def _deltas(response: httpx.Response) -> AsyncIterator[str]:
+    async for line in response.aiter_lines():
+        if not line.startswith("data: "):
+            continue
+        data = line[6:]
+        if data == "[DONE]":
+            return
+        chunk = orjson.loads(data)
+        choices = chunk.get("choices") or []
+        content = (choices[0].get("delta") or {}).get("content") if choices else None
+        if content:
+            yield content
