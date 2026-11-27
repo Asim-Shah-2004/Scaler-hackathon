@@ -35,3 +35,8 @@ class FlightRecorder:
             stage=stage, call_id=call_id, duration_ms=duration_ms, started_ms=started_ms
         )
         bucket.append(rec)
+
+
+@dataclass(frozen=True, slots=True)
+class TraceSpan:
+    name: str
