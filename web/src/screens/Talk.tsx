@@ -28,6 +28,7 @@ export function Talk() {
   useEffect(() => {
     if (started.current) return
     started.current = true
+    void convo.loadHistory()
     if (talkSeed) {
       void convo.send({ text: talkSeed })
       return
@@ -84,7 +85,7 @@ export function Talk() {
         </div>
         <div className="talk-log" ref={logRef}>
           {keysMissing && <div className="bubble notice">AI {t.keyNotSet} (GROQ_API_KEYS)</div>}
-          {convo.items.length === 0 && (
+          {convo.items.every((item) => item.kind === 'past') && (
             <div className="col" style={{ marginTop: 18 }}>
               <div className="h2">{t.heroTitle}</div>
               <div className="muted small">{t.suggestions}</div>
@@ -97,15 +98,25 @@ export function Talk() {
               </div>
             </div>
           )}
-          {convo.items.map((item) =>
-            item.kind === 'card' ? (
-              <ActionCard key={item.id} card={item.card} onDecide={convo.decide} />
-            ) : (
+          {convo.items.map((item) => {
+            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={convo.decide} />
+            if (item.kind === 'past')
+              return (
+                <div key={item.id} className={`bubble ${item.role}`} style={{ opacity: 0.5 }}>
+                  {item.text}
+                </div>
+              )
+            return (
               <div key={item.id} className={`bubble ${item.kind}`}>
                 {item.text}
+                {item.kind === 'notice' && item.retry && (
+                  <button className="pill sm" style={{ marginLeft: 10 }} onClick={convo.retry}>
+                    Retry
+                  </button>
+                )}
               </div>
-            ),
-          )}
+            )
+          })}
         </div>
         <div className="talk-foot">
           {typing ? (
