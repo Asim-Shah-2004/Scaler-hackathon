@@ -51,20 +51,33 @@ class ActionPipeline:
     ) -> tuple[ActionResult, str, str]:
         now = self._clock.now()
         async with UnitOfWork(self._factory) as uow:
-            existing = await uow.timeline.get_idempotency(req.idempotency_key)
-            if existing is not None:
-                return ActionResult.model_validate_json(existing.response_json), "", ""
-            await check_consent(req, uow)
-            await check_identity(req, uow)
-            await check_care_plan_version(req, uow)
+            duplicate = await uow.timeline.get_idempotency(req.idempotency_key)
+            if duplicate is not None:
+                return ActionResult.model_validate_json(duplicate.response_json), "", ""
+            await self._validate(req, uow)
             ctx = ActionContext(uow=uow, crypto=self._crypto, clock=self._clock, now=now)
             result = await handler.handle(req, ctx)
-            pjson = orjson.dumps(result.details).decode("utf-8")
-            eid = new_id("evt")
-            ev = await uow.timeline.append_event(
-                eid, req.case_id, req.action_type, req.actor_id, req.actor_role.value, pjson, now
-            )
-            result.timeline_seq = ev.seq
-            uow.timeline.save_idempotency(req.idempotency_key, result.model_dump_json(), now)
+            eid, pjson = await self._append_and_record(uow, req, result, now)
             await uow.commit()
             return result, eid, pjson
+
+    async def _validate(self, req: ActionRequest, uow: UnitOfWork) -> None:
+        await check_consent(req, uow)
+        await check_identity(req, uow)
+        await check_care_plan_version(req, uow)
+
+    async def _append_and_record(
+        self,
+        uow: UnitOfWork,
+        req: ActionRequest,
+        result: ActionResult,
+        now: object,
+    ) -> tuple[str, str]:
+        pjson = orjson.dumps(result.details).decode("utf-8")
+        eid = new_id("evt")
+        ev = await uow.timeline.append_event(
+            eid, req.case_id, req.action_type, req.actor_id, req.actor_role.value, pjson, now
+        )
+        result.timeline_seq = ev.seq
+        uow.timeline.save_idempotency(req.idempotency_key, result.model_dump_json(), now)
+        return eid, pjson

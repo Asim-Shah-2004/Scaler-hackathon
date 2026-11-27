@@ -14,32 +14,52 @@ def try_answer_faq(
     gate: TruthGate,
 ) -> str | None:
     low = text.lower()
-    if any(q in low for q in _APPT_QUERY):
-        fact = _find_latest(ledger, FactType.APPOINTMENT_CONFIRMED)
-        if fact is not None:
-            plan = UtterancePlan(
-                call_id=call_id, case_id=case_id,
-                segments=[UtteranceSegment(template_id="appointment_confirmed", fact_refs=[fact.id])],
-            )
-            return gate.render(plan, ledger).spoken_text
-        pend = _find_latest(ledger, FactType.APPOINTMENT_PENDING)
-        refs = [pend.id] if pend is not None else ["missing_appt"]
-        plan = UtterancePlan(
-            call_id=call_id, case_id=case_id,
-            segments=[UtteranceSegment(template_id="appointment_confirmed", fact_refs=refs)],
-        )
-        return gate.render(plan, ledger).spoken_text
-    if any(q in low for q in _CALLBACK_QUERY):
-        fact = _find_latest(ledger, FactType.CALLBACK_TIME_CONFIRMED)
-        if fact is not None:
-            plan = UtterancePlan(
-                call_id=call_id, case_id=case_id,
-                segments=[UtteranceSegment(template_id="callback_confirmed", fact_refs=[fact.id])],
-            )
-            return gate.render(plan, ledger).spoken_text
-    return None
+    appointment = _answer_appointment(call_id, case_id, low, ledger, gate)
+    if appointment is not None:
+        return appointment
+    return _answer_callback(call_id, case_id, low, ledger, gate)
 
 
-def _find_latest(ledger: CommitmentLedger, ftype: FactType):  # type: ignore[no-untyped-def]
-    matches = [f for f in ledger.all_committed() if f.fact_type == ftype]
+def _answer_appointment(
+    call_id: str,
+    case_id: str,
+    text: str,
+    ledger: CommitmentLedger,
+    gate: TruthGate,
+) -> str | None:
+    if not any(query in text for query in _APPT_QUERY):
+        return None
+    fact = _find_latest(ledger, FactType.APPOINTMENT_CONFIRMED)
+    template = "appointment_confirmed" if fact is not None else "appointment_confirmed"
+    refs = [fact.id] if fact is not None else ["missing_appt"]
+    plan = UtterancePlan(
+        call_id=call_id,
+        case_id=case_id,
+        segments=[UtteranceSegment(template_id=template, fact_refs=refs)],
+    )
+    return gate.render(plan, ledger).spoken_text
+
+
+def _answer_callback(
+    call_id: str,
+    case_id: str,
+    text: str,
+    ledger: CommitmentLedger,
+    gate: TruthGate,
+) -> str | None:
+    if not any(query in text for query in _CALLBACK_QUERY):
+        return None
+    fact = _find_latest(ledger, FactType.CALLBACK_TIME_CONFIRMED)
+    if fact is None:
+        return None
+    plan = UtterancePlan(
+        call_id=call_id,
+        case_id=case_id,
+        segments=[UtteranceSegment(template_id="callback_confirmed", fact_refs=[fact.id])],
+    )
+    return gate.render(plan, ledger).spoken_text
+
+
+def _find_latest(ledger: CommitmentLedger, fact_type: FactType) -> object | None:
+    matches = [fact for fact in ledger.all_committed() if fact.fact_type == fact_type]
     return matches[-1] if matches else None
