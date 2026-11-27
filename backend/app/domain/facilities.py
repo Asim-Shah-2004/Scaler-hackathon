@@ -31,6 +31,44 @@ CITIES = {
 }
 
 
+ALIASES = {
+    "मुंबई": "Mumbai",
+    "bombay": "Mumbai",
+    "पुणे": "Pune",
+    "poona": "Pune",
+    "दिल्ली": "Delhi",
+    "new delhi": "Delhi",
+    "नई दिल्ली": "Delhi",
+    "लखनऊ": "Lucknow",
+    "पटना": "Patna",
+    "जयपुर": "Jaipur",
+    "भोपाल": "Bhopal",
+    "अहमदाबाद": "Ahmedabad",
+    "बेंगलुरु": "Bengaluru",
+    "बैंगलोर": "Bengaluru",
+    "bangalore": "Bengaluru",
+    "चेन्नई": "Chennai",
+    "madras": "Chennai",
+    "हैदराबाद": "Hyderabad",
+    "कोलकाता": "Kolkata",
+    "calcutta": "Kolkata",
+    "भुवनेश्वर": "Bhubaneswar",
+    "नागपुर": "Nagpur",
+    "रांची": "Ranchi",
+    "राँची": "Ranchi",
+    "इंदौर": "Indore",
+}
+
+
+def canonical_city(city: str | None) -> str | None:
+    if not city:
+        return None
+    cleaned = city.strip()
+    lowered = cleaned.lower()
+    match = next((name for name in CITIES if name.lower() == lowered), None)
+    return match or ALIASES.get(lowered) or ALIASES.get(cleaned)
+
+
 @dataclass(frozen=True)
 class Facility:
     id: str
@@ -102,8 +140,8 @@ def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def origin(city: str | None, lat: float | None, lon: float | None) -> tuple[float, float]:
     if lat is not None and lon is not None:
         return lat, lon
-    match = next((value for name, value in CITIES.items() if city and name.lower() == city.strip().lower()), None)
-    return (match[0], match[1]) if match else CITIES["Mumbai"][:2]
+    name = canonical_city(city)
+    return CITIES[name][:2] if name else CITIES["Mumbai"][:2]
 
 
 def nearest(
