@@ -50,3 +50,14 @@ async def test_transcription_sends_language_and_model(mock_http):
     assert text == "हाँ"
     body = seen[0].content
     assert b"whisper-large-v3-turbo" in body and b'name="language"\r\n\r\nhi' in body
+
+
+async def test_falls_back_to_second_model_when_primary_unavailable(mock_http):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503) if b'"model":"small"' in request.content else httpx.Response(200, text=SSE)
+
+    seen = mock_http(handler)
+    groq = Groq(["k1"], max_attempts=1, fallback_model="big")
+    text = "".join([d async for d in groq.stream_chat({"model": "small", "messages": []})])
+    assert text == "नमस्ते"
+    assert [b'"model":"big"' in r.content for r in seen] == [False, True]
