@@ -17,3 +17,10 @@ class IdentityCheck(BaseModel):
     status: IdentityStatus = IdentityStatus.UNVERIFIED
     method: str = "voice_pin_or_dob"
     checked_at: datetime
+
+
+class Patient(BaseModel):
+    id: str
+    preferred_language: str = "hi"
+    shared_phone: bool = False
+    phone_hash: str = ""
