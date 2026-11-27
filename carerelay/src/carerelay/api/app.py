@@ -3,6 +3,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import ORJSONResponse
 
+from carerelay.api.routes.demo import router as demo_router
+from carerelay.api.routes.health import router as health_router
+from carerelay.api.routes.perf import router as perf_router
 from carerelay.config import get_settings
 from carerelay.persistence.engine import build_engine, build_session_factory
 from carerelay.persistence.schema import Base
@@ -23,4 +26,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(title="CARE RELAY", default_response_class=ORJSONResponse, lifespan=lifespan)
     app.state.settings = get_settings()
+    app.include_router(health_router)
+    app.include_router(perf_router)
+    app.include_router(demo_router)
     return app
