@@ -1,0 +1,172 @@
+from datetime import datetime, timedelta
+
+from app.core.ids import new_id
+from app.domain.facilities import SPECIALTIES
+from app.services import tasks, timeline
+from app.store import Doc, DocumentStore
+
+SEVERITY_PRIORITY = {5: "high", 4: "high", 3: "medium"}
+
+
+async def apply(store: DocumentStore, user: Doc, card: Doc) -> Doc:
+    handler = HANDLERS.get(card["type"])
+    result = await handler(store, user, card) if handler else {}
+    return {**card, "status": "confirmed", "result": result}
+
+
+async def _concern(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    priority = SEVERITY_PRIORITY.get(int(data.get("severity", 2)), "low")
+    task = await tasks.open_task(store, user, "concern", data["summary"], _join(data.get("symptoms")), priority)
+    await timeline.record(store, user["id"], "concern", "Concern shared with your care team", data["summary"])
+    return {"task_id": task["id"]}
+
+
+async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    facility = data.get("facility") or {}
+    if not data.get("slot") or not facility:
+        return {"error": "no_slot"}
+    appointment = await store.put(
+        "appointments",
+        {
+            "id": new_id("apt"),
+            "user_id": user["id"],
+            "status": "booked",
+            "slot": data["slot"],
+            "facility_id": facility.get("id"),
+            "facility_name": facility.get("name"),
+            "facility_phone": facility.get("phone"),
+            "specialty": data["specialty"],
+            "mode": data.get("mode", "in_person"),
+            "reason": data.get("reason"),
+        },
+    )
+    when = datetime.fromisoformat(data["slot"])
+    await _put_reminder(
+        store,
+        user,
+        "appointment",
+        f"{SPECIALTIES[data['specialty']]} at {facility.get('name')}",
+        [(when - timedelta(hours=2)).strftime("%H:%M")],
+        1,
+        when.date().isoformat(),
+    )
+    await tasks.open_task(
+        store,
+        user,
+        "appointment",
+        "Confirm booked appointment with facility",
+        f"{facility.get('name')} · {data['slot']}",
+        "low",
+    )
+    await timeline.record(
+        store, user["id"], "appointment", "Appointment booked", f"{facility.get('name')} · {data['slot']}"
+    )
+    return {"appointment_id": appointment["id"]}
+
+
+async def _reminder(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    reminder = await _put_reminder(store, user, data["kind"], data["title"], data["times"], data.get("days"), None)
+    await timeline.record(store, user["id"], "reminder", "Reminder set", data["title"])
+    return {"reminder_id": reminder["id"]}
+
+
+async def _period(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    entry = await store.put(
+        "periods",
+        {
+            "id": f"per_{user['id']}_{data['start_date']}",
+            "user_id": user["id"],
+            "start_date": data["start_date"],
+            "flow": data.get("flow"),
+            "pain": data.get("pain"),
+            "notes": data.get("notes"),
+        },
+    )
+    await timeline.record(store, user["id"], "period", "Period logged", data["start_date"])
+    if (data.get("pain") or 0) >= 8 or data.get("flow") == "heavy":
+        await tasks.open_task(
+            store,
+            user,
+            "concern",
+            "Severe period pain or heavy flow logged",
+            f"Pain {data.get('pain')}/10, flow {data.get('flow')}",
+            "medium",
+        )
+    return {"period_id": entry["id"]}
+
+
+async def _barrier(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    task = await tasks.open_task(
+        store, user, "barrier", f"Barrier: {data['barrier']}", data.get("note") or "", "medium"
+    )
+    await timeline.record(store, user["id"], "barrier", "Your coordinator will help with this", data["barrier"])
+    return {"task_id": task["id"]}
+
+
+async def _callback(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    detail = f"{data['reason']} · {data.get('preferred_time') or 'any time'}"
+    task = await tasks.open_task(store, user, "callback", "Callback requested", detail, "high")
+    await timeline.record(store, user["id"], "callback", "Callback requested", data.get("preferred_time") or "")
+    return {"task_id": task["id"]}
+
+
+async def _referral(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
+    data = card["data"]
+    facility = data.get("facility") or {}
+    referral = await store.put(
+        "referrals",
+        {
+            "id": new_id("ref"),
+            "user_id": user["id"],
+            "status": "sent",
+            "facility_id": facility.get("id"),
+            "facility_name": facility.get("name"),
+            "specialty": data["specialty"],
+            "reason": data.get("reason"),
+            "consent": True,
+        },
+    )
+    await tasks.open_task(
+        store, user, "referral", f"Referral to {facility.get('name')}", data.get("reason") or "", "high"
+    )
+    await timeline.record(store, user["id"], "referral", "Referral sent with your consent", facility.get("name") or "")
+    return {"referral_id": referral["id"]}
+
+
+async def _put_reminder(
+    store: DocumentStore, user: Doc, kind: str, title: str, times: list[str], days: int | None, on: str | None
+) -> Doc:
+    return await store.put(
+        "reminders",
+        {
+            "id": new_id("rem"),
+            "user_id": user["id"],
+            "status": "active",
+            "kind": kind,
+            "title": title,
+            "times": times,
+            "days": days,
+            "on": on,
+        },
+    )
+
+
+def _join(values: object) -> str:
+    return ", ".join(values) if isinstance(values, list) else ""
+
+
+HANDLERS = {
+    "concern": _concern,
+    "appointment": _appointment,
+    "reminder": _reminder,
+    "period": _period,
+    "barrier": _barrier,
+    "callback": _callback,
+    "referral": _referral,
+}
