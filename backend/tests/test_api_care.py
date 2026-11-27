@@ -1,0 +1,77 @@
+import json
+
+from app.domain import slots
+
+
+def book(api, headers):
+    api.c.groq.replies.append("बुक कर दूँ?\n###\n" + json.dumps({"actions": [
+        {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"}
+    ]}))
+    events = api.turn(headers, text="appointment")
+    return next(e["card"] for e in events if e["type"] == "card")
+
+
+def test_appointment_booking_creates_reminder_and_task(api):
+    headers = api.login()
+    card = book(api, headers)
+    assert card["data"]["facility"]["teleconsult"] is True and card["data"]["slot"]
+    confirmed = api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers).json()
+    assert confirmed["status"] == "confirmed"
+    home = api.client.get("/v1/home", headers=headers).json()
+    assert home["appointments"][0]["slot"] == card["data"]["slot"]
+    assert home["reminders"][0]["kind"] == "appointment"
+
+
+def test_dismissed_card_cannot_be_confirmed(api):
+    headers = api.login()
+    card = book(api, headers)
+    api.client.post(f"/v1/cards/{card['id']}/dismiss", headers=headers)
+    again = api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers).json()
+    assert again["status"] == "dismissed"
+
+
+def test_cards_are_private_to_owner(api):
+    owner = api.login("9876543210")
+    card = book(api, owner)
+    other = api.login("9876500000")
+    assert api.client.post(f"/v1/cards/{card['id']}/confirm", headers=other).status_code == 404
+
+
+def test_coordinator_flow_updates_patient_timeline(api):
+    patient = api.login("9876543210")
+    api.c.groq.replies.append('कॉल करवा देती हूँ।\n###\n{"actions":[{"type":"request_callback","reason":"report"}]}')
+    card = next(e["card"] for e in api.turn(patient, text="call me") if e["type"] == "card")
+    api.client.post(f"/v1/cards/{card['id']}/confirm", headers=patient)
+    coordinator = api.login("9000000001")
+    queue = api.client.get("/v1/coordinator/tasks", headers=coordinator).json()
+    task = queue["tasks"][0]
+    assert task["kind"] == "callback" and task["priority"] == "high" and queue["stats"]["urgent"] == 1
+    api.client.patch(f"/v1/coordinator/tasks/{task['id']}", json={"status": "done", "note": "Called, all ok"},
+                     headers=coordinator)
+    titles = [e["title"] for e in api.client.get("/v1/home", headers=patient).json()["timeline"]]
+    assert "Message from your care coordinator" in titles
+    detail = api.client.get(f"/v1/coordinator/patients/{task['user_id']}", headers=coordinator).json()
+    assert detail["profile"]["phone_full"] == "+919876543210"
+
+
+def test_period_logging_and_cycle(api):
+    headers = api.login()
+    api.client.post("/v1/periods", json={"start_date": "2026-09-01"}, headers=headers)
+    cycle = api.client.post("/v1/periods", json={"start_date": "2026-09-29", "pain": 6}, headers=headers).json()
+    assert cycle["average_cycle_days"] == 28 and cycle["logged"] == 2
+
+
+def test_forget_removes_personal_data(api):
+    headers = api.login()
+    book(api, headers)
+    removed = api.client.delete("/v1/me/data", headers=headers).json()["removed"]
+    assert removed >= 2
+    assert api.client.get("/v1/home", headers=headers).json()["pending_cards"] == []
+
+
+def test_slot_fallback_when_none(monkeypatch, api):
+    monkeypatch.setattr(slots, "available", lambda *a, **k: [])
+    headers = api.login()
+    card = book(api, headers)
+    confirmed = api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers).json()
+    assert confirmed["result"] == {"error": "no_slot"}
