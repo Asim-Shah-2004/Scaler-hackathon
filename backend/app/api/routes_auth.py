@@ -35,6 +35,7 @@ async def config(c: ContainerDep) -> dict[str, object]:
     return {
         "firebase": firebase,
         "demo_login": s.demo_login,
+        "demo_phones": sorted(s.demo_numbers),
         "voice": {"stt": c.stt.configured, "tts": c.tts.configured, "assistant": c.groq.configured},
         "languages": [{"code": lang.code, "name": lang.name, "native": lang.native} for lang in LANGUAGES.values()],
     }
@@ -44,9 +45,12 @@ async def config(c: ContainerDep) -> dict[str, object]:
 async def demo_login(body: DemoLogin, c: ContainerDep) -> dict[str, object]:
     if not c.settings.demo_login:
         raise HTTPException(403, "Demo sign-in is disabled")
+    phone = _phone(body.phone)
+    if c.settings.demo_numbers and phone not in c.settings.demo_numbers:
+        raise HTTPException(403, "Use the SMS code for this number")
     if body.code.strip() != c.settings.demo_otp:
         raise HTTPException(401, "Incorrect code")
-    return await _session(c, _phone(body.phone))
+    return await _session(c, phone)
 
 
 @router.post("/auth/firebase")
