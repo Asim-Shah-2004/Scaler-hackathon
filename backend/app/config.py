@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     firebase_app_id: str = ""
     demo_login: bool = True
     demo_otp: str = "123456"
+    demo_phones: str = ""
     coordinator_phones: str = "+919000000001"
     store_backend: str = "sqlite"
     sqlite_path: str = "data/carerelay.db"
@@ -35,6 +36,10 @@ class Settings(BaseSettings):
     @property
     def coordinators(self) -> set[str]:
         return {phone.strip() for phone in self.coordinator_phones.split(",") if phone.strip()}
+
+    @property
+    def demo_numbers(self) -> set[str]:
+        return {phone.strip() for phone in self.demo_phones.split(",") if phone.strip()}
 
     @property
     def firebase_enabled(self) -> bool:
