@@ -18,3 +18,4 @@ web/android/local.properties
 .DS_Store
 release/
 *.egg-info/
+web/tsconfig.tsbuildinfo
