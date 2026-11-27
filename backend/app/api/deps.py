@@ -1,0 +1,40 @@
+from typing import Annotated
+
+from fastapi import Depends, Header, HTTPException, Request
+
+from app.api.security import AuthError, read_session
+from app.services.container import Container
+from app.store import Doc
+
+
+def container(request: Request) -> Container:
+    return request.app.state.container
+
+
+ContainerDep = Annotated[Container, Depends(container)]
+
+
+async def current_user(c: ContainerDep, authorization: Annotated[str, Header()] = "") -> Doc:
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(401, "Sign in required")
+    try:
+        claims = read_session(token, c.settings.session_secret)
+    except AuthError as error:
+        raise HTTPException(401, str(error)) from error
+    user = await c.store.get("users", str(claims["sub"]))
+    if not user:
+        raise HTTPException(401, "Account not found, please sign in again")
+    return user
+
+
+UserDep = Annotated[Doc, Depends(current_user)]
+
+
+async def coordinator(user: UserDep) -> Doc:
+    if user.get("role") != "coordinator":
+        raise HTTPException(403, "Coordinator access only")
+    return user
+
+
+CoordinatorDep = Annotated[Doc, Depends(coordinator)]
