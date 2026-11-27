@@ -14,7 +14,7 @@ const BAR_SHAPE = [0.45, 0.8, 1, 0.7, 0.5]
 export function MicOrb({ phase, level = 0, size = 'md', onTap, label }: Props) {
   const sizeClass = size === 'md' ? '' : size
   return (
-    <button className={`orb ${sizeClass} ${phase}`} onClick={onTap} aria-label={label}>
+    <button className={`orb ${sizeClass} ${phase}`} onClick={onTap} aria-label={label} aria-pressed={phase === 'listening'}>
       {phase === 'idle' && (
         <>
           <span className="ring" />
