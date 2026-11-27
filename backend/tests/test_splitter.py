@@ -7,19 +7,28 @@ def feed_all(text: str) -> tuple[str, ReplySplitter]:
     return spoken, splitter
 
 
-def test_separates_speech_from_actions_json():
-    spoken, splitter = feed_all('ठीक है।\n###\n{"actions":[{"type":"cancel_card","card_id":"c1"}]}')
+def test_actions_first_then_speech():
+    spoken, splitter = feed_all('{"actions":[{"type":"cancel_card","card_id":"c1"}]}\n###\nठीक है।')
     assert spoken.strip() == "ठीक है।"
     assert splitter.actions() == {"actions": [{"type": "cancel_card", "card_id": "c1"}]}
 
 
-def test_never_speaks_partial_marker_or_fences():
-    spoken, splitter = feed_all('Hello there\n###\n```json\n{"actions":[]}\n```')
-    assert "#" not in spoken and "`" not in spoken
+def test_actions_ready_as_soon_as_marker_arrives():
+    splitter = ReplySplitter()
+    splitter.feed('{"actions":[]}\n#')
+    assert splitter.actions_pending() is False
+    splitter.feed("##\nHel")
+    assert splitter.actions_pending() is True
+    assert splitter.actions_pending() is False
+
+
+def test_fenced_json_is_never_spoken():
+    spoken, splitter = feed_all('```json\n{"actions":[]}\n```\n###\nHello there')
+    assert spoken.strip() == "Hello there"
     assert splitter.actions() == {"actions": []}
 
 
-def test_missing_marker_means_no_actions():
+def test_plain_speech_without_format():
     spoken, splitter = feed_all("Just talking")
     assert spoken == "Just talking"
     assert splitter.actions() == []
