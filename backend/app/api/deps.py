@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 
 from app.api.security import AuthError, read_session
+from app.core.ratelimit import TokenBucket
 from app.services.container import Container
 from app.store import Doc
 
@@ -38,3 +39,15 @@ async def coordinator(user: UserDep) -> Doc:
 
 
 CoordinatorDep = Annotated[Doc, Depends(coordinator)]
+
+
+VOICE_LIMIT = TokenBucket(capacity=15, refill_per_second=0.2)
+
+
+async def voice_user(user: UserDep) -> Doc:
+    if not VOICE_LIMIT.allow(user["id"]):
+        raise HTTPException(429, "You are speaking very fast. Please wait a few seconds.")
+    return user
+
+
+VoiceUserDep = Annotated[Doc, Depends(voice_user)]

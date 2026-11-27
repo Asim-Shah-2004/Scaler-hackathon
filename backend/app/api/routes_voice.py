@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent.turn import Turn, TurnInput
-from app.api.deps import ContainerDep, UserDep
+from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
 from app.voice.greetings import greeting
 from app.voice.languages import resolve
@@ -24,7 +24,7 @@ class SpeakRequest(BaseModel):
 
 @router.post("/turn")
 async def turn(
-    user: UserDep,
+    user: VoiceUserDep,
     c: ContainerDep,
     language: Annotated[str, Form()] = "",
     text: Annotated[str | None, Form()] = None,
@@ -50,7 +50,7 @@ async def turn(
 
 
 @router.post("/speak")
-async def speak(body: SpeakRequest, _: UserDep, c: ContainerDep) -> Response:
+async def speak(body: SpeakRequest, _: VoiceUserDep, c: ContainerDep) -> Response:
     if not c.tts.configured:
         raise HTTPException(503, "Voice key not set (SARVAM_API_KEY)")
     audio = await c.tts.speak(body.text, resolve(body.language).code)
@@ -76,7 +76,7 @@ async def greet_text(language: str = "hi-IN", first: bool = False) -> dict[str, 
 
 @router.post("/transcribe")
 async def transcribe(
-    user: UserDep, c: ContainerDep, audio: Annotated[UploadFile, File()], language: Annotated[str, Form()] = ""
+    user: VoiceUserDep, c: ContainerDep, audio: Annotated[UploadFile, File()], language: Annotated[str, Form()] = ""
 ) -> dict[str, str]:
     payload = await audio.read(MAX_AUDIO + 1)
     if len(payload) > MAX_AUDIO:
