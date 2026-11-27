@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>CARE RELAY pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #111113; }
+  section { width: 1280px; height: 720px; padding: 64px 80px; page-break-after: always; position: relative; background: #edeff2; overflow: hidden; }
+  section.hero { background: linear-gradient(160deg, #efe4f6 0%, #edeff2 70%); }
+  section.ink { background: #111113; color: #fff; }
+  h1 { font-size: 64px; line-height: 1.05; letter-spacing: -0.02em; }
+  h2 { font-size: 40px; letter-spacing: -0.01em; margin-bottom: 26px; }
+  h3 { font-size: 22px; margin-bottom: 8px; }
+  p, li { font-size: 21px; line-height: 1.45; }
+  ul { padding-left: 26px; }
+  li { margin-bottom: 8px; }
+  .kicker { font-size: 16px; letter-spacing: .16em; font-weight: 700; color: #b43c6a; margin-bottom: 18px; text-transform: uppercase; }
+  .grid { display: grid; gap: 18px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: #fff; border-radius: 24px; padding: 22px 24px; }
+  .lilac { background: #e5dbf0; } .peach { background: #f2dfd7; } .sage { background: #dde8d3; } .sky { background: #cfdcea; } .butter { background: #f6ecc9; }
+  .big { font-size: 54px; font-weight: 800; letter-spacing: -0.02em; }
+  .small { font-size: 16px; color: #6b6f76; line-height: 1.4; }
+  table { width: 100%; border-collapse: collapse; font-size: 17px; background: #fff; border-radius: 18px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #e3e5e9; vertical-align: top; }
+  th { background: #111113; color: #fff; font-weight: 700; }
+  .foot { position: absolute; bottom: 28px; left: 80px; right: 80px; font-size: 14px; color: #6b6f76; display: flex; justify-content: space-between; }
+  .ink .foot { color: #9a9ea6; }
+  .quote { font-size: 30px; font-weight: 700; line-height: 1.3; }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="kicker">Theme: Healthcare access</div>
+  <h1>CARE RELAY</h1>
+  <p style="font-size:30px;margin-top:18px;max-width:900px">A voice-first women's health follow-up service. A woman speaks in her own language; the next step in her care is booked, reminded and tracked until it is done.</p>
+  <div class="grid g3" style="margin-top:46px">
+    <div class="card lilac"><h3>Speak, don't type</h3><p class="small">11 Indian languages, Hindi and Hinglish first. No forms.</p></div>
+    <div class="card sky"><h3>Action cards</h3><p class="small">Every request becomes a card she confirms by saying "haan".</p></div>
+    <div class="card sage"><h3>Relay to a coordinator</h3><p class="small">A human coordinator follows every case until it closes.</p></div>
+  </div>
+  <div class="foot"><span>Working prototype: web app, Android APK, Docker Compose</span><span>carerelay-344920654513.asia-south1.run.app</span></div>
+</section>
+
+<section>
+  <div class="kicker">Problem</div>
+  <h2>Women's health concerns go unspoken, untreated, or are not followed up</h2>
+  <div class="grid g3">
+    <div class="card"><div class="big">7.2–19.6%</div><p class="small">PCOS prevalence among Indian women, depending on diagnostic criteria (JAMA Network Open, 9,824 women).</p></div>
+    <div class="card"><div class="big">~10%</div><p class="small">of reproductive-age women live with endometriosis (WHO), often diagnosed after years of pain.</p></div>
+    <div class="card"><div class="big">57%</div><p class="small">of women aged 15–49 in India are anaemic (NFHS-5, 2019–21), a condition that needs months of follow-up.</p></div>
+  </div>
+  <ul style="margin-top:26px">
+    <li>Stigma and shared family phones make women hesitate to describe symptoms.</li>
+    <li>Follow-ups fail on logistics: travel, children, money, work, permission from family.</li>
+    <li>Apps and forms assume literacy, typing and English; many women have none of these.</li>
+    <li>After a test or referral, nobody owns the next step, so care quietly stops.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="kicker">Who we built for</div>
+  <h2>Sunita, 32, Pune. Two children. Painful periods for a year.</h2>
+  <div class="grid g2">
+    <div class="card peach">
+      <p class="quote">"Mujhe periods ke time bahut pain hota hai. Doctor ne dobara bulaya hai, lekin bachchon ki wajah se hospital nahi ja pa rahi."</p>
+    </div>
+    <div class="card">
+      <h3>Today</h3>
+      <ul>
+        <li>Misses the follow-up because of childcare.</li>
+        <li>Nobody calls back. The prescription runs out.</li>
+        <li>Pain continues; diagnosis is delayed.</li>
+      </ul>
+      <h3 style="margin-top:14px">With CARE RELAY</h3>
+      <ul>
+        <li>Concern saved and routed to a gynaecologist.</li>
+        <li>Childcare barrier recorded; video consult offered.</li>
+        <li>Reminder set; coordinator closes the loop.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Solution</div>
+  <h2>One conversation, every next step</h2>
+  <table>
+    <tr><th>She says</th><th>CARE RELAY does</th></tr>
+    <tr><td>"Periods mein bahut dard hota hai"</td><td>Saves the concern, routes it to the right specialist using clinician-approved rules</td></tr>
+    <tr><td>"Kal shaam 4 baje doctor se milna hai, video call pe"</td><td>Books the closest free slot at the nearest partner facility, sets a reminder</td></tr>
+    <tr><td>"Roz raat 9 baje iron ki goli yaad dilana"</td><td>Creates a medicine reminder; the Android app notifies her daily</td></tr>
+    <tr><td>"Aaj mera period shuru hua"</td><td>Logs the period, predicts the next one, flags irregular cycles for a doctor</td></tr>
+    <tr><td>"Paise nahi hain hospital jaane ke"</td><td>Records the barrier, offers free government options, alerts the coordinator</td></tr>
+    <tr><td>"Paas wale hospital mein bhej do"</td><td>Sends a consent-based referral to a nearer facility, tracked until accepted</td></tr>
+    <tr><td>"Bahut khoon aa raha hai, pregnant hoon"</td><td>Shows 102 and 108 call buttons instantly and raises a critical coordinator task</td></tr>
+  </table>
+</section>
+
+<section>
+  <div class="kicker">Why voice</div>
+  <h2>Speaking is the interface she already has</h2>
+  <div class="grid g2">
+    <div class="card lilac">
+      <h3>Natural for sensitive topics</h3>
+      <p>Describing symptoms aloud in Hindi or Hinglish is easier than typing medical words. Sakhi reads back what she understood before anything is saved.</p>
+    </div>
+    <div class="card sky">
+      <h3>Works for low literacy</h3>
+      <p>No reading is required to complete a task. "Haan" confirms, "nahi" cancels. Cards are visual backups, not the main path.</p>
+    </div>
+    <div class="card sage">
+      <h3>Private on shared phones</h3>
+      <p>Discreet mode hides health words on screen and in notifications. Quick-hide shows a neutral notes page. One tap deletes all health data.</p>
+    </div>
+    <div class="card peach">
+      <h3>Fast enough to feel like a call</h3>
+      <p>First spoken reply in 0.6–1.5 seconds after she stops talking. Confirmations answer in about 0.3 seconds.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Product walkthrough</div>
+  <h2>From onboarding to closed loop</h2>
+  <div class="grid g4">
+    <div class="card lilac"><h3>1. Language</h3><p class="small">Pick one of 11 languages; Sakhi greets her in it.</p></div>
+    <div class="card sky"><h3>2. OTP login</h3><p class="small">Mobile number and SMS code (Firebase). No password.</p></div>
+    <div class="card sage"><h3>3. Voice onboarding</h3><p class="small">Sakhi asks her name and city; the profile fills itself.</p></div>
+    <div class="card peach"><h3>4. Talk</h3><p class="small">Hands-free conversation with streaming captions and cards.</p></div>
+    <div class="card"><h3>5. Home</h3><p class="small">Pending cards, next appointment, reminders, cycle, care team updates.</p></div>
+    <div class="card"><h3>6. Care</h3><p class="small">Appointments, reminders, referrals, nearby facilities, timeline.</p></div>
+    <div class="card"><h3>7. Cycle</h3><p class="small">Prediction strip, fertile window, irregularity prompt.</p></div>
+    <div class="card butter"><h3>8. Coordinator</h3><p class="small">Priority queue, patient snapshot, call, voice-dictated notes.</p></div>
+  </div>
+</section>
+
+<section class="ink">
+  <div class="kicker">Voice pipeline</div>
+  <h2>Built for low latency end to end</h2>
+  <ul>
+    <li>Browser voice activity detection ends her turn after 850 ms of silence; audio is Opus at 24 kbps.</li>
+    <li>Speech-to-text: Sarvam saaras:v3 (about 250 ms), falling back to Groq Whisper large-v3-turbo.</li>
+    <li>Her context is loaded in parallel with transcription.</li>
+    <li>Groq gpt-oss-20b streams the actions JSON first, then the reply. Cards render before speech begins.</li>
+    <li>Reply text is cut into sentence chunks as it streams; each chunk is synthesised by Sarvam bulbul:v3 in parallel and played gaplessly with Web Audio.</li>
+    <li>"Haan"/"nahi" with a pending card skips the model entirely; repeated phrases come from a TTS cache.</li>
+    <li>Barge-in: tapping the orb stops Sakhi and starts listening.</li>
+  </ul>
+  <div class="grid g4" style="margin-top:18px">
+    <div class="card" style="background:#2b2f38"><div class="big" style="font-size:40px">0.3 s</div><p class="small">transcript</p></div>
+    <div class="card" style="background:#2b2f38"><div class="big" style="font-size:40px">0.5 s</div><p class="small">first token</p></div>
+    <div class="card" style="background:#2b2f38"><div class="big" style="font-size:40px">0.6–1.5 s</div><p class="small">first audio</p></div>
+    <div class="card" style="background:#2b2f38"><div class="big" style="font-size:40px">0.3 s</div><p class="small">yes/no confirm</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Safety</div>
+  <h2>Helps her act; never replaces a doctor</h2>
+  <div class="grid g2">
+    <div class="card"><h3>No diagnosis, no prescriptions</h3><p>Sakhi only records, routes, books, reminds and escalates. Specialist routing follows fixed rules a clinician can review.</p></div>
+    <div class="card"><h3>Red flags first</h3><p>Heavy bleeding, fainting, danger signs in pregnancy, self-harm and violence are detected in Hindi, Hinglish and English before the model replies; helplines 108, 102, 112, 14416 and 181 are one tap away.</p></div>
+    <div class="card"><h3>Consent before sharing</h3><p>Referrals to another facility require her explicit consent on the card.</p></div>
+    <div class="card"><h3>Data minimisation</h3><p>No audio is stored. Transcripts are kept only for context and can be deleted by her at any time.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Addressable market</div>
+  <h2>Hundreds of millions of women, one recurring need</h2>
+  <div class="grid g3">
+    <div class="card lilac"><h3>TAM</h3><div class="big">~370M</div><p class="small">women aged 15–49 in India (UN World Population Prospects estimate). Every one of them has recurring menstrual, reproductive or maternal care needs.</p></div>
+    <div class="card sky"><h3>SAM</h3><div class="big">~120M</div><p class="small">women in tier-2/3 towns and rural districts who use a mobile phone and seek care in public or low-cost private facilities. Our estimate.</p></div>
+    <div class="card sage"><h3>SOM (3 years)</h3><div class="big">1M</div><p class="small">enrolled women through 20–30 hospital, NGO and district programme partners in 3 states. Our target.</p></div>
+  </div>
+  <p style="margin-top:24px">Buyers already exist: district hospitals and NHM programmes measured on follow-up, maternal health NGOs, CSR health programmes, and insurers and employers paying for women's health benefits.</p>
+</section>
+
+<section>
+  <div class="kicker">Business model</div>
+  <h2>Paid by the system that benefits from completed follow-ups</h2>
+  <table>
+    <tr><th>Customer</th><th>What they buy</th><th>Pricing (planned)</th></tr>
+    <tr><td>Hospitals and clinic chains</td><td>Fewer missed appointments, referral tracking, coordinator desk</td><td>₹40 per active patient per month</td></tr>
+    <tr><td>District / NHM programmes</td><td>Voice follow-up for anaemia, ANC and PCOS screening cohorts</td><td>Annual programme contract per district</td></tr>
+    <tr><td>NGOs and CSR programmes</td><td>Outreach in local languages with measurable outcomes</td><td>Per enrolled woman, outcome reporting included</td></tr>
+    <tr><td>Insurers and employers</td><td>Women's health benefit with adherence data</td><td>Per member per month</td></tr>
+  </table>
+  <p style="margin-top:20px">Free for every woman. Outcome metrics we report: completed follow-ups, referrals accepted, missed appointments avoided, time to first specialist visit.</p>
+</section>
+
+<section>
+  <div class="kicker">Third-party dependencies</div>
+  <h2>Every provider is swappable; every risk has a fallback</h2>
+  <table>
+    <tr><th>Dependency</th><th>Used for</th><th>Cost (estimate)</th><th>Availability risk and mitigation</th></tr>
+    <tr><td>Groq (gpt-oss-20b, Whisper)</td><td>Conversation, fallback STT</td><td>Free tier today; paid tier priced per million tokens, a few paise per conversation</td><td>Rate limits: pool of API keys with cooldown rotation; 120b fallback model; provider is OpenAI-compatible, so any compatible host can replace it</td></tr>
+    <tr><td>Sarvam AI (saaras, bulbul)</td><td>Indian-language STT and TTS</td><td>Usage-based per audio minute and per character; largest variable cost</td><td>Price changes or outage: Whisper fallback for STT, on-device browser TTS fallback, phrase cache cuts repeated TTS</td></tr>
+    <tr><td>Firebase Authentication</td><td>SMS OTP</td><td>Per SMS sent in India</td><td>SMS delivery or cost: demo numbers for testing, India-only region policy, session tokens last 30 days</td></tr>
+    <tr><td>Google Cloud Run, Firestore, Secret Manager</td><td>Hosting, data, secrets</td><td>Scale to zero; within free tier at prototype volume</td><td>Region outage: stateless container also runs on any Docker host with SQLite</td></tr>
+    <tr><td>Capacitor</td><td>Android app shell</td><td>Open source</td><td>None material</td></tr>
+  </table>
+</section>
+
+<section>
+  <div class="kicker">Go-to-market</div>
+  <h2>Start where follow-up is already someone's job</h2>
+  <div class="grid g3">
+    <div class="card lilac"><h3>Months 0–6</h3><ul><li>2 pilot hospitals (gynaecology OPD) in Maharashtra and UP</li><li>Coordinators are existing OPD staff</li><li>Measure missed-appointment rate before and after</li></ul></div>
+    <div class="card sky"><h3>Months 6–18</h3><ul><li>NGO partners for anaemia and ANC cohorts</li><li>ASHA workers enrol women on their own phones</li><li>Add Tamil, Bengali and Marathi voice tuning</li></ul></div>
+    <div class="card sage"><h3>Months 18–36</h3><ul><li>District programme contracts</li><li>IVR line for feature phones on the same pipeline</li><li>ABDM integration for health records with consent</li></ul></div>
+  </div>
+  <p style="margin-top:22px">Channels: hospital OPD posters with a missed-call number, ASHA and anganwadi workers, women's self-help groups, and employer HR benefits.</p>
+</section>
+
+<section>
+  <div class="kicker">What is built today</div>
+  <h2>A working product, not a mock-up</h2>
+  <div class="grid g2">
+    <div class="card"><ul>
+      <li>Web app and signed Android APK from one codebase</li>
+      <li>Firebase SMS OTP login plus demo numbers for evaluation</li>
+      <li>Streaming voice in 11 languages with action cards</li>
+      <li>Appointments, reminders, cycle tracking, referrals, barriers, callbacks</li>
+      <li>Coordinator desk with priority queue and voice notes</li>
+    </ul></div>
+    <div class="card"><ul>
+      <li>Emergency red-flag detection with helplines</li>
+      <li>Discreet mode, quick-hide and full data deletion</li>
+      <li>Runs with <b>docker compose up</b> without any keys</li>
+      <li>Deployed on Cloud Run with Firestore and Secret Manager</li>
+      <li>Automated tests for backend and web</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="hero">
+  <div class="kicker">Our mission</div>
+  <h1 style="max-width:1050px">Every woman's concern is heard, her next step is clear, and her care does not stop because she could not speak, travel or type.</h1>
+  <div class="foot"><span>CARE RELAY</span><span>Demo: patient 90000 00002 · coordinator 90000 00001 · code 123456</span></div>
+</section>
+
+</body>
+</html>
