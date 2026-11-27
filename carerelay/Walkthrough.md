@@ -2,7 +2,7 @@
 
 ## Test report
 
-Run `make test` for the offline deterministic suite. The suite currently passes 46 tests, including domain, truth gate, action pipeline, routes, scenarios S1 through S10, security, and hygiene coverage.
+Run `make test` for the offline deterministic suite. The suite currently passes 113 tests, including domain, truth gate, action pipeline, routes, scenarios S1 through S10, security, and hygiene coverage.
 
 ## Coverage
 
