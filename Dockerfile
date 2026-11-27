@@ -1,7 +1,8 @@
 FROM node:22-alpine AS web
+ARG NPM_CONFIG_REGISTRY=""
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN NPM_CONFIG_REGISTRY="${NPM_CONFIG_REGISTRY:-https://registry.npmjs.org/}" npm ci --no-audit --no-fund
 COPY web/ ./
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
