@@ -31,7 +31,7 @@ export function Reminders() {
               <AlarmClock size={18} />
             </span>
             <div className="grow">
-              <div className="strong">{reminderTitle(t, reminder)}</div>
+              <div className="strong private">{reminderTitle(t, reminder)}</div>
               <div className="small">
                 {reminder.times.map((v) => time(v, language)).join(', ')}
                 {reminder.days && !reminder.on ? ` · ${fmt(t.lineDays, { n: reminder.days })}` : ''}

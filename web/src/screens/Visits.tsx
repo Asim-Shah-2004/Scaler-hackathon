@@ -30,11 +30,11 @@ export function Visits() {
               <span className="glyph-sm">{visit.mode === 'teleconsult' ? <Video size={18} /> : <CalendarCheck2 size={18} />}</span>
               <div className="grow">
                 <div className="strong">{when(visit.slot, language)}</div>
-                <div className="small">{specialty(t, visit.specialty)}</div>
+                <div className="small private">{specialty(t, visit.specialty)}</div>
               </div>
               <span className="pill-tag">{visit.mode === 'teleconsult' ? t.videoConsult : t.inPerson}</span>
             </div>
-            <div className="small" style={{ marginTop: 12 }}>{visit.facility_name}</div>
+            <div className="small private" style={{ marginTop: 12 }}>{visit.facility_name}</div>
             <div className="row" style={{ marginTop: 14 }}>
               {visit.facility_phone && (
                 <a className="btn soft sm" href={`tel:${visit.facility_phone.replace(/\s/g, '')}`} style={{ textDecoration: 'none' }}>

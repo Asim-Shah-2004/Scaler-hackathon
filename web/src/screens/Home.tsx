@@ -5,6 +5,7 @@ import {
   CalendarCheck2,
   CalendarHeart,
   ChevronRight,
+  Eye,
   EyeOff,
   HeartHandshake,
   MapPinned,
@@ -48,8 +49,8 @@ function DayRow({ icon: Icon, children, route }: { icon: LucideIcon; children: R
   )
 }
 
-export function Home({ onHide }: { onHide: () => void }) {
-  const { t, home, profile, language, open, go, refresh, toast } = useApp()
+export function Home() {
+  const { t, home, profile, language, open, go, refresh, toast, toggleDiscreet } = useApp()
   const [reviewing, setReviewing] = useState(false)
   const firstName = profile?.name?.split(' ')[0]
   const pending = home?.pending_cards ?? []
@@ -73,13 +74,25 @@ export function Home({ onHide }: { onHide: () => void }) {
           <Wordmark />
         </span>
         <span className="grow" />
-        <button className="icon-btn" onClick={onHide} aria-label={t.quickHide} data-tour="hide">
-          <EyeOff size={20} />
+        <button
+          className={`icon-btn ${discreet ? 'active' : ''}`}
+          onClick={toggleDiscreet}
+          aria-label={discreet ? t.showDetails : t.quickHide}
+          aria-pressed={discreet}
+          data-tour="hide"
+        >
+          {discreet ? <EyeOff size={20} /> : <Eye size={20} />}
         </button>
         <button className="icon-btn" onClick={() => go('profile')} aria-label={t.toolProfile}>
           <UserRound size={21} />
         </button>
       </div>
+
+      {discreet && (
+        <button className="discreet-chip" onClick={toggleDiscreet}>
+          <EyeOff size={14} /> {t.discreetChip}
+        </button>
+      )}
 
       <div className="display" style={{ marginTop: 18 }}>
         {firstName ? fmt(t.hello, { name: firstName }) : t.helloAnon}
@@ -134,7 +147,7 @@ export function Home({ onHide }: { onHide: () => void }) {
               {next ? (
                 <>
                   <div className="strong">{when(next.slot, language)}</div>
-                  <div className="small ellipsis">{discreet ? t.cardAppointment : specialty(t, next.specialty)}</div>
+                  <div className="small ellipsis private">{discreet ? t.cardAppointment : specialty(t, next.specialty)}</div>
                 </>
               ) : (
                 <div className="small">{t.noVisitShort}</div>
@@ -144,14 +157,14 @@ export function Home({ onHide }: { onHide: () => void }) {
               {reminder ? (
                 <>
                   <div className="strong">{time(reminder.times[0], language)}</div>
-                  <div className="small ellipsis">{discreet ? t.cardReminder : reminderTitle(t, reminder)}</div>
+                  <div className="small ellipsis private">{discreet ? t.cardReminder : reminderTitle(t, reminder)}</div>
                 </>
               ) : (
                 <div className="small">{t.noRemindersShort}</div>
               )}
             </DayRow>
             <DayRow icon={CalendarHeart} route="cycle">
-              <div className="small">
+              <div className="small private">
                 {!cycle || cycle.status === 'empty'
                   ? t.logPeriodHint
                   : late
