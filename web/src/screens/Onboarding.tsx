@@ -1,128 +1,145 @@
-import { ArrowLeft, CalendarCheck2, Check, EyeOff, Mic, Volume2 } from 'lucide-react'
+import { LocateFixed, Volume2 } from 'lucide-react'
 import { useState } from 'react'
+import { Orb } from '../components/Orb'
+import { VoiceField } from '../components/VoiceField'
 import { api } from '../lib/api'
 import { SpeechPlayer } from '../lib/player'
+import type { StringKey } from '../lib/i18n'
 import { useApp } from '../state'
 
-const FALLBACK_LANGUAGES = [
-  { code: 'hi-IN', name: 'Hindi', native: 'हिन्दी' },
-  { code: 'en-IN', name: 'English', native: 'English' },
+const TOPICS: StringKey[] = [
+  'topicPeriods',
+  'topicPcos',
+  'topicPregnancy',
+  'topicFertility',
+  'topicMenopause',
+  'topicMood',
+  'topicMedicines',
 ]
 
 const player = new SpeechPlayer()
 
-function Slide({ step }: { step: number }) {
-  const { t } = useApp()
-  const slides = [
-    { icon: Mic, tone: 'lilac', title: t.slide1Title, body: t.slide1Body, quote: '“पीरियड्स में बहुत दर्द होता है…”' },
-    { icon: CalendarCheck2, tone: 'sky', title: t.slide2Title, body: t.slide2Body, quote: 'Tue, 11:30 AM · Video consult' },
-    { icon: EyeOff, tone: 'sage', title: t.slide3Title, body: t.slide3Body, quote: 'You have a reminder' },
-  ]
-  const slide = slides[step]
-  const Icon = slide.icon
-  return (
-    <div className="col" style={{ gap: 14, animation: 'rise .3s ease-out' }} key={step}>
-      <div className="h1">{slide.title}</div>
-      <p className="muted" style={{ fontSize: 16 }}>
-        {slide.body}
-      </p>
-      <div className={`box ${slide.tone}`} style={{ marginTop: 12, padding: 22, minHeight: 220 }}>
-        <div className="disc lg">
-          <Icon size={24} />
-        </div>
-        <div className="box" style={{ marginTop: 40, fontWeight: 700, fontSize: 17 }}>
-          {slide.quote}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function Onboarding({ onDone }: { onDone: () => void }) {
-  const { t, config, language, setLanguage } = useApp()
-  const [step, setStep] = useState(-1)
-  const languages = config?.languages ?? FALLBACK_LANGUAGES
+  const { t, profile, config, language, setProfile, toast } = useApp()
+  const [step, setStep] = useState(0)
+  const [name, setName] = useState(profile?.name ?? '')
+  const [city, setCity] = useState(profile?.city ?? '')
+  const [topics, setTopics] = useState<string[]>([])
+  const [discreet, setDiscreet] = useState(Boolean(profile?.discreet))
+  const [speaking, setSpeaking] = useState(false)
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
 
-  const choose = (code: string) => {
-    setLanguage(code)
-    if (config?.voice.tts) player.playUrl(api.greetingUrl(code)).catch(() => undefined)
+  const screens = [
+    { title: t.ob1Title, body: t.ob1Body },
+    { title: t.ob2Title, body: t.ob2Body },
+    { title: t.ob3Title, body: t.ob3Body },
+    { title: t.ob4Title, body: t.ob4Body },
+  ]
+  const current = screens[step]
+
+  const readAloud = async () => {
+    if (!config?.voice.tts) return
+    setSpeaking(true)
+    await player
+      .playUrl(await api.speakUrl(`${current.title} ${current.body}`, language))
+      .catch(() => undefined)
+    setSpeaking(false)
   }
 
-  const next = () => (step >= 2 ? onDone() : setStep(step + 1))
+  const locate = () =>
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+        toast(t.locationSaved)
+      },
+      () => toast(t.micBlocked),
+      { timeout: 8000 },
+    )
+
+  const finish = async () => {
+    const saved = await api
+      .updateMe({
+        name: name.trim() || null,
+        city: city.trim() || null,
+        topics,
+        discreet,
+        onboarded: true,
+        ...(coords ?? {}),
+      } as never)
+      .catch(() => null)
+    if (saved) setProfile(saved)
+    onDone()
+  }
+
+  const next = () => (step === screens.length - 1 ? finish() : setStep(step + 1))
 
   return (
-    <div className="screen gradient-top" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: 0 }}>
-      <div className="row" style={{ height: 44 }}>
-        {step >= 0 && (
-          <button className="round-btn" onClick={() => setStep(step - 1)} aria-label="Back">
-            <ArrowLeft size={20} />
+    <div className="page fill">
+      <div className="row">
+        <span className="eyebrow grow" style={{ maxWidth: 160, lineHeight: 1.4 }}>
+          {t.obEyebrow}
+        </span>
+        <button className="link" onClick={finish}>
+          {t.skipForNow}
+        </button>
+      </div>
+      <div className="progress" style={{ marginTop: 14 }}>
+        <i style={{ width: `${((step + 1) / screens.length) * 100}%` }} />
+      </div>
+      <div key={step} style={{ animation: 'enter .35s ease-out' }}>
+        <div className="orb-stage" style={{ margin: '28px auto 0', width: 128 }}>
+          <Orb size={128} speaking={speaking} />
+        </div>
+        <div className="display" style={{ marginTop: 24 }}>
+          {current.title}
+        </div>
+        <p className="body" style={{ marginTop: 10, fontSize: 16 }}>
+          {current.body}
+        </p>
+        {config?.voice.tts && (
+          <button className="link" style={{ marginTop: 14 }} onClick={readAloud}>
+            <Volume2 size={18} /> {t.readAloud}
           </button>
         )}
-        <span className="grow" />
-        {step >= 0 && (
-          <button className="chip" onClick={onDone}>
-            {t.skip}
-          </button>
-        )}
+        <div style={{ marginTop: 24 }}>
+          {step === 0 && <VoiceField label={t.ob1Field} value={name} onChange={setName} />}
+          {step === 1 && (
+            <div className="stack">
+              <VoiceField label={t.ob2Field} value={city} onChange={setCity} />
+              <button className="link" onClick={locate}>
+                <LocateFixed size={18} /> {coords ? t.locationSaved : t.useLocation}
+              </button>
+            </div>
+          )}
+          {step === 2 && (
+            <div className="chips">
+              {TOPICS.map((key) => {
+                const on = topics.includes(key)
+                return (
+                  <button
+                    key={key}
+                    className={`chip ${on ? 'on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => setTopics(on ? topics.filter((k) => k !== key) : [...topics, key])}
+                  >
+                    {t[key]}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {step === 3 && (
+            <button className="card tap row" onClick={() => setDiscreet(!discreet)} aria-pressed={discreet}>
+              <span className="grow strong">{t.discreetOn}</span>
+              <span className={`toggle ${discreet ? 'on' : ''}`} />
+            </button>
+          )}
+        </div>
       </div>
-      <div className="grow" style={{ marginTop: 18 }}>
-        {step < 0 ? (
-          <div className="col" style={{ gap: 14 }}>
-            <div className="row" style={{ gap: 12 }}>
-              <img src="/icon.svg" width={44} height={44} alt="" />
-              <div className="h3" style={{ letterSpacing: '.08em' }}>
-                CARE RELAY
-              </div>
-            </div>
-            <div className="h1">{t.tagline}</div>
-            <div className="section-title" style={{ margin: '14px 2px 0' }}>
-              <span>{t.chooseLanguage}</span>
-              {config?.voice.tts && <Volume2 size={18} className="muted" />}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              {languages.map((lang) => (
-                <button
-                  key={lang.code}
-                  className={`box tap ${language === lang.code ? 'ink' : ''}`}
-                  style={{ textAlign: 'left', padding: 14 }}
-                  onClick={() => choose(lang.code)}
-                >
-                  <div className="row">
-                    <div className="grow">
-                      <div style={{ fontSize: 18, fontWeight: 700 }}>{lang.native}</div>
-                      <div className="tiny" style={{ opacity: 0.6 }}>
-                        {lang.name}
-                      </div>
-                    </div>
-                    {language === lang.code && <Check size={18} />}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <Slide step={step} />
-        )}
-      </div>
-      <div className="col sticky-cta" style={{ marginTop: 20 }}>
-        {step >= 0 && (
-          <div className="row" style={{ gap: 5 }}>
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                style={{
-                  width: i === step ? 24 : 6,
-                  height: 6,
-                  borderRadius: 4,
-                  background: i === step ? 'var(--accent)' : '#fff',
-                  transition: 'width .25s',
-                }}
-              />
-            ))}
-          </div>
-        )}
-        <button className="pill block accent" onClick={next}>
-          {step < 0 ? t.continue : step >= 2 ? t.getStarted : t.next}
+      <div className="spacer" />
+      <div className="sticky-cta">
+        <button className="btn block" onClick={next}>
+          {step === screens.length - 1 ? t.letsBegin : t.continue}
         </button>
       </div>
     </div>
