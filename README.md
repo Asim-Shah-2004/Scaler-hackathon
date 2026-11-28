@@ -65,6 +65,7 @@ Millions of women in India live with painful periods, PCOS, pregnancy follow-ups
 | API health | https://carerelay-344920654513.asia-south1.run.app/v1/health |
 | Pitch deck | [docs/deck/CARE-RELAY-deck.pdf](docs/deck/CARE-RELAY-deck.pdf) |
 | Demo video script | [docs/demo-script.md](docs/demo-script.md) |
+| Demo questions | [docs/demo-questions.md](docs/demo-questions.md) |
 | API reference | [docs/api.md](docs/api.md) |
 | Deployment guide | [docs/deployment.md](docs/deployment.md) |
 | Privacy and safety | [docs/privacy-and-safety.md](docs/privacy-and-safety.md) |
@@ -117,7 +118,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 
 | Tour | Home | Toolkit | Chat |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-09-tour.png" width="180"/> | <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-09-tour-1.png" width="180"/> | <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> |
 
 | Voice | Visits | Reminders | Cycle |
 | --- | --- | --- | --- |
