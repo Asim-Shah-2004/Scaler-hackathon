@@ -1,4 +1,12 @@
+import { api } from './api'
 import type { Reminder } from './types'
+
+export interface ReminderLabels {
+  taken: string
+  later: string
+}
+
+let listening = false
 
 type Capacitor = { isNativePlatform: () => boolean }
 
@@ -14,11 +22,39 @@ function idFor(reminder: Reminder, index: number): number {
   return Math.abs(hash) % 2_000_000_000
 }
 
-export async function syncReminders(reminders: Reminder[], discreet: boolean): Promise<void> {
+export async function syncReminders(reminders: Reminder[], discreet: boolean, labels: ReminderLabels): Promise<void> {
   if (!native()) return
   const { LocalNotifications } = await import('@capacitor/local-notifications')
   const permission = await LocalNotifications.requestPermissions()
   if (permission.display !== 'granted') return
+  await LocalNotifications.registerActionTypes({
+    types: [
+      {
+        id: 'reminder',
+        actions: [
+          { id: 'taken', title: labels.taken },
+          { id: 'later', title: labels.later },
+        ],
+      },
+    ],
+  }).catch(() => undefined)
+  if (!listening) {
+    listening = true
+    await LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {
+      const reminderId = (notification.extra as { reminderId?: string } | undefined)?.reminderId
+      if (actionId === 'taken' && reminderId) void api.reminderTaken(reminderId).catch(() => undefined)
+      if (actionId === 'later')
+        void LocalNotifications.schedule({
+          notifications: [
+            {
+              ...notification,
+              id: (notification.id + 7) % 2_000_000_000,
+              schedule: { at: new Date(Date.now() + 30 * 60 * 1000), allowWhileIdle: true },
+            },
+          ],
+        }).catch(() => undefined)
+    })
+  }
   const pending = await LocalNotifications.getPending()
   if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications })
   const now = Date.now()
@@ -33,6 +69,8 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean): P
           title: reminderTitle(reminder, discreet),
           body: discreet ? 'Open the app to see it' : 'Tap to open CARE RELAY',
           schedule: at ? { at, allowWhileIdle: true } : { on: { hour, minute }, allowWhileIdle: true },
+          actionTypeId: reminder.kind === 'appointment' ? undefined : 'reminder',
+          extra: { reminderId: reminder.id },
         },
       ]
     }),

@@ -71,7 +71,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const next = await api.home()
     setHome(next)
     setProfile(next.profile)
-    void syncReminders(next.reminders, Boolean(next.profile.discreet)).catch(() => undefined)
+    const labels = strings(next.profile.language ?? 'en-IN')
+    void syncReminders(next.reminders, Boolean(next.profile.discreet), {
+      taken: labels.reminderTaken,
+      later: labels.reminderLater,
+    }).catch(() => undefined)
   }, [setProfile])
 
   useEffect(() => {
