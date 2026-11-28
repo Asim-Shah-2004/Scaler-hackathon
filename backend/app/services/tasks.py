@@ -44,6 +44,14 @@ async def open_task(
     )
 
 
+async def find_open(store: DocumentStore, user_id: str, kind: str, title: str) -> Doc | None:
+    mine = await store.find("tasks", user_id=user_id, limit=100)
+    wanted = title.strip().lower()
+    return next(
+        (t for t in mine if t["kind"] == kind and t["status"] != "done" and t["title"].strip().lower() == wanted), None
+    )
+
+
 async def queue(store: DocumentStore, status: str | None) -> list[Doc]:
     tasks = await store.find("tasks", status=status, limit=300)
     ids = sorted({task["user_id"] for task in tasks})

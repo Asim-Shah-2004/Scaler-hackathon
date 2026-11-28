@@ -34,3 +34,19 @@ async def test_confirming_twice_has_no_double_effect():
     await cards.confirm(store, user, card["id"])
     await cards.confirm(store, user, card["id"])
     assert len(await store.find("tasks", user_id="u1")) == 1
+
+
+async def test_repeated_concern_does_not_duplicate_task():
+    store, user = await store_with_user()
+    for summary in ("Painful periods", "painful periods "):
+        card = await store.put("cards", proposals.concern(user, act.LogConcern(type="log_concern", summary=summary)))
+        await cards.confirm(store, user, card["id"])
+    assert len(await store.find("tasks", user_id="u1")) == 1
+
+
+async def test_identical_pending_card_is_reused():
+    store, user = await store_with_user()
+    action = act.SetReminder(type="set_reminder", title="Iron", times=["21:00"])
+    first, _ = await cards.handle(store, user, action)
+    second, _ = await cards.handle(store, user, action)
+    assert first["id"] == second["id"]

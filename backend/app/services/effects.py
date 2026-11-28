@@ -17,6 +17,9 @@ async def apply(store: DocumentStore, user: Doc, card: Doc) -> Doc:
 async def _concern(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
     data = card["data"]
     priority = SEVERITY_PRIORITY.get(int(data.get("severity", 2)), "low")
+    existing = await tasks.find_open(store, user["id"], "concern", data["summary"])
+    if existing:
+        return {"task_id": existing["id"], "merged": True}
     task = await tasks.open_task(store, user, "concern", data["summary"], _join(data.get("symptoms")), priority)
     await timeline.record(store, user["id"], "concern", "Concern shared with your care team", data["summary"])
     return {"task_id": task["id"]}
