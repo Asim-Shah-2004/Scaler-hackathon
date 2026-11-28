@@ -100,8 +100,13 @@ async function patient(browser, t) {
   await shot(page, '08-onboarding-privacy')
   await click(page, t.letsBegin)
   await wait(1500)
-  await shot(page, '09-tour')
-  await click(page, t.skipTour)
+  for (let step = 1; step <= 5; step += 1) {
+    const open = await page.$('.tour-card')
+    if (!open) break
+    await wait(700)
+    await shot(page, `09-tour-${step}`)
+    await page.evaluate(() => [...document.querySelectorAll('.tour-card .btn')].pop().click())
+  }
 
   const token = await page.evaluate(() => JSON.parse(localStorage.getItem('cr.token')))
   await api('/v1/me', token, { city: 'Pune' }, 'PATCH')
