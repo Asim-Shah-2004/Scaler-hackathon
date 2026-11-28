@@ -1,11 +1,11 @@
 # Demo video script (3 minutes)
 
-Record on a phone with the APK or on Chrome at https://carerelay-344920654513.asia-south1.run.app with the microphone allowed. Keep the volume up so Sakhi's voice is captured.
+Record on a phone with the APK or on Chrome at https://carerelay-344920654513.asia-south1.run.app/app/ with the microphone allowed. Keep the volume up so Sakhi's voice is captured.
 
 | Time | Screen | Do and say |
 | --- | --- | --- |
 | 0:00–0:15 | Title | "CARE RELAY: women speak about their health in their own language, and the next step is booked and followed up." |
-| 0:15–0:30 | Language picker | Tap हिन्दी; Sakhi greets in Hindi. Tap Continue through the three intro cards. |
+| 0:15–0:30 | Language picker | English is selected by default; tap हिन्दी to switch and Sakhi greets in Hindi. Tap Continue through the three intro cards. |
 | 0:30–0:45 | Login | Tap "Demo patient 9000000002", Send code, enter 123456. Mention real numbers get an SMS OTP. |
 | 0:45–1:05 | Talk (auto-opens) | Sakhi asks name and city. Say: "मेरा नाम सुनीता है, मैं पुणे में रहती हूँ।" Show the Profile saved card. |
 | 1:05–1:35 | Talk | Say: "मुझे पीरियड्स में बहुत दर्द होता है, डॉक्टर ने दोबारा बुलाया है लेकिन बच्चों की वजह से अस्पताल नहीं जा पा रही।" Show concern and barrier cards appearing before the voice. Point at the latency chip. |

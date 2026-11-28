@@ -3,7 +3,7 @@
 ## Docker Compose
 
 1. `docker compose up --build`
-2. Open http://localhost:8000.
+2. Open http://localhost:8000 for the website and http://localhost:8000/app/ for the app.
 3. Optional: `cp .env.example .env`, add `GROQ_API_KEYS` and `SARVAM_API_KEY`, rebuild.
 
 Data is stored in the `carerelay-data` volume (SQLite). Networks that block pypi.org or npmjs.org can pass mirrors: `PIP_INDEX_URL=<pypi mirror> PIP_TRUSTED_HOST=<host> NPM_CONFIG_REGISTRY=<npm mirror> docker compose up --build`.
@@ -35,4 +35,12 @@ Image build and deploy:
 3. `cd android && JAVA_HOME=<jdk21> ./gradlew assembleRelease`
 4. Output: `web/android/app/build/outputs/apk/release/app-release.apk`.
 
-The APK loads the deployed web app (`CAP_SERVER_URL`, default the Cloud Run URL), so web releases reach the app without reinstalling. Microphone and notification permissions are requested on first use.
+The APK loads the deployed web app at `/app/` (`CAP_SERVER_URL`, default the Cloud Run URL plus `/app/`), so web releases reach the app without reinstalling. Microphone and notification permissions are requested on first use.
+
+## Releasing an APK update
+
+1. Bump `version` in `web/package.json` and `versionCode`/`versionName` in `web/android/app/build.gradle`.
+2. Build the APK as above.
+3. Upload `carerelay-vX.Y.Z.apk` and copy it to `carerelay-latest.apk` in `gs://carerelay-releases`.
+4. Update `latest.json` there with the new version, URL and notes (`Cache-Control: no-cache`).
+5. Installed apps show an update sheet within a few minutes. Web-only changes need no APK: installed apps load `/app/` and refresh themselves after each deploy.
