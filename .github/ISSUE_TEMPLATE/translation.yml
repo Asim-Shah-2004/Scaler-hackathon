@@ -1,0 +1,22 @@
+name: Translation fix
+description: A word or sentence that sounds wrong in an Indian language
+labels: [translation, good first issue]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Hindi, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia, English]
+    validations:
+      required: true
+  - type: input
+    id: key
+    attributes:
+      label: Screen or string key
+      placeholder: "e.g. Home, talkTo"
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text and suggested text
+    validations:
+      required: true

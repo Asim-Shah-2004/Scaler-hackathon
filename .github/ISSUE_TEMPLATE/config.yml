@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Asim-Shah-2004/Scaler-hackathon/security/advisories/new
+    about: Please report security issues privately.
