@@ -129,6 +129,20 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 
 </details>
 
+<details>
+<summary><b>Desktop</b></summary>
+<br/>
+
+| Sign in | Home |
+| --- | --- |
+| <img src="docs/screenshots/desktop-en-IN-03-login.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-10-home.png" width="420"/> |
+
+| Chat | Coordinator |
+| --- | --- |
+| <img src="docs/screenshots/desktop-en-IN-12-chat.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-20-coordinator.png" width="420"/> |
+
+</details>
+
 ## How the voice loop stays fast
 
 1. The browser records Opus audio with echo cancellation; voice activity detection ends the turn after 850 ms of silence.
