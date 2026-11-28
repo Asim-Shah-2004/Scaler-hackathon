@@ -22,10 +22,16 @@ async function nativeVersion(): Promise<string | null> {
 }
 
 export async function openDownload(url: string): Promise<void> {
-  if (isNative()) {
+  if (!isNative()) {
+    window.open(url, '_blank', 'noopener')
+    return
+  }
+  try {
     const { Browser } = await import('@capacitor/browser')
     await Browser.open({ url })
-  } else window.open(url, '_blank', 'noopener')
+  } catch {
+    window.location.href = url
+  }
 }
 
 export function useUpdates(busy: boolean) {
