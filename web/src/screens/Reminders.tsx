@@ -33,7 +33,7 @@ export function Reminders() {
               <div className="strong">{reminder.title}</div>
               <div className="small">
                 {reminder.times.map((v) => time(v, language)).join(', ')}
-                {reminder.days ? ` · ${fmt(t.lineDays, { n: reminder.days })}` : ''}
+                {reminder.days && !reminder.on ? ` · ${fmt(t.lineDays, { n: reminder.days })}` : ''}
                 {reminder.on ? ` · ${when(reminder.on, language)}` : ''}
               </div>
             </div>
