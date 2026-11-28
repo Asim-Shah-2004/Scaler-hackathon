@@ -40,7 +40,7 @@ function Hidden({ onReveal }: { onReveal: () => void }) {
 }
 
 function PatientApp() {
-  const { profile, route, overlay } = useApp()
+  const { profile, route, overlay, go } = useApp()
   const [hidden, setHidden] = useState(false)
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
@@ -51,7 +51,8 @@ function PatientApp() {
 
   const startTour = () => {
     write('cr.tour', true)
-    setTour(true)
+    go('home')
+    window.setTimeout(() => setTour(true), 450)
   }
   const endTour = () => {
     write('cr.tour', false)
@@ -84,7 +85,7 @@ function PatientApp() {
       </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
-      {tour && route === 'home' && !overlay && <Tour onDone={endTour} />}
+      {tour && route === 'home' && !overlay && !hidden && <Tour onDone={endTour} />}
     </div>
   )
 }
