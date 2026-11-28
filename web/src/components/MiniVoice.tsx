@@ -4,10 +4,10 @@ import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 import { Orb } from './Orb'
 
-export function MiniVoice() {
+export function MiniVoice({ docked = false }: { docked?: boolean }) {
   const { t, open, overlay } = useApp()
   const { convo, active, begin, end } = useVoiceSession()
-  if (overlay) return null
+  if (docked ? !active : overlay) return null
   if (!active)
     return (
       <button
@@ -20,9 +20,16 @@ export function MiniVoice() {
         }}
         aria-label={t.askSakhi}
       >
-        <Orb size={40} still />
-        <span className="strong">{t.askSakhi}</span>
-        <Mic size={17} />
+        <span className="fab-orb">
+          <Orb size={44} still />
+        </span>
+        <span className="fab-text">
+          <span className="fab-title">{t.askSakhi}</span>
+          <span className="fab-hint">{t.fabHint}</span>
+        </span>
+        <span className="fab-mic">
+          <Mic size={19} />
+        </span>
       </button>
     )
   const status = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }[
@@ -31,7 +38,7 @@ export function MiniVoice() {
   const last = [...convo.items].reverse().find((item) => item.kind === 'assistant' || item.kind === 'user')
   const caption = convo.phase === 'listening' ? convo.heard : last && 'text' in last ? last.text : ''
   return (
-    <div className="mini-voice" role="region" aria-label={t.voiceEyebrow} aria-live="polite">
+    <div className={`mini-voice ${docked ? 'docked' : ''}`} role="region" aria-label={t.voiceEyebrow} aria-live="polite">
       <button className="mini-orb" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
         <Orb size={46} level={convo.level} speaking={convo.phase === 'speaking'} />
       </button>
