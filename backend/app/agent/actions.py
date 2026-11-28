@@ -9,6 +9,8 @@ Barrier = Literal["transport", "distance", "childcare", "cost", "family", "work"
 class _Action(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    agreed: bool = Field(False, exclude=True)
+
 
 class LogConcern(_Action):
     type: Literal["log_concern"]
@@ -123,6 +125,7 @@ class EndConversation(_Action):
 
 
 UI_TYPES = (Navigate, SetLanguage, SetDiscreet, StartTour, EndConversation)
+SAVING_TYPES = (LogConcern, BookAppointment, SetReminder, LogPeriod, RecordBarrier, RequestCallback, ReferNearer)
 
 
 Action = Annotated[

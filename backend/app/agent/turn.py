@@ -50,6 +50,9 @@ class Turn:
         self.sent_audio = 0
         self.flagged = False
         self.applied = False
+        self.agreement = False
+        self.requested = False
+        self.held: list[act.Action] = []
         self.ui_done: list[dict[str, object]] = []
         self.screen = data.screen
 
@@ -82,6 +85,7 @@ class Turn:
         for action in commands.detect(text):
             async for event in self._ui(action):
                 yield event
+        self.agreement = fastpath.agrees(text)
         flag = safety.detect(text)
         self.flagged = flag is not None
         if flag:
@@ -116,6 +120,8 @@ class Turn:
             yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
         history = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
+        recent = [m["text"] for m in sorted(history, key=lambda m: m.get("ts", 0)) if m["role"] == "user"][-1:]
+        self.requested = any(fastpath.requests(said) for said in [text, *recent])
         payload = self._payload(text, snapshot, history)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
@@ -137,6 +143,8 @@ class Turn:
         if splitter.actions_pending() or not self.applied:
             async for event in self._apply(act.parse(splitter.actions())):
                 yield event
+        async for event in self._settle(splitter.spoken):
+            yield event
         async for event in self._drain():
             yield event
         await self._remember(text, splitter.spoken)
@@ -155,6 +163,8 @@ class Turn:
 
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
         for sentence in sentences:
+            if not any(ch.isalnum() for ch in sentence):
+                continue
             index = len(self.audio_tasks)
             self.audio_tasks.append(asyncio.create_task(self._voice(sentence)))
             yield {"type": "text", "index": index, "text": sentence}
@@ -200,13 +210,33 @@ class Turn:
                 continue
             if isinstance(action, act.Emergency) and self.flagged:
                 continue
+            if isinstance(action, act.SAVING_TYPES):
+                self.held.append(action)
+                continue
             try:
                 card, self.user = await cards.handle(self.c.store, self.user, action)
             except cards.CardError:
                 continue
-            yield {"type": "card", "card": card}
+            if card.pop("repeat", False):
+                continue
             if isinstance(action, act.UpdateProfile):
                 yield {"type": "profile", "profile": {k: self.user.get(k) for k in ("name", "age", "city")}}
+                continue
+            yield {"type": "card", "card": card}
+
+    async def _settle(self, spoken: str) -> AsyncIterator[Event]:
+        asking = "?" in spoken
+        held, self.held = self.held, []
+        for action in held:
+            if not (action.agreed or self.agreement or self.requested or not asking):
+                continue
+            action.agreed = True
+            try:
+                card, self.user = await cards.handle(self.c.store, self.user, action)
+            except cards.CardError:
+                continue
+            if not card.pop("repeat", False):
+                yield {"type": "card", "card": card}
 
     async def _remember(self, text: str, reply: str) -> None:
         uid = self.user["id"]

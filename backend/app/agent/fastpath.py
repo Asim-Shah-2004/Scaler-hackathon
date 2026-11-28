@@ -133,5 +133,24 @@ def intent(text: str, language: str) -> str | None:
     return None
 
 
+REQUEST = re.compile(
+    r"\b(book|schedule|remind|reminder|note|save|log|record|set|add|call me|callback|refer)\b"
+    r"|(book|note|save|log|set|add|call|yaad|likh|bula|rakh|daal)\s*(kar|kardo|kar do|karo|kijiye|dena|de do|dila)"
+    r"|बुक|याद दिला|नोट|लिख|सेव|कॉल|रिमाइंडर|अपॉइंटमेंट",
+    re.IGNORECASE,
+)
+
+
+def requests(text: str) -> bool:
+    return bool(REQUEST.search(text))
+
+
+def agrees(text: str) -> bool:
+    words = " ".join(normalize(text).split()).split()
+    if not words or len(words) > 8:
+        return False
+    return any(" ".join(words[:size]) in YES for size in (3, 2, 1))
+
+
 def reply(kind: str, language: str) -> str:
     return REPLIES[language][kind]
