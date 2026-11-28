@@ -96,6 +96,35 @@ class CancelCard(_Action):
     card_id: str
 
 
+Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat"]
+
+
+class Navigate(_Action):
+    type: Literal["navigate"]
+    screen: Screen
+
+
+class SetLanguage(_Action):
+    type: Literal["set_language"]
+    language: str
+
+
+class SetDiscreet(_Action):
+    type: Literal["set_discreet"]
+    on: bool = True
+
+
+class StartTour(_Action):
+    type: Literal["start_tour"]
+
+
+class EndConversation(_Action):
+    type: Literal["end_conversation"]
+
+
+UI_TYPES = (Navigate, SetLanguage, SetDiscreet, StartTour, EndConversation)
+
+
 Action = Annotated[
     LogConcern
     | BookAppointment
@@ -108,7 +137,12 @@ Action = Annotated[
     | ShowInfo
     | Emergency
     | ConfirmCard
-    | CancelCard,
+    | CancelCard
+    | Navigate
+    | SetLanguage
+    | SetDiscreet
+    | StartTour
+    | EndConversation,
     Field(discriminator="type"),
 ]
 

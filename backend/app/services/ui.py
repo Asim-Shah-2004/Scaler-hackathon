@@ -1,0 +1,14 @@
+from app.agent import actions as act
+from app.services import users
+from app.store import Doc, DocumentStore
+from app.voice.languages import LANGUAGES
+
+
+async def apply(store: DocumentStore, user: Doc, action: act.Action) -> tuple[dict[str, object] | None, Doc]:
+    if isinstance(action, act.SetLanguage):
+        if action.language not in LANGUAGES:
+            return None, user
+        return action.model_dump(), await users.update(store, user, {"language": action.language})
+    if isinstance(action, act.SetDiscreet):
+        return action.model_dump(), await users.update(store, user, {"discreet": action.on})
+    return action.model_dump(), user
