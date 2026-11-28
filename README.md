@@ -14,7 +14,7 @@ and a real care coordinator follows up until it is done.</p>
   <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Asim-Shah-2004/Scaler-hackathon/ci.yml?branch=main&label=CI&style=for-the-badge&logo=githubactions&logoColor=white&color=52734D" /></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-365333?style=for-the-badge" /></a>
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-A9C49A?style=for-the-badge&logo=git&logoColor=white" /></a>
-  <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/latest"><img alt="Android APK" src="https://img.shields.io/badge/Android-APK-52734D?style=for-the-badge&logo=android&logoColor=white" /></a>
+  <a href="https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk"><img alt="Android APK" src="https://img.shields.io/badge/Android-APK-52734D?style=for-the-badge&logo=android&logoColor=white" /></a>
 </p>
 <p>
   <img alt="Languages" src="https://img.shields.io/badge/languages-11%20Indian-E9EFDF?style=flat-square&labelColor=365333" />
@@ -34,15 +34,13 @@ and a real care coordinator follows up until it is done.</p>
 <p>
   <a href="https://carerelay-344920654513.asia-south1.run.app/"><b>Website</b></a> ·
   <a href="https://carerelay-344920654513.asia-south1.run.app/app/"><b>Open the app</b></a> ·
-  <a href="https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk"><b>Download APK</b></a> ·
-  <a href="docs/api.md"><b>API</b></a> ·
-  <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+  <a href="https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk"><b>Download the Android app</b></a>
 </p>
 
-<img src="docs/screenshots/en-IN-10-home.png" width="200" alt="Home" />
-<img src="docs/screenshots/en-IN-13-voice.png" width="200" alt="Voice" />
-<img src="docs/screenshots/en-IN-12-chat.png" width="200" alt="Chat with action cards" />
-<img src="docs/screenshots/hi-IN-10-home.png" width="200" alt="Home in Hindi" />
+<img src="docs/screenshots/en-IN-10-home.png" width="190" alt="Home" />
+<img src="docs/screenshots/en-IN-13-voice.png" width="190" alt="Talking to Sakhi" />
+<img src="docs/screenshots/en-IN-12-chat.png" width="190" alt="Chat with action cards" />
+<img src="docs/screenshots/hi-IN-10-home.png" width="190" alt="Home in Hindi" />
 
 </div>
 
@@ -54,39 +52,19 @@ Millions of women in India live with painful periods, PCOS, pregnancy follow-ups
 
 ## Links
 
-| What | Link |
-| --- | --- |
-| Website | https://carerelay-344920654513.asia-south1.run.app/ |
-| Website (GitHub Pages mirror) | https://vvinayakkk.github.io/carerelay/ |
-| Web app | https://carerelay-344920654513.asia-south1.run.app/app/ |
-| Android APK, latest | https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk |
-| Android APK, v1.3.0 release | https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/tag/v1.3.0 |
-| Update manifest read by the app | https://storage.googleapis.com/carerelay-releases/latest.json |
-| API health | https://carerelay-344920654513.asia-south1.run.app/v1/health |
-| Pitch deck | [docs/deck/CARE-RELAY-deck.pdf](docs/deck/CARE-RELAY-deck.pdf) |
-| Demo video script | [docs/demo-script.md](docs/demo-script.md) |
-| Demo questions | [docs/demo-questions.md](docs/demo-questions.md) |
-| API reference | [docs/api.md](docs/api.md) |
-| Deployment guide | [docs/deployment.md](docs/deployment.md) |
-| Privacy and safety | [docs/privacy-and-safety.md](docs/privacy-and-safety.md) |
-
-## Try it in 30 seconds
-
 | | |
 | --- | --- |
-| Web app | https://carerelay-344920654513.asia-south1.run.app/app/ |
-| Demo patient | `90000 00002`, code `123456` |
-| Demo coordinator | `90000 00001`, code `123456` |
-| Any other number | Real SMS OTP |
-| Default language | English; switch to any of 11 languages on the first screen or in Profile |
+| Website | https://carerelay-344920654513.asia-south1.run.app/ |
+| App | https://carerelay-344920654513.asia-south1.run.app/app/ |
+| Android app (latest) | https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk |
 
-Or run it locally with one command:
+## Run it locally
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:8000 for the website and http://localhost:8000/app/ for the app. No keys needed: any 10-digit number with code `123456` signs in, `9000000001` opens the coordinator desk, and voice features show "key not set" until you add keys.
+Open http://localhost:8000 for the website and http://localhost:8000/app/ for the app. No keys are needed to start; voice features show "key not set" until you add them to `.env`.
 
 ## Features
 
@@ -110,41 +88,67 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Desktop** | Sidebar layout on wide screens, split-screen sign-in, centred dialogs |
 | **Website** | Marketing site at `/` with an English/Hindi switch; the app lives at `/app/` |
 
-<details>
-<summary><b>All screens</b></summary>
-<br/>
+## Screenshots
 
-| Splash | Language | Login | Onboarding |
+### Getting started
+
+| Language | Sign in | Code | Onboarding |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-01-splash.png" width="180"/> | <img src="docs/screenshots/en-IN-02-language.png" width="180"/> | <img src="docs/screenshots/en-IN-03-login.png" width="180"/> | <img src="docs/screenshots/en-IN-05-onboarding-name.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-02-language.png" width="180"/> | <img src="docs/screenshots/en-IN-03-login.png" width="180"/> | <img src="docs/screenshots/en-IN-04-otp.png" width="180"/> | <img src="docs/screenshots/en-IN-05-onboarding-name.png" width="180"/> |
 
-| Tour | Home | Toolkit | Chat |
+| City | Topics | Privacy | Home tour |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-09-tour-1.png" width="180"/> | <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-06-onboarding-city.png" width="180"/> | <img src="docs/screenshots/en-IN-07-onboarding-topics.png" width="180"/> | <img src="docs/screenshots/en-IN-08-onboarding-privacy.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-1.png" width="180"/> |
 
-| Voice | Visits | Reminders | Cycle |
+### Home and voice
+
+| Home | Toolkit | Ask Sakhi anywhere | Health details hidden |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/en-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/en-IN-16-cycle.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-5.png" width="180"/> | <img src="docs/screenshots/en-IN-23-hide.png" width="180"/> |
 
-| Care team | Clinics | Profile | Coordinator |
+| Talk to Sakhi | Voice keeps running | Chat and action cards | Your day at a glance |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-17-care-team.png" width="180"/> | <img src="docs/screenshots/en-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/en-IN-19-profile.png" width="180"/> | <img src="docs/screenshots/en-IN-20-coordinator.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-22-mini-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-2.png" width="180"/> |
 
-</details>
+### Your care
 
-<details>
-<summary><b>Desktop</b></summary>
-<br/>
+| Visits | Page guide | Reminders | Cycle |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/en-IN-14-visits-guide.png" width="180"/> | <img src="docs/screenshots/en-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/en-IN-16-cycle.png" width="180"/> |
+
+| Cycle guide | Care team | Clinics near you | Profile |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-16-cycle-guide.png" width="180"/> | <img src="docs/screenshots/en-IN-17-care-team.png" width="180"/> | <img src="docs/screenshots/en-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/en-IN-19-profile.png" width="180"/> |
+
+### Care coordinator
+
+| Queue | Patient task |
+| --- | --- |
+| <img src="docs/screenshots/en-IN-20-coordinator.png" width="180"/> | <img src="docs/screenshots/en-IN-21-coordinator-task.png" width="180"/> |
+
+### हिन्दी
+
+| होम | सखी से बात | चैट | पीरियड |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/hi-IN-10-home.png" width="180"/> | <img src="docs/screenshots/hi-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/hi-IN-12-chat.png" width="180"/> | <img src="docs/screenshots/hi-IN-16-cycle.png" width="180"/> |
+
+| विज़िट | रिमाइंडर | क्लिनिक | प्रोफ़ाइल |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/hi-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/hi-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/hi-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/hi-IN-19-profile.png" width="180"/> |
+
+### Desktop
 
 | Sign in | Home |
 | --- | --- |
 | <img src="docs/screenshots/desktop-en-IN-03-login.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-10-home.png" width="420"/> |
 
-| Chat | Coordinator |
+| Chat | Voice while browsing |
 | --- | --- |
-| <img src="docs/screenshots/desktop-en-IN-12-chat.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-20-coordinator.png" width="420"/> |
+| <img src="docs/screenshots/desktop-en-IN-12-chat.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-22-mini-voice.png" width="420"/> |
 
-</details>
+| Page guide | Coordinator |
+| --- | --- |
+| <img src="docs/screenshots/desktop-en-IN-14-visits-guide.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-20-coordinator.png" width="420"/> |
 
 ## How the voice loop stays fast
 
@@ -165,7 +169,7 @@ Groq keys are pooled: requests rotate across every key in `GROQ_API_KEYS`, rate-
 | Storage | SQLite (Docker) or Firestore (Cloud Run) behind one document-store interface |
 | Web app | React 19, TypeScript, Vite, hand-written CSS design system |
 | Android | Capacitor 8 shell of the live web app, local notifications, in-app update prompt |
-| Website | Static HTML/CSS/JS on GitHub Pages |
+| Website | Static HTML/CSS/JS served at `/` by the same service |
 | Auth | Firebase phone OTP verified server-side, then a 30-day session token |
 | Hosting | Cloud Run `asia-south1`, scale to zero, Secret Manager |
 
@@ -238,9 +242,8 @@ Every variable is listed with placeholders in [.env.example](.env.example). The 
 | --- | --- |
 | `GROQ_API_KEYS` | Comma-separated Groq keys for the assistant and fallback speech-to-text |
 | `SARVAM_API_KEY` | Indian-language speech-to-text and text-to-speech |
-| `FIREBASE_*` | Phone OTP; without them demo login is used |
+| `FIREBASE_*` | Phone OTP sign-in |
 | `STORE_BACKEND` | `sqlite` or `firestore` |
-| `DEMO_PHONES` | Restrict demo login to these numbers in production |
 | `APK_MANIFEST_URL` | JSON describing the latest APK for in-app update prompts |
 
 Deployment steps for Cloud Run, Firestore, Secret Manager and the APK are in [docs/deployment.md](docs/deployment.md).
