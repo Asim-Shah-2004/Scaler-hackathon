@@ -16,6 +16,10 @@ export class SpeechPlayer {
   private sources = new Set<AudioBufferSourceNode>()
   private generation = 0
   private complete = false
+  private fillers: AudioBuffer[] = []
+  private fillerLanguage = ''
+  private filler: AudioBufferSourceNode | null = null
+  private fillerDone: Promise<void> = Promise.resolve()
   onIdle: () => void = () => undefined
   onStart: () => void = () => undefined
   language = 'en-IN'
@@ -29,7 +33,39 @@ export class SpeechPlayer {
     return this.playing || this.next < this.texts.size
   }
 
+  async loadFillers(language: string, urls: string[]): Promise<void> {
+    if (this.fillerLanguage === language) return
+    this.fillerLanguage = language
+    this.context ??= new AudioContext()
+    const buffers = await Promise.all(
+      urls.map(async (url) => this.context!.decodeAudioData(await (await fetch(url)).arrayBuffer()).catch(() => null)),
+    )
+    if (this.fillerLanguage === language) this.fillers = buffers.filter((b): b is AudioBuffer => Boolean(b))
+  }
+
+  playFiller(): void {
+    if (!this.context || this.playing || this.next > 0 || this.filler || this.fillers.length === 0) return
+    const source = this.context.createBufferSource()
+    source.buffer = this.fillers[Math.floor(Math.random() * this.fillers.length)]
+    source.connect(this.context.destination)
+    this.filler = source
+    this.fillerDone = new Promise((resolve) => {
+      source.onended = () => {
+        if (this.filler === source) this.filler = null
+        resolve()
+      }
+    })
+    source.start()
+  }
+
+  private stopFiller(): void {
+    this.filler?.stop()
+    this.filler = null
+    this.fillerDone = Promise.resolve()
+  }
+
   reset(): void {
+    this.stopFiller()
     this.generation += 1
     this.sources.forEach((source) => source.stop())
     this.sources.clear()
@@ -69,7 +105,10 @@ export class SpeechPlayer {
     while (this.segments.has(this.next) && generation === this.generation) {
       const segment = this.segments.get(this.next)!
       this.playing = true
-      if (this.next === 0) this.onStart()
+      if (this.next === 0) {
+        this.onStart()
+        await this.fillerDone
+      }
       await this.playSegment(segment, generation)
       this.next += 1
     }

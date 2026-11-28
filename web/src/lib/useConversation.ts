@@ -46,6 +46,14 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   const context = useRef({ language, screen, onUi })
   context.current = { language, screen, onUi }
 
+  useEffect(() => {
+    if (!speak) return
+    const lines = [t.fillerA, t.fillerB]
+    Promise.all(lines.map((line) => api.speakUrl(line, language)))
+      .then((urls) => player.current.loadFillers(language, urls))
+      .catch(() => undefined)
+  }, [speak, language, t.fillerA, t.fillerB])
+
   const notice = useCallback((text: string, retry = false) => {
     setItems((list) => [...list, { id: key(), kind: 'notice', text, retry }])
   }, [])
@@ -126,19 +134,23 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
       const assistantId = key()
       const started = performance.now()
       let spoke = false
+      const filler = speak && input.audio ? window.setTimeout(() => player.current.playFiller(), 380) : 0
       try {
         for await (const event of streamTurn(
           { ...input, language: context.current.language, speak, screen: context.current.screen },
           controller.signal,
         )) {
           if (input.text && event.type === 'transcript') continue
+          if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
           if (event.type === 'text') spoke = true
           handle(event, assistantId, started)
         }
       } catch (error) {
+        window.clearTimeout(filler)
         if ((error as Error).name === 'AbortError') return
         notice(t.networkProblem, true)
       }
+      window.clearTimeout(filler)
       if (spoke && speak) player.current.finish()
       else setPhase('idle')
     },
@@ -233,6 +245,15 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
     setItems((list) => [...recent, ...list])
   }, [])
 
+  const addExchange = useCallback((said: string, reply: string, cards: Card[]) => {
+    setItems((list) => [
+      ...list,
+      ...(said ? [{ id: key(), kind: 'user' as const, text: said }] : []),
+      ...(reply ? [{ id: key(), kind: 'assistant' as const, text: reply }] : []),
+      ...cards.map((card) => ({ id: key(), kind: 'card' as const, card })),
+    ])
+  }, [])
+
   const reset = useCallback(() => {
     stopAll()
     setItems([])
@@ -255,6 +276,8 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
     speakText,
     retry,
     loadHistory,
+    addExchange,
+    setPhase,
     reset,
   }
 }
