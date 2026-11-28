@@ -1,9 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Orb } from '../components/Orb'
 import { api, ApiError } from '../lib/api'
 import { fmt } from '../lib/i18n'
-import { confirmCode, sendCode } from '../lib/phoneAuth'
+import { haptic } from '../lib/haptics'
+import { confirmCode, prewarm, sendCode } from '../lib/phoneAuth'
+import { listenForCode } from '../lib/smsCode'
 import { useApp } from '../state'
 
 function OtpInput({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: () => void }) {
@@ -44,6 +46,12 @@ export function Login({ onBack }: { onBack: () => void }) {
     return error instanceof ApiError ? error.message : t.networkProblem
   }
 
+  const verifying = useRef(false)
+
+  useEffect(() => {
+    if (firebase) prewarm(firebase)
+  }, [firebase])
+
   const start = async () => {
     setBusy(true)
     try {
@@ -51,23 +59,44 @@ export function Login({ onBack }: { onBack: () => void }) {
       setStage('otp')
       setCode('')
     } catch (error) {
+      haptic.warning()
       toast(friendly(error))
     } finally {
       setBusy(false)
     }
   }
 
-  const verify = async () => {
+  const verify = async (value = code) => {
+    if (verifying.current || value.length !== 6) return
+    verifying.current = true
     setBusy(true)
     try {
-      const session = demo ? await api.demoLogin(full, code) : await api.firebaseLogin(await confirmCode(code))
+      const session = demo ? await api.demoLogin(full, value) : await api.firebaseLogin(await confirmCode(value))
+      haptic.success()
       signIn(session.token, session.user)
     } catch (error) {
+      haptic.warning()
+      setCode('')
       toast(friendly(error))
     } finally {
+      verifying.current = false
       setBusy(false)
     }
   }
+
+  const enter = (value: string) => {
+    setCode(value)
+    if (value.length === 6) void verify(value)
+  }
+
+  useEffect(() => {
+    if (stage !== 'otp' || demo) return
+    return listenForCode((found) => {
+      const value = found.slice(0, 6)
+      setCode(value)
+      void verify(value)
+    })
+  }, [stage, demo])
 
   return (
     <div className="page fill">
@@ -98,14 +127,14 @@ export function Login({ onBack }: { onBack: () => void }) {
           />
         </div>
       ) : (
-        <OtpInput value={code} onChange={setCode} onDone={verify} />
+        <OtpInput value={code} onChange={enter} onDone={() => verify()} />
       )}
       <div className="spacer" />
       <div className="sticky-cta">
         <button
           className="btn block"
           disabled={busy || (stage === 'phone' ? phone.length !== 10 : code.length !== 6)}
-          onClick={stage === 'phone' ? start : verify}
+          onClick={stage === 'phone' ? start : () => verify()}
         >
           {busy ? <span className="spinner" /> : stage === 'phone' ? t.sendCode : t.verify}
         </button>
