@@ -14,6 +14,7 @@ export interface Profile {
   due_date?: string | null
   discreet?: boolean | null
   onboarded?: boolean | null
+  topics?: string[] | null
 }
 
 export interface Facility {

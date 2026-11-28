@@ -51,6 +51,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export const api = {
   config: () => request<AppConfig>('/v1/config'),
+  appVersion: () => request<{ build: string; apk: Record<string, unknown> }>('/v1/app/version'),
   demoLogin: (phone: string, code: string) =>
     request<{ token: string; user: Profile }>('/v1/auth/demo', json('POST', { phone, code })),
   firebaseLogin: (idToken: string) =>
@@ -80,16 +81,26 @@ export const api = {
     return request<{ text: string }>('/v1/voice/transcribe', { method: 'POST', body: form })
   },
   greetingUrl: (language: string, first = false) => `${BASE}/v1/voice/greeting?language=${language}&first=${first}`,
+  speakUrl: async (text: string, language: string) => {
+    const response = await fetch(`${BASE}/v1/voice/speak`, {
+      method: 'POST',
+      headers: headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ text: text.slice(0, 600), language }),
+    })
+    if (!response.ok) throw new ApiError(response.status, 'Voice unavailable')
+    return URL.createObjectURL(await response.blob())
+  },
   greetingText: (language: string, first = false) =>
     request<{ text: string }>(`/v1/voice/greeting/text?language=${language}&first=${first}`),
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
   form.append('language', input.language)
+  form.append('speak', String(input.speak ?? true))
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })

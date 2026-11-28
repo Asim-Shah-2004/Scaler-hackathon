@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, streamTurn } from './api'
+import type { Strings } from './i18n'
+import { errorText } from './labels'
 import { SpeechPlayer } from './player'
 import { VoiceRecorder } from './recorder'
 import type { Card, Profile, TurnEvent } from './types'
@@ -7,45 +9,54 @@ import type { Card, Profile, TurnEvent } from './types'
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
 export type Item =
-  | { id: string; kind: 'user'; text: string }
-  | { id: string; kind: 'assistant'; text: string }
+  | { id: string; kind: 'user'; text: string; past?: boolean }
+  | { id: string; kind: 'assistant'; text: string; past?: boolean }
   | { id: string; kind: 'card'; card: Card }
   | { id: string; kind: 'notice'; text: string; retry?: boolean }
-  | { id: string; kind: 'past'; text: string; role: 'user' | 'assistant' }
 
 interface Options {
   language: string
+  t: Strings
+  speak: boolean
   onProfile: (profile: Partial<Profile>) => void
 }
+
+type Input = { audio?: Blob; text?: string }
 
 let counter = 0
 const key = () => `i${(counter += 1)}`
 
-export function useConversation({ language, onProfile }: Options) {
+export function useConversation({ language, t, speak, onProfile }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
+  const [heard, setHeard] = useState('')
   const [latency, setLatency] = useState<number | null>(null)
-  const [handsFree, setHandsFree] = useState(true)
+  const [handsFree, setHandsFree] = useState(speak)
   const recorder = useRef(new VoiceRecorder())
   const player = useRef(new SpeechPlayer())
   const abort = useRef<AbortController | null>(null)
-  const lastInput = useRef<{ audio?: Blob; text?: string } | null>(null)
+  const lastInput = useRef<Input | null>(null)
   const handsFreeRef = useRef(handsFree)
   const listenRef = useRef<() => void>(() => undefined)
   handsFreeRef.current = handsFree
   player.current.language = language
 
+  const notice = useCallback((text: string, retry = false) => {
+    setItems((list) => [...list, { id: key(), kind: 'notice', text, retry }])
+  }, [])
+
   useEffect(() => {
     const current = player.current
+    const rec = recorder.current
     current.onStart = () => setPhase('speaking')
     current.onIdle = () => {
       setPhase('idle')
-      if (handsFreeRef.current) window.setTimeout(() => listenRef.current(), 250)
+      if (handsFreeRef.current) window.setTimeout(() => listenRef.current(), 300)
     }
     return () => {
       current.reset()
-      recorder.current.close()
+      rec.close()
       abort.current?.abort()
     }
   }, [])
@@ -55,86 +66,91 @@ export function useConversation({ language, onProfile }: Options) {
       const index = list.findIndex((item) => item.kind === 'card' && item.card.id === card.id)
       if (index < 0) return [...list, { id: key(), kind: 'card', card }]
       const next = [...list]
-      next[index] = { ...next[index], card } as Item
+      next[index] = { id: next[index].id, kind: 'card', card }
       return next
     })
   }, [])
 
   const handle = useCallback(
     (event: TurnEvent, assistantId: string, started: number) => {
-      if (event.type === 'transcript') setItems((list) => [...list, { id: key(), kind: 'user', text: event.text }])
-      if (event.type === 'text') {
-        player.current.text(event.index, event.text)
-        setItems((list) => {
-          const existing = list.find((item) => item.id === assistantId)
-          if (!existing) return [...list, { id: assistantId, kind: 'assistant', text: event.text }]
-          return list.map((item) =>
-            item.id === assistantId && item.kind === 'assistant' ? { ...item, text: `${item.text} ${event.text}` } : item,
-          )
-        })
+      if (event.type === 'transcript') {
+        setHeard(event.text)
+        setItems((list) => [...list, { id: key(), kind: 'user', text: event.text }])
       }
-      if (event.type === 'audio') {
+      if (event.type === 'text') {
+        if (speak) player.current.text(event.index, event.text)
+        setItems((list) =>
+          list.some((item) => item.id === assistantId)
+            ? list.map((item) =>
+                item.id === assistantId && item.kind === 'assistant' ? { ...item, text: `${item.text} ${event.text}` } : item,
+              )
+            : [...list, { id: assistantId, kind: 'assistant', text: event.text }],
+        )
+      }
+      if (event.type === 'audio' && speak) {
         if (event.index === 0) setLatency(Math.round(performance.now() - started))
         player.current.audio(event.index, event.data)
       }
+      if (event.type === 'text' && !speak && event.index === 0) setLatency(Math.round(performance.now() - started))
       if (event.type === 'card') upsertCard(event.card)
       if (event.type === 'profile') onProfile(event.profile)
-      if (event.type === 'error') setItems((list) => [...list, { id: key(), kind: 'notice', text: event.message }])
+      if (event.type === 'error') notice(errorText(t, event.code, event.message))
     },
-    [onProfile, upsertCard],
+    [notice, onProfile, speak, t, upsertCard],
   )
 
   const send = useCallback(
-    async (input: { audio?: Blob; text?: string }) => {
+    async (input: Input) => {
       abort.current?.abort()
       const controller = new AbortController()
       abort.current = controller
       lastInput.current = input
       player.current.reset()
       setPhase('thinking')
-      if (input.text) setItems((list) => [...list, { id: key(), kind: 'user', text: input.text! }])
+      if (input.text) {
+        setHeard(input.text)
+        setItems((list) => [...list, { id: key(), kind: 'user', text: input.text! }])
+      }
       const assistantId = key()
       const started = performance.now()
       let spoke = false
       try {
-        for await (const event of streamTurn({ ...input, language }, controller.signal)) {
+        for await (const event of streamTurn({ ...input, language, speak }, controller.signal)) {
           if (input.text && event.type === 'transcript') continue
           if (event.type === 'text') spoke = true
           handle(event, assistantId, started)
         }
       } catch (error) {
         if ((error as Error).name === 'AbortError') return
-        setItems((list) => [...list, { id: key(), kind: 'notice', text: 'Network problem. Your message is kept.', retry: true }])
+        notice(t.networkProblem, true)
       }
-      if (spoke) player.current.finish()
+      if (spoke && speak) player.current.finish()
       else setPhase('idle')
     },
-    [handle, language],
+    [handle, language, notice, speak, t.networkProblem],
   )
 
   const listen = useCallback(async () => {
-    if (!recorder.current.supported) {
-      setItems((list) => [...list, { id: key(), kind: 'notice', text: 'Microphone not available. Please type.' }])
-      return
-    }
+    if (!recorder.current.supported) return notice(t.micMissing)
     player.current.unlock()
     player.current.reset()
     abort.current?.abort()
+    setHeard('')
     setPhase('listening')
     try {
       const { blob, end, spoke } = await recorder.current.record({ onLevel: setLevel })
       setLevel(0)
       if (end === 'cancel') return setPhase('idle')
       if (!spoke || blob.size < 1200) {
-        setHandsFree(end === 'silence' ? false : handsFreeRef.current)
+        if (end === 'silence') setHandsFree(false)
         return setPhase('idle')
       }
       await send({ audio: blob })
     } catch {
       setPhase('idle')
-      setItems((list) => [...list, { id: key(), kind: 'notice', text: 'Please allow microphone access.' }])
+      notice(t.micBlocked)
     }
-  }, [send])
+  }, [notice, send, t.micBlocked, t.micMissing])
   listenRef.current = () => void listen()
 
   const tap = useCallback(() => {
@@ -143,9 +159,9 @@ export function useConversation({ language, onProfile }: Options) {
       abort.current?.abort()
       player.current.reset()
     }
-    setHandsFree(true)
+    if (speak) setHandsFree(true)
     void listen()
-  }, [listen, phase])
+  }, [listen, phase, speak])
 
   const stopAll = useCallback(() => {
     setHandsFree(false)
@@ -163,6 +179,7 @@ export function useConversation({ language, onProfile }: Options) {
   const playGreeting = useCallback(
     async (url: string, text: string) => {
       setItems((list) => [...list, { id: key(), kind: 'assistant', text }])
+      setHeard(text)
       setPhase('speaking')
       try {
         await player.current.playUrl(url)
@@ -177,17 +194,52 @@ export function useConversation({ language, onProfile }: Options) {
     [listen],
   )
 
+  const speakText = useCallback(
+    async (text: string) => {
+      player.current.reset()
+      setPhase('speaking')
+      await player.current.playUrl(await api.speakUrl(text, language)).catch(() => undefined)
+      setPhase('idle')
+    },
+    [language],
+  )
+
   const retry = useCallback(() => {
     if (!lastInput.current) return
     setItems((list) => list.filter((item) => !(item.kind === 'notice' && item.retry)))
-    void send({ ...lastInput.current, text: lastInput.current.audio ? undefined : lastInput.current.text })
+    void send(lastInput.current)
   }, [send])
 
   const loadHistory = useCallback(async () => {
     const past = await api.history().catch(() => [])
-    const recent = past.slice(-6).map((m) => ({ id: key(), kind: 'past' as const, text: m.text, role: m.role }))
+    const recent: Item[] = past
+      .slice(-8)
+      .map((m) => ({ id: key(), kind: m.role === 'user' ? 'user' : 'assistant', text: m.text, past: true }) as Item)
     setItems((list) => [...recent, ...list])
   }, [])
 
-  return { phase, items, level, latency, handsFree, setHandsFree, tap, send, stopAll, decide, playGreeting, retry, loadHistory }
+  const reset = useCallback(() => {
+    stopAll()
+    setItems([])
+    setHeard('')
+  }, [stopAll])
+
+  return {
+    phase,
+    items,
+    level,
+    heard,
+    latency,
+    handsFree,
+    setHandsFree,
+    tap,
+    send,
+    stopAll,
+    decide,
+    playGreeting,
+    speakText,
+    retry,
+    loadHistory,
+    reset,
+  }
 }
