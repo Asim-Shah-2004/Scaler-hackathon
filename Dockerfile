@@ -17,6 +17,7 @@ COPY backend/pyproject.toml ./
 COPY backend/app ./app
 RUN PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}" PIP_TRUSTED_HOST="${PIP_TRUSTED_HOST}" pip install ".[gcp]" && useradd --create-home --uid 10001 carerelay && mkdir -p /app/data && chown carerelay /app/data
 COPY --from=web /web/dist ./static
+COPY site ./site
 USER carerelay
 ENV PORT=8000
 EXPOSE 8000
