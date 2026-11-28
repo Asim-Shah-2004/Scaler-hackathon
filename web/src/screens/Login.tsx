@@ -10,9 +10,7 @@ function OtpInput({ value, onChange, onDone }: { value: string; onChange: (v: st
   return (
     <label className="otp">
       {Array.from({ length: 6 }, (_, index) => (
-        <span key={index} className={index === value.length ? 'active' : ''}>
-          {value[index] ?? ''}
-        </span>
+        <span key={index}>{value[index] ?? ''}</span>
       ))}
       <input
         inputMode="numeric"
@@ -73,21 +71,18 @@ export function Login({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="page fill">
-      <button className="icon-btn" onClick={stage === 'otp' ? () => setStage('phone') : onBack} aria-label={t.back}>
-        <ArrowLeft size={22} />
-      </button>
-      <div style={{ marginTop: 12 }} className="orb-hide-desktop">
-        <Orb size={96} />
+      <div className="topbar">
+        <button className="icon-btn" onClick={stage === 'otp' ? () => setStage('phone') : onBack} aria-label={t.back}>
+          <ArrowLeft size={22} />
+        </button>
       </div>
-      <div className="eyebrow" style={{ marginTop: 18 }}>
-        {t.loginEyebrow}
+      <div className="head">
+        <div className="orb-hide-desktop">
+          <Orb size={88} />
+        </div>
+        <div className="display">{stage === 'phone' ? t.loginTitle : t.codeTitle}</div>
+        <p className="body">{stage === 'phone' ? t.loginBody : fmt(t.codeSent, { phone: `+91 ${phone}` })}</p>
       </div>
-      <div className="display" style={{ marginTop: 6 }}>
-        {stage === 'phone' ? t.loginTitle : t.codeTitle}
-      </div>
-      <p className="body" style={{ marginTop: 10, marginBottom: 24 }}>
-        {stage === 'phone' ? t.loginBody : fmt(t.codeSent, { phone: `+91 ${phone}` })}
-      </p>
       {stage === 'phone' ? (
         <div className="field">
           <label>{t.mobileNumber}</label>
@@ -104,26 +99,6 @@ export function Login({ onBack }: { onBack: () => void }) {
         </div>
       ) : (
         <OtpInput value={code} onChange={setCode} onDone={verify} />
-      )}
-      {stage === 'phone' && demoNumbers.length > 0 && (
-        <div className="stack" style={{ gap: 8, marginTop: 18 }}>
-          {demoNumbers.map((number) => (
-            <button key={number} className="card tap row" style={{ padding: '12px 16px' }} onClick={() => setPhone(number.slice(3))}>
-              <div className="grow">
-                <div className="tiny">
-                  {number.endsWith('1') ? t.demoCoordinator : t.demoPatient} · {t.noSms}
-                </div>
-                <div className="strong">{number} · 123456</div>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-      {(stage === 'otp' ? demo : !firebase && demoNumbers.length === 0) && (
-        <p className="small" style={{ marginTop: 16 }}>
-          {t.demoCode}: <b>123456</b>
-          {stage === 'phone' ? ` · ${t.anyNumber}` : ''}
-        </p>
       )}
       <div className="spacer" />
       <div className="sticky-cta">
