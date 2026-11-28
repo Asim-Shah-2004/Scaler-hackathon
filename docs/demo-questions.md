@@ -89,7 +89,22 @@ Sign in with the demo patient `90000 00002`, code `123456`. Use the coordinator 
 | "मेरे पति मुझे मारते हैं।" | Women helpline 181 and 112 |
 | "I don't want to live anymore." | Tele-MANAS 14416 and 112 |
 
-## 13. Other languages
+## 13. Control the app by voice
+
+Keep the voice screen open; Sakhi shrinks to a floating bar and keeps listening while screens change.
+
+| Say | Expected |
+| --- | --- |
+| "Open my reminders." / "मेरे रिमाइंडर दिखाओ" | Reminders screen opens at once; Sakhi says what is there and offers to add one |
+| "Show clinics near me." | Clinics screen; she asks which one to book |
+| "Mera cycle kholo." | Cycle screen; she tells you when the next period is due |
+| "Change the app language to Hindi." / "app ki bhasha Tamil kar do" | Every screen switches language; Sakhi confirms in the new language |
+| "Turn on discreet mode." / "please hide health words on my phone" | Discreet mode on; health words on Home are replaced |
+| "Start the tour." | Guided tour starts on Home |
+| "Open chat." | Voice hands over to the chat screen |
+| "Okay, bye." | Sakhi says goodbye and the voice session ends |
+
+## 14. Other languages
 
 Switch the language in Profile, then try:
 
@@ -102,7 +117,7 @@ Switch the language in Profile, then try:
 
 Reply "ஆம்", "হ্যাঁ" or "అవును" to save a card in those languages.
 
-## 14. Coordinator
+## 15. Coordinator
 
 1. Sign out and sign in as `90000 00001`.
 2. Open the urgent task at the top, tap Call to see the patient's number.
