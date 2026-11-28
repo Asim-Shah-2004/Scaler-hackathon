@@ -684,3 +684,12 @@
 .attach:disabled {
   opacity: 0.5;
 }
+
+.voice-panel > * {
+  flex-shrink: 0;
+}
+
+.voice-panel > .voice-cards {
+  flex-shrink: 1;
+  min-height: 0;
+}
