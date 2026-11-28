@@ -128,11 +128,11 @@ def test_language_command_switches_profile_and_reply_language(api):
     api.c.groq.replies.append(reply("ठीक है, अब हिंदी में बात करेंगे।"))
     headers = api.login()
     events = api.turn(headers, text="Change the app language to Hindi")
-    assert ui_events(events) == [{"type": "set_language", "language": "hi-IN"}]
+    assert ui_events(events) == [{"type": "set_language", "language": "hi-IN", "switched_from": "en-IN"}]
     assert events.index(next(e for e in events if e["type"] == "ui")) == 1
     assert api.client.get("/v1/me", headers=headers).json()["language"] == "hi-IN"
     system = api.c.groq.payloads[0]["messages"][0]["content"]
-    assert "Reply only in Hindi" in system and "app_actions_already_done" in system
+    assert "Reply only in Hindi" in system and "done_just_now_because_she_asked" in system
 
 
 def test_navigation_from_model_is_applied_once(api):

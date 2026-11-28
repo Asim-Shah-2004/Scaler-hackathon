@@ -145,7 +145,7 @@ class Turn:
         context = {
             **prompt.build_context(self.user, snapshot),
             "current_screen": self.screen,
-            "app_actions_already_done": self.ui_done,
+            "done_just_now_because_she_asked": self.ui_done,
         }
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
         messages += prompt.history(history) + [{"role": "user", "content": text}]
