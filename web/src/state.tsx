@@ -113,8 +113,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signIn: (token, next) => {
         setSession(token)
         setProfile({ ...next, language: next.onboarded ? next.language : language })
-        if (!next.onboarded) api.updateMe({ language }).catch(() => undefined)
-        refresh().catch(() => undefined)
+        const saved = next.onboarded ? Promise.resolve() : api.updateMe({ language }).then(setProfile)
+        saved.catch(() => undefined).finally(() => refresh().catch(() => undefined))
       },
       signOut: async () => {
         await signOutPhone(config?.firebase ?? null).catch(() => undefined)
