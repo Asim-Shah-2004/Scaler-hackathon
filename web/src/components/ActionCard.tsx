@@ -2,6 +2,7 @@ import {
   AlarmClock,
   CalendarCheck2,
   Check,
+  RotateCcw,
   Droplet,
   Info,
   MapPinned,
@@ -14,7 +15,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import { haptic } from '../lib/haptics'
 import { when } from '../lib/format'
 import { cardLabel, cardTitle, lineLabel, lineValue, option } from '../lib/labels'
@@ -36,8 +38,18 @@ const ICONS: Record<CardType, LucideIcon> = {
 
 type Decide = (card: Card, decision: 'confirm' | 'dismiss') => Promise<void>
 
-export function ActionCard({ card, onDecide, compact = false }: { card: Card; onDecide?: Decide; compact?: boolean }) {
-  const { t, language } = useApp()
+export function ActionCard({ card: given, onDecide, compact = false }: { card: Card; onDecide?: Decide; compact?: boolean }) {
+  const { t, language, refresh, toast } = useApp()
+  const [card, setCard] = useState(given)
+  useEffect(() => setCard(given), [given])
+  const change = async (work: Promise<Card>, message: string) => {
+    const next = await work.catch(() => null)
+    if (!next) return
+    haptic.press()
+    setCard(next)
+    toast(message)
+    refresh().catch(() => undefined)
+  }
   const [busy, setBusy] = useState<'confirm' | 'dismiss' | null>(null)
   const [open, setOpen] = useState(!compact)
   const lines = open ? card.lines : card.lines.slice(0, 3)
@@ -66,6 +78,7 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
         </div>
         {card.status === 'confirmed' && <span className="pill-tag"><Check size={13} /> {t.saved}</span>}
         {card.status === 'dismissed' && <span className="pill-tag sand"><X size={13} /> {t.cancelled}</span>}
+        {card.status === 'undone' && <span className="pill-tag sand"><RotateCcw size={13} /> {t.undone}</span>}
       </div>
       {card.type === 'info' && (
         <ul style={{ margin: '12px 0 0 18px', fontSize: 14, lineHeight: 1.6 }}>
@@ -112,6 +125,23 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
           </span>
         </a>
       ))}
+      {card.type === 'appointment' && Boolean(card.slots?.length) && ['proposed', 'confirmed'].includes(card.status) && (
+        <div style={{ marginTop: 12 }}>
+          <div className="tiny" style={{ marginBottom: 6 }}>{t.otherTimes}</div>
+          <div className="slot-chips">
+            {card.slots!.map((slot) => (
+              <button key={slot} className="chip sm" onClick={() => change(api.changeSlot(card.id, slot), t.rescheduled)}>
+                {date(slot)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {card.status === 'confirmed' && card.type !== 'profile' && (
+        <button className="link undo-link" onClick={() => change(api.decide(card.id, 'undo'), t.undone)}>
+          <RotateCcw size={14} /> {t.undo}
+        </button>
+      )}
       {card.status === 'proposed' && card.needs_confirm && onDecide && (
         <div className="actions">
           <button className="btn soft" disabled={Boolean(busy)} onClick={() => decide('dismiss')}>

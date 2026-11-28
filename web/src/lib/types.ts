@@ -1,4 +1,15 @@
-export type Role = 'patient' | 'coordinator'
+export type Role = 'patient' | 'coordinator' | 'asha'
+
+export interface AshaVisit {
+  id: string
+  name: string
+  village: string | null
+  risk: 'high' | 'medium' | 'low'
+  summary: string
+  reply: string
+  findings: string[]
+  created_at: string
+}
 
 export interface Profile {
   id: string
@@ -48,12 +59,13 @@ export type CardType =
 export interface Card {
   id: string
   type: CardType
-  status: 'proposed' | 'confirmed' | 'dismissed' | 'done'
+  status: 'proposed' | 'confirmed' | 'dismissed' | 'done' | 'undone'
   needs_confirm: boolean
   title: string
   lines: { k: string; v: string | number | boolean }[]
   data: Record<string, unknown> & { facility?: Facility; slot?: string }
   options?: string[]
+  slots?: string[]
   consent?: string
   helplines?: Helpline[]
   result?: Record<string, unknown>

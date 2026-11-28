@@ -573,3 +573,47 @@
 .frame.discreet .private:active {
   filter: none;
 }
+
+.slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip.sm {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.undo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.asha-text {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.dot.risk-high {
+  background: var(--clay);
+}
+
+.dot.risk-medium {
+  background: #d9a441;
+}
+
+.dot.risk-low {
+  background: var(--leaf);
+}
