@@ -1,6 +1,8 @@
 import { Download, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AuthFrame } from './components/AuthFrame'
 import { Sheet } from './components/Sheet'
+import { Sidebar } from './components/Sidebar'
 import { Tour } from './components/Tour'
 import { hasSession } from './lib/api'
 import { fmt } from './lib/i18n'
@@ -58,16 +60,20 @@ function PatientApp() {
 
   if (onboarding)
     return (
-      <Onboarding
-        onDone={() => {
-          setOnboarding(false)
-          startTour()
-        }}
-      />
+      <AuthFrame>
+        <Onboarding
+          onDone={() => {
+            setOnboarding(false)
+            startTour()
+          }}
+        />
+      </AuthFrame>
     )
   if (hidden) return <Hidden onReveal={() => setHidden(false)} />
   return (
-    <>
+    <div className="frame">
+      <Sidebar />
+      <main className="content">
       {route === 'home' && <Home onHide={() => setHidden(true)} />}
       {route === 'visits' && <Visits />}
       {route === 'reminders' && <Reminders />}
@@ -75,10 +81,11 @@ function PatientApp() {
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics />}
       {route === 'profile' && <Profile onTour={startTour} />}
+      </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
       {tour && route === 'home' && !overlay && <Tour onDone={endTour} />}
-    </>
+    </div>
   )
 }
 
@@ -127,17 +134,32 @@ export function App() {
 
   let body
   if (splash) body = <Splash />
-  else if (signedIn) body = profile?.role === 'coordinator' ? <Coordinator /> : <PatientApp />
+  else if (signedIn)
+    body =
+      profile?.role === 'coordinator' ? (
+        <div className="content">
+          <Coordinator />
+        </div>
+      ) : (
+        <PatientApp />
+      )
   else if (!langDone)
     body = (
-      <Language
-        onNext={() => {
-          write('cr.langDone', true)
-          setLangDone(true)
-        }}
-      />
+      <AuthFrame>
+        <Language
+          onNext={() => {
+            write('cr.langDone', true)
+            setLangDone(true)
+          }}
+        />
+      </AuthFrame>
     )
-  else body = <Login onBack={() => setLangDone(false)} />
+  else
+    body = (
+      <AuthFrame>
+        <Login onBack={() => setLangDone(false)} />
+      </AuthFrame>
+    )
 
   return (
     <div className="shell">

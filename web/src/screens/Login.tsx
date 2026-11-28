@@ -76,7 +76,7 @@ export function Login({ onBack }: { onBack: () => void }) {
       <button className="icon-btn" onClick={stage === 'otp' ? () => setStage('phone') : onBack} aria-label={t.back}>
         <ArrowLeft size={22} />
       </button>
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 12 }} className="orb-hide-desktop">
         <Orb size={96} />
       </div>
       <div className="eyebrow" style={{ marginTop: 18 }}>

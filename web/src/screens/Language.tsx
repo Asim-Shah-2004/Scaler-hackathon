@@ -22,7 +22,7 @@ export function Language({ onNext }: { onNext: () => void }) {
 
   return (
     <div className="page fill">
-      <div className="row" style={{ marginTop: 6 }}>
+      <div className="row orb-hide-desktop" style={{ marginTop: 6 }}>
         <Orb size={64} still />
         <div className="grow">
           <div className="eyebrow">{t.brand}</div>

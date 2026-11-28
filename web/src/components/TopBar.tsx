@@ -6,7 +6,7 @@ export function TopBar({ title, right }: { title?: string; right?: ReactNode }) 
   const { go, t } = useApp()
   return (
     <div className="topbar">
-      <button className="icon-btn" onClick={() => go('home')} aria-label={t.back}>
+      <button className="icon-btn back" onClick={() => go('home')} aria-label={t.back}>
         <ArrowLeft size={22} />
       </button>
       <div className="grow subtitle">{title}</div>
