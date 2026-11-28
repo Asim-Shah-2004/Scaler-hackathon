@@ -8,9 +8,9 @@ def test_detects_short_hindi_and_english_yes_no():
     assert fastpath.intent("Yes!", "en-IN") == "yes"
 
 
-def test_longer_or_unsupported_language_goes_to_model():
+def test_longer_or_unknown_language_goes_to_model():
     assert fastpath.intent("haan lekin time badal do shaam ko", "hi-IN") is None
-    assert fastpath.intent("ஆம்", "ta-IN") is None
+    assert fastpath.intent("ஆம்", "xx-IN") is None
 
 
 def test_yes_no_in_every_supported_language():
