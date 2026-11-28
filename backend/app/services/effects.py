@@ -30,6 +30,10 @@ async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, 
     facility = data.get("facility") or {}
     if not data.get("slot") or not facility:
         return {"error": "no_slot"}
+    booked = await store.find("appointments", user_id=user["id"], status="booked", limit=50)
+    same = next((a for a in booked if a["slot"] == data["slot"] and a["facility_id"] == facility.get("id")), None)
+    if same:
+        return {"appointment_id": same["id"], "merged": True}
     appointment = await store.put(
         "appointments",
         {

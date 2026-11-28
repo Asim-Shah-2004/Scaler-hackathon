@@ -50,3 +50,13 @@ async def test_identical_pending_card_is_reused():
     first, _ = await cards.handle(store, user, action)
     second, _ = await cards.handle(store, user, action)
     assert first["id"] == second["id"]
+
+
+async def test_same_visit_is_not_booked_twice():
+    store, user = await store_with_user()
+    action = act.BookAppointment(type="book_appointment", specialty="gynaecology", preferred_time="11:00")
+    for _ in range(2):
+        card = await store.put("cards", proposals.appointment({**user, "city": "Pune"}, action))
+        await cards.confirm(store, user, card["id"])
+    assert len(await store.find("appointments", user_id="u1")) == 1
+    assert len(await store.find("reminders", user_id="u1")) == 1
