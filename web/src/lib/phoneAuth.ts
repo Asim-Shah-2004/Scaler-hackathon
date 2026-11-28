@@ -25,27 +25,49 @@ function captchaHost(): HTMLElement {
   return host
 }
 
-export async function sendCode(config: FirebaseConfig, phone: string): Promise<void> {
+async function ready(config: FirebaseConfig) {
   const { instance, firebaseAuth } = await auth(config)
-  verifier ??= new firebaseAuth.RecaptchaVerifier(instance, captchaHost(), { size: 'invisible' })
+  if (!verifier) {
+    verifier = new firebaseAuth.RecaptchaVerifier(instance, captchaHost(), { size: 'invisible' })
+    await verifier.render()
+  }
+  return { instance, firebaseAuth, verifier: verifier as RecaptchaVerifier }
+}
+
+export function prewarm(config: FirebaseConfig): void {
+  ready(config).catch(() => {
+    verifier?.clear()
+    verifier = null
+  })
+}
+
+export async function sendCode(config: FirebaseConfig, phone: string): Promise<void> {
+  const { instance, firebaseAuth, verifier } = await ready(config)
   try {
     confirmation = await firebaseAuth.signInWithPhoneNumber(instance, phone, verifier)
   } catch (error) {
-    verifier.clear()
-    verifier = null
+    reset()
     throw error
   }
+}
+
+function reset() {
+  verifier?.clear()
+  verifier = null
+  document.getElementById('phone-captcha')?.replaceChildren()
 }
 
 export async function confirmCode(code: string): Promise<string> {
   if (!confirmation) throw new Error('Request a new code first')
   const result = await confirmation.confirm(code)
   confirmation = null
+  reset()
   return result.user.getIdToken()
 }
 
-export async function signOutPhone(config: FirebaseConfig | null): Promise<void> {
+export function signOutPhone(config: FirebaseConfig | null): void {
   if (!config) return
-  const { instance, firebaseAuth } = await auth(config)
-  await firebaseAuth.signOut(instance)
+  auth(config)
+    .then(({ instance, firebaseAuth }) => firebaseAuth.signOut(instance))
+    .catch(() => undefined)
 }
