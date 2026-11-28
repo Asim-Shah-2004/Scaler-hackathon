@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     sqlite_path: str = "data/carerelay.db"
     cors_origins: str = ""
     static_dir: str = "static"
+    apk_manifest_url: str = ""
 
     @property
     def groq_keys(self) -> list[str]:
