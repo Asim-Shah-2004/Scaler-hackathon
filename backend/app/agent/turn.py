@@ -10,7 +10,7 @@ from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
 from app.domain import safety
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, home, ui
+from app.services import cards, home, memory, ui
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -58,6 +58,7 @@ class Turn:
 
     async def run(self) -> AsyncIterator[Event]:
         self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
+        self.memory_task = asyncio.create_task(self._memory())
         text = await self._transcript()
         if text is None:
             yield {"type": "error", "code": "stt_failed", "message": "Could not hear clearly. Please speak again."}
@@ -83,7 +84,8 @@ class Turn:
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
         for action in commands.detect(text):
-            async for event in self._ui(action):
+            events = self._undo() if isinstance(action, act.UndoLast) else self._ui(action)
+            async for event in events:
                 yield event
         self.agreement = fastpath.agrees(text)
         flag = safety.detect(text)
@@ -122,7 +124,7 @@ class Turn:
         history = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
         recent = [m["text"] for m in sorted(history, key=lambda m: m.get("ts", 0)) if m["role"] == "user"][-1:]
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
-        payload = self._payload(text, snapshot, history)
+        payload = self._payload(text, snapshot, history, await self.memory_task)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
             async for delta in self.c.groq.stream_chat(payload):
@@ -149,17 +151,25 @@ class Turn:
             yield event
         await self._remember(text, splitter.spoken)
 
-    def _payload(self, text: str, snapshot: Doc, history: list[Doc]) -> Doc:
+    async def _memory(self) -> Doc:
+        snapshot = await self.snapshot_task
+        found, notes = await asyncio.gather(
+            memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
+        )
+        return {"you_remember": found, "saved_before": notes}
+
+    def _payload(self, text: str, snapshot: Doc, history: list[Doc], remembered: Doc) -> Doc:
         context = {
             **prompt.build_context(self.user, snapshot),
+            **remembered,
             "current_screen": self.screen,
             "done_just_now_because_she_asked": self.ui_done,
         }
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
         messages += prompt.history(history) + [{"role": "user", "content": text}]
         model = self.c.settings.llm_model
-        extra = {"include_reasoning": False, "reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
-        return {"model": model, "messages": messages, "temperature": 0.3, "max_completion_tokens": 700, **extra}
+        options = prompt.model_options(model)
+        return {"model": model, "messages": messages, "temperature": 0.3, "max_completion_tokens": 700, **options}
 
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
         for sentence in sentences:
@@ -208,6 +218,10 @@ class Turn:
                 async for event in self._ui(action):
                     yield event
                 continue
+            if isinstance(action, act.UndoLast):
+                async for event in self._undo():
+                    yield event
+                continue
             if isinstance(action, act.Emergency) and self.flagged:
                 continue
             if isinstance(action, act.SAVING_TYPES):
@@ -222,6 +236,14 @@ class Turn:
             if isinstance(action, act.UpdateProfile):
                 yield {"type": "profile", "profile": {k: self.user.get(k) for k in ("name", "age", "city")}}
                 continue
+            yield {"type": "card", "card": card}
+
+    async def _undo(self) -> AsyncIterator[Event]:
+        if any(done["type"] == "undo_last" for done in self.ui_done):
+            return
+        card = await cards.undo_last(self.c.store, self.user)
+        self.ui_done.append({"type": "undo_last", "what": card["title"] if card else None})
+        if card:
             yield {"type": "card", "card": card}
 
     async def _settle(self, spoken: str) -> AsyncIterator[Event]:

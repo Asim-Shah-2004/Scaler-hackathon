@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     llm_model: str = "openai/gpt-oss-20b"
     llm_fallback_model: str = "openai/gpt-oss-120b"
+    vision_model: str = "qwen/qwen3.8-27b"
     stt_model: str = "saaras:v3"
     whisper_model: str = "whisper-large-v3-turbo"
     tts_model: str = "bulbul:v3"
@@ -24,6 +25,7 @@ class Settings(BaseSettings):
     demo_otp: str = "123456"
     demo_phones: str = ""
     coordinator_phones: str = "+919000000001"
+    asha_phones: str = "+919000000003"
     store_backend: str = "sqlite"
     sqlite_path: str = "data/carerelay.db"
     cors_origins: str = ""
@@ -38,6 +40,10 @@ class Settings(BaseSettings):
     @property
     def coordinators(self) -> set[str]:
         return {phone.strip() for phone in self.coordinator_phones.split(",") if phone.strip()}
+
+    @property
+    def ashas(self) -> set[str]:
+        return {phone.strip() for phone in self.asha_phones.split(",") if phone.strip()}
 
     @property
     def demo_numbers(self) -> set[str]:

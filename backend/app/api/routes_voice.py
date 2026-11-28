@@ -6,15 +6,18 @@ from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.agent import prompt
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
+from app.services import home, memory, vision
 from app.voice.greetings import greeting
 from app.voice.languages import resolve
 
 router = APIRouter(prefix="/v1/voice", tags=["voice"])
 
 MAX_AUDIO = 6 * 1024 * 1024
+MAX_IMAGE = 3 * 1024 * 1024
 
 
 class SpeakRequest(BaseModel):
@@ -61,6 +64,55 @@ async def speak(body: SpeakRequest, _: VoiceUserDep, c: ContainerDep) -> Respons
     if not audio:
         raise HTTPException(503, "Voice is busy, please retry")
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.post("/photo")
+async def photo(
+    user: VoiceUserDep,
+    c: ContainerDep,
+    image: Annotated[UploadFile, File()],
+    language: Annotated[str, Form()] = "",
+) -> dict:
+    data = await image.read(MAX_IMAGE + 1)
+    if len(data) > MAX_IMAGE:
+        raise HTTPException(413, "Photo too large")
+    mime = (image.content_type or "image/jpeg").split(";")[0]
+    if not mime.startswith("image/"):
+        raise HTTPException(415, "Send a photo")
+    if not c.groq.configured:
+        raise HTTPException(503, "AI key not set (GROQ_API_KEYS)")
+    lang = resolve(language or user.get("language"))
+    try:
+        return await vision.read_photo(c.groq, c.settings.vision_model, c.store, user, data, mime, lang)
+    except ProviderUnavailable as error:
+        raise HTTPException(503, "Could not read the photo, please retry") from error
+
+
+@router.get("/opener")
+async def opener(user: VoiceUserDep, c: ContainerDep, language: str = "") -> dict[str, str | None]:
+    lang = resolve(language or user.get("language"))
+    if not c.groq.configured:
+        return {"text": None}
+    found = await memory.facts(c.store, user, await home.snapshot(c.store, user))
+    if not found:
+        return {"text": None}
+    prompt_text = memory.OPENER.format(
+        language=lang.name, style=lang.style, name=user.get("name") or "her", items=orjson.dumps(found[:2]).decode()
+    )
+    payload = {
+        "model": c.settings.llm_model,
+        "messages": [{"role": "user", "content": prompt_text}],
+        "temperature": 0.5,
+        "max_completion_tokens": 300,
+        **prompt.model_options(c.settings.llm_model),
+    }
+    try:
+        text = (await c.groq.complete(payload)).strip().strip('"')
+    except ProviderUnavailable:
+        return {"text": None}
+    if text:
+        await memory.remember_opener(c.store, user, text)
+    return {"text": text or None}
 
 
 @router.get("/greeting")
