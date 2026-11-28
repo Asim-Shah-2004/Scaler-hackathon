@@ -287,7 +287,7 @@
   align-items: center;
   gap: 6px;
   margin: 8px 12px calc(12px + var(--safe-bottom));
-  padding: 6px 6px 6px 16px;
+  padding: 6px 6px 6px 6px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -668,4 +668,19 @@
     right: 28px;
     bottom: 28px;
   }
+}
+
+.attach {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mist);
+  color: var(--forest);
+}
+
+.attach:disabled {
+  opacity: 0.5;
 }

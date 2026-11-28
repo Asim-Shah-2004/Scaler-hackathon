@@ -1,10 +1,13 @@
-import { ArrowLeft, ArrowUp, AudioLines, Copy, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
+import { ArrowLeft, ArrowUp, AudioLines, Camera, Copy, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionCard } from '../components/ActionCard'
 import { MiniVoice } from '../components/MiniVoice'
 import { Mark } from '../components/Brand'
 import { OrbBadge } from '../components/Orb'
+import { api } from '../lib/api'
+import { haptic } from '../lib/haptics'
 import { suggestions } from '../lib/i18n'
+import { shrink } from '../lib/image'
 import type { Profile } from '../lib/types'
 import { useConversation } from '../lib/useConversation'
 import { useVoiceSession } from '../lib/voiceSession'
@@ -41,6 +44,24 @@ export function Chat({ seed }: { seed?: string }) {
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
   }, [convo.items, convo.phase, spoken.length])
+
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const sharePhoto = async (file: File | undefined) => {
+    if (!file) return
+    setReading(true)
+    convo.addExchange(t.photoShared, '', [])
+    try {
+      const result = await api.photo(await shrink(file), language)
+      haptic.success()
+      convo.addExchange('', result.text || t.photoFailed, result.cards)
+    } catch {
+      convo.addExchange('', t.photoFailed, [])
+    } finally {
+      setReading(false)
+      if (photoInput.current) photoInput.current.value = ''
+    }
+  }
 
   const submit = (text = draft) => {
     if (!text.trim()) return
@@ -129,7 +150,7 @@ export function Chat({ seed }: { seed?: string }) {
               </div>
             )
           })}
-          {convo.phase === 'thinking' && (
+          {(convo.phase === 'thinking' || reading) && (
             <div className="msg-ai">
               <div className="who">
                 <Mark size={16} /> {t.chatTitle}
@@ -154,6 +175,22 @@ export function Chat({ seed }: { seed?: string }) {
         </div>
         <MiniVoice docked />
         <div className="composer">
+          <input
+            ref={photoInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => void sharePhoto(event.target.files?.[0])}
+          />
+          <button
+            className="attach"
+            onClick={() => photoInput.current?.click()}
+            disabled={reading}
+            aria-label={t.photoButton}
+            title={t.photoButton}
+          >
+            <Camera size={20} />
+          </button>
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
