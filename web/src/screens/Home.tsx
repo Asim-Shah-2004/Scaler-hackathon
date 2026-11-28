@@ -69,7 +69,7 @@ export function Home({ onHide }: { onHide: () => void }) {
   return (
     <div className="page">
       <div className="topbar">
-        <span className="grow home-top">
+        <span className="home-top">
           <Wordmark />
         </span>
         <span className="grow" />
