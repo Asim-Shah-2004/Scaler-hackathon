@@ -26,7 +26,8 @@ interface AppState {
   close: () => void
   toast: (text: string) => void
   signIn: (token: string, profile: Profile) => void
-  signOut: () => Promise<void>
+  signOut: () => void
+  toggleDiscreet: () => void
 }
 
 const Context = createContext<AppState | null>(null)
@@ -116,9 +117,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const saved = next.onboarded ? Promise.resolve() : api.updateMe({ language }).then(setProfile)
         saved.catch(() => undefined).finally(() => refresh().catch(() => undefined))
       },
-      signOut: async () => {
-        await signOutPhone(config?.firebase ?? null).catch(() => undefined)
+      toggleDiscreet: () => {
+        if (!profile) return
+        const on = !profile.discreet
+        setProfile({ ...profile, discreet: on })
+        toast(on ? strings(language).discreetOnToast : strings(language).discreetOffToast)
+        api
+          .updateMe({ discreet: on })
+          .then(setProfile)
+          .then(() => refresh())
+          .catch(() => setProfile({ ...profile, discreet: !on }))
+      },
+      signOut: () => {
         clearSession()
+        signOutPhone(config?.firebase ?? null)
+        toast(strings(language).signedOut)
       },
     }),
     [config, profile, home, language, route, overlay, toastText, setProfile, refresh, toast, clearSession],

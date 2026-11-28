@@ -6,6 +6,8 @@ import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
 import { fmt } from '../lib/i18n'
 import { APP_VERSION } from '../lib/version'
+import { haptic } from '../lib/haptics'
+import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 
 function Row({ icon, title, body, right, onClick }: { icon: ReactNode; title: string; body?: string; right?: ReactNode; onClick?: () => void }) {
@@ -22,7 +24,9 @@ function Row({ icon, title, body, right, onClick }: { icon: ReactNode; title: st
 }
 
 export function Profile({ onTour }: { onTour: () => void }) {
-  const { t, profile, config, language, setLanguage, setProfile, refresh, toast, signOut } = useApp()
+  const { t, profile, config, language, setLanguage, setProfile, refresh, toast, signOut, toggleDiscreet } = useApp()
+  const voice = useVoiceSession()
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [picker, setPicker] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [edit, setEdit] = useState(false)
@@ -62,13 +66,13 @@ export function Profile({ onTour }: { onTour: () => void }) {
           {t.edit}
         </button>
       </div>
-      <div className="card" style={{ marginTop: 14, padding: '4px 18px' }}>
+      <div className="card" style={{ marginTop: 14, padding: '4px 18px' }} data-tour="settings">
         <Row icon={<Languages size={18} />} title={t.language} body={current?.native} onClick={() => setPicker(true)} />
         <Row
           icon={<ShieldCheck size={18} />}
           title={t.discreet}
           body={t.discreetBody}
-          onClick={() => patch({ discreet: !profile?.discreet })}
+          onClick={toggleDiscreet}
           right={<span className={`toggle ${profile?.discreet ? 'on' : ''}`} />}
         />
         <Row icon={<LocateFixed size={18} />} title={t.location} body={profile?.lat ? t.locationSaved : t.locationBody} onClick={locate} />
@@ -89,7 +93,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
       </div>
       <div className="card" style={{ marginTop: 14, padding: '4px 18px' }}>
         <Row icon={<Trash2 size={18} />} title={t.deleteData} body={t.deleteBody} onClick={() => setConfirmDelete(true)} />
-        <Row icon={<LogOut size={18} />} title={t.signOut} onClick={signOut} />
+        <Row icon={<LogOut size={18} />} title={t.signOut} body={profile?.phone ?? undefined} onClick={() => setConfirmSignOut(true)} />
       </div>
       <p className="tiny" style={{ margin: '20px 4px 0', lineHeight: 1.6 }}>
         {t.disclaimer}
@@ -123,6 +127,26 @@ export function Profile({ onTour }: { onTour: () => void }) {
         <button className="btn clay block" onClick={wipe}>
           {t.deleteForever}
         </button>
+      </Sheet>
+      <Sheet open={confirmSignOut} onClose={() => setConfirmSignOut(false)}>
+        <div className="title">{t.signOutTitle}</div>
+        <p className="body" style={{ margin: '10px 0 20px' }}>{t.signOutBody}</p>
+        <div className="stack" style={{ gap: 10 }}>
+          <button
+            className="btn block"
+            onClick={() => {
+              haptic.press()
+              setConfirmSignOut(false)
+              voice.end()
+              signOut()
+            }}
+          >
+            <LogOut size={18} /> {t.signOut}
+          </button>
+          <button className="btn ghost block" onClick={() => setConfirmSignOut(false)}>
+            {t.stayIn}
+          </button>
+        </div>
       </Sheet>
       <Sheet open={edit} onClose={() => setEdit(false)}>
         <div className="title" style={{ marginBottom: 18 }}>{t.profileTitle}</div>

@@ -6,11 +6,13 @@ import { MiniVoice } from './components/MiniVoice'
 import { Sidebar } from './components/Sidebar'
 import { Tour } from './components/Tour'
 import { hasSession } from './lib/api'
+import { hideNativeSplash } from './lib/boot'
 import { fmt } from './lib/i18n'
 import { read, write } from './lib/storage'
 import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
-import { VoiceSessionProvider } from './lib/voiceSession'
+import { guides, homeSteps, pageSteps } from './lib/guides'
+import { useVoiceSession, VoiceSessionProvider } from './lib/voiceSession'
 import { CareTeam } from './screens/CareTeam'
 import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
@@ -25,26 +27,38 @@ import { Reminders } from './screens/Reminders'
 import { Splash } from './screens/Splash'
 import { Visits } from './screens/Visits'
 import { Voice } from './screens/Voice'
-import { useApp } from './state'
+import { useApp, type Route } from './state'
 
-function Hidden({ onReveal }: { onReveal: () => void }) {
-  const { t } = useApp()
-  return (
-    <div className="page" onDoubleClick={onReveal}>
-      <div className="display" style={{ marginTop: 20 }}>{t.hiddenTitle}</div>
-      <div className="card" style={{ marginTop: 20, padding: '4px 18px' }}>
-        {[t.hiddenLine1, t.hiddenLine2, t.hiddenLine3].map((line) => (
-          <div key={line} className="list-row">{line}</div>
-        ))}
-      </div>
-      <p className="tiny" style={{ marginTop: 16 }}>{t.hiddenHint}</p>
-    </div>
-  )
+function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void }) {
+  const { t, route, overlay } = useApp()
+  const { active } = useVoiceSession()
+  const [page, setPage] = useState<Route | null>(null)
+
+  useEffect(() => {
+    setPage(null)
+    if (tour || overlay || active || guides.seen(route)) return
+    const timer = window.setTimeout(() => setPage(route), 500)
+    return () => window.clearTimeout(timer)
+  }, [route, tour, overlay, active])
+
+  if (overlay) return null
+  if (tour && route === 'home') return <Tour key="home" steps={homeSteps(t)} onDone={onTourDone} />
+  if (page && page === route && !active)
+    return (
+      <Tour
+        key={page}
+        steps={pageSteps(t, page)}
+        onDone={() => {
+          guides.done(page)
+          setPage(null)
+        }}
+      />
+    )
+  return null
 }
 
 function PatientApp() {
   const { profile, route, overlay, go, open, setLanguage, refresh } = useApp()
-  const [hidden, setHidden] = useState(false)
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
 
@@ -53,6 +67,7 @@ function PatientApp() {
   }, [profile])
 
   const startTour = () => {
+    guides.reset()
     write('cr.tour', true)
     go('home')
     window.setTimeout(() => setTour(true), 450)
@@ -67,7 +82,6 @@ function PatientApp() {
       if (action.type === 'navigate') {
         if (action.screen === 'chat') open({ kind: 'chat' })
         else {
-          setHidden(false)
           go(action.screen)
           open(null)
         }
@@ -77,6 +91,7 @@ function PatientApp() {
       if (action.type === 'start_tour') {
         go('home')
         open(null)
+        guides.reset()
         write('cr.tour', true)
         window.setTimeout(() => setTour(true), 450)
       }
@@ -95,13 +110,12 @@ function PatientApp() {
         />
       </AuthFrame>
     )
-  if (hidden) return <Hidden onReveal={() => setHidden(false)} />
   return (
     <VoiceSessionProvider onUi={onUi}>
-    <div className="frame">
+    <div className={`frame ${profile?.discreet ? 'discreet' : ''}`}>
       <Sidebar />
       <main className="content">
-      {route === 'home' && <Home onHide={() => setHidden(true)} />}
+      {route === 'home' && <Home />}
       {route === 'visits' && <Visits />}
       {route === 'reminders' && <Reminders />}
       {route === 'cycle' && <Cycle />}
@@ -111,7 +125,7 @@ function PatientApp() {
       </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
-      {tour && route === 'home' && !overlay && !hidden && <Tour onDone={endTour} />}
+      <Guides tour={tour} onTourDone={endTour} />
       <MiniVoice />
     </div>
     </VoiceSessionProvider>
@@ -151,15 +165,25 @@ function Updates() {
 }
 
 export function App() {
-  const { profile, toastText } = useApp()
+  const { profile, toastText, config } = useApp()
   const [splash, setSplash] = useState(true)
+  const [minShown, setMinShown] = useState(false)
   const [langDone, setLangDone] = useState(read('cr.langDone', false))
   const signedIn = Boolean(profile) && hasSession()
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplash(false), 1300)
-    return () => window.clearTimeout(timer)
+    hideNativeSplash()
+    const min = window.setTimeout(() => setMinShown(true), 700)
+    const max = window.setTimeout(() => setSplash(false), 2500)
+    return () => {
+      window.clearTimeout(min)
+      window.clearTimeout(max)
+    }
   }, [])
+
+  useEffect(() => {
+    if (minShown && config) setSplash(false)
+  }, [minShown, config])
 
   let body
   if (splash) body = <Splash />
