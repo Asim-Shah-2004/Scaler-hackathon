@@ -1,13 +1,16 @@
 import { Download, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AuthFrame } from './components/AuthFrame'
 import { Sheet } from './components/Sheet'
+import { MiniVoice } from './components/MiniVoice'
 import { Sidebar } from './components/Sidebar'
 import { Tour } from './components/Tour'
 import { hasSession } from './lib/api'
 import { fmt } from './lib/i18n'
 import { read, write } from './lib/storage'
+import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
+import { VoiceSessionProvider } from './lib/voiceSession'
 import { CareTeam } from './screens/CareTeam'
 import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
@@ -40,7 +43,7 @@ function Hidden({ onReveal }: { onReveal: () => void }) {
 }
 
 function PatientApp() {
-  const { profile, route, overlay, go } = useApp()
+  const { profile, route, overlay, go, open, setLanguage, refresh } = useApp()
   const [hidden, setHidden] = useState(false)
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
@@ -59,6 +62,28 @@ function PatientApp() {
     setTour(false)
   }
 
+  const onUi = useCallback(
+    (action: UiAction) => {
+      if (action.type === 'navigate') {
+        if (action.screen === 'chat') open({ kind: 'chat' })
+        else {
+          setHidden(false)
+          go(action.screen)
+          open(null)
+        }
+      }
+      if (action.type === 'set_language') setLanguage(action.language)
+      if (action.type === 'set_discreet') refresh().catch(() => undefined)
+      if (action.type === 'start_tour') {
+        go('home')
+        open(null)
+        write('cr.tour', true)
+        window.setTimeout(() => setTour(true), 450)
+      }
+    },
+    [go, open, setLanguage, refresh],
+  )
+
   if (onboarding)
     return (
       <AuthFrame>
@@ -72,6 +97,7 @@ function PatientApp() {
     )
   if (hidden) return <Hidden onReveal={() => setHidden(false)} />
   return (
+    <VoiceSessionProvider onUi={onUi}>
     <div className="frame">
       <Sidebar />
       <main className="content">
@@ -86,7 +112,9 @@ function PatientApp() {
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
       {tour && route === 'home' && !overlay && !hidden && <Tour onDone={endTour} />}
+      <MiniVoice />
     </div>
+    </VoiceSessionProvider>
   )
 }
 

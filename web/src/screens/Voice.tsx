@@ -1,10 +1,9 @@
-import { Check, Mic, MicOff, PhoneOff, X, Zap } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, Mic, MicOff, Minimize2, PhoneOff, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { ActionCard } from '../components/ActionCard'
 import { Orb } from '../components/Orb'
 import { api } from '../lib/api'
-import type { Profile } from '../lib/types'
-import { useConversation } from '../lib/useConversation'
+import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 
 function useTimer() {
@@ -17,18 +16,16 @@ function useTimer() {
 }
 
 export function Voice({ seed }: { seed?: string }) {
-  const { t, language, profile, config, setProfile, close, open } = useApp()
+  const { t, language, profile, config, close, open } = useApp()
+  const { convo, active, begin, end: endSession } = useVoiceSession()
   const started = useRef(false)
   const clock = useTimer()
-  const onProfile = useCallback(
-    (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
-    [profile, setProfile],
-  )
-  const convo = useConversation({ language, t, speak: true, onProfile })
 
   useEffect(() => {
     if (started.current) return
     started.current = true
+    if (active && !seed) return
+    begin()
     if (seed) return void convo.send({ text: seed })
     if (!profile?.name && config?.voice.tts) {
       api
@@ -38,7 +35,7 @@ export function Voice({ seed }: { seed?: string }) {
       return
     }
     convo.tap()
-  }, [convo, seed, profile?.name, config?.voice.tts, language])
+  }, [convo, seed, profile?.name, config?.voice.tts, language, active, begin])
 
   const status = {
     idle: t.statusIdle,
@@ -52,7 +49,7 @@ export function Voice({ seed }: { seed?: string }) {
   const notices = convo.items.filter((item) => item.kind === 'notice').slice(-1)
 
   const end = () => {
-    convo.stopAll()
+    endSession()
     close()
   }
 
@@ -69,8 +66,8 @@ export function Voice({ seed }: { seed?: string }) {
               <Zap size={12} /> {(convo.latency / 1000).toFixed(1)}s
             </span>
           )}
-          <button className="icon-btn" onClick={end} aria-label={t.endConversation}>
-            <X size={24} />
+          <button className="icon-btn" onClick={() => open(null)} aria-label={t.minimise}>
+            <Minimize2 size={21} />
           </button>
         </div>
         <div className="voice-headline" style={{ whiteSpace: 'pre-line' }}>
@@ -118,7 +115,7 @@ export function Voice({ seed }: { seed?: string }) {
           <button
             className="round"
             onClick={() => {
-              convo.stopAll()
+              endSession()
               open({ kind: 'chat' })
             }}
             aria-label={t.openChat}

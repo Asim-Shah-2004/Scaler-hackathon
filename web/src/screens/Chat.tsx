@@ -6,10 +6,12 @@ import { OrbBadge } from '../components/Orb'
 import { suggestions } from '../lib/i18n'
 import type { Profile } from '../lib/types'
 import { useConversation } from '../lib/useConversation'
+import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 
 export function Chat({ seed }: { seed?: string }) {
-  const { t, language, profile, config, setProfile, close, open, toast } = useApp()
+  const { t, language, profile, config, setProfile, close, open, toast, route } = useApp()
+  const session = useVoiceSession()
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const started = useRef(false)
@@ -17,7 +19,7 @@ export function Chat({ seed }: { seed?: string }) {
     (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
     [profile, setProfile],
   )
-  const convo = useConversation({ language, t, speak: false, onProfile })
+  const convo = useConversation({ language, t, speak: false, onProfile, onUi: session.onUi, screen: route })
 
   useEffect(() => {
     if (started.current) return
@@ -55,7 +57,14 @@ export function Chat({ seed }: { seed?: string }) {
           </button>
           <OrbBadge size={34} />
           <div className="subtitle grow">{t.chatTitle}</div>
-          <button className="icon-btn" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
+          <button
+            className="icon-btn"
+            onClick={() => {
+              convo.stopAll()
+              open({ kind: 'voice' })
+            }}
+            aria-label={t.talkTo}
+          >
             <AudioLines size={21} />
           </button>
           <button className="icon-btn" onClick={convo.reset} aria-label={t.newChat}>
