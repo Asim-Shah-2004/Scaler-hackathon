@@ -1,0 +1,84 @@
+import re
+
+from app.agent import actions as act
+from app.voice.languages import LANGUAGES
+
+VERBS = (
+    r"\b(open|show|go( back)? to|take me( to)?|switch to|change( it)? to|set|turn|start|close|stop|end|launch|see)\b",
+    r"\b(kholo|khol do|dikhao|dikhaiye|dikha do|chalo|le chalo|jao|badlo|badal do|kar do|karo|band karo|chalu karo)\b",
+    r"खोलो|खोल दो|खोलिए|दिखाओ|दिखाइए|दिखा दो|ले चलो|चलो|जाओ|बदलो|बदल दो|कर दो|करो|बंद करो|चालू करो|उघडा|दाखवा",
+)
+VERB = re.compile("|".join(VERBS), re.IGNORECASE)
+
+SCREENS: dict[str, str] = {
+    "visits": r"visits?|appointments?|अपॉइंटमेंट|विज़िट|विजिट|मुलाकात",
+    "reminders": r"reminders?|रिमाइंडर|याद दिलान",
+    "cycle": r"cycle|period (tracker|calendar)|साइकिल|पीरियड (कैलेंडर|ट्रैकर)|माहवारी कैलेंडर",
+    "care": r"care team|coordinator updates|updates|केयर टीम|अपडेट",
+    "clinics": r"clinics?|hospitals? near|nearby hospital|क्लिनिक|पास के अस्पताल|नज़दीकी अस्पताल",
+    "profile": r"profile|settings|प्रोफ़ाइल|प्रोफाइल|सेटिंग",
+    "chat": r"\bchat\b|typing|चैट",
+    "home": r"\bhome\b|main screen|होम|मुख्य",
+}
+SCREEN_PATTERNS = {screen: re.compile(pattern, re.IGNORECASE) for screen, pattern in SCREENS.items()}
+
+LANGUAGE_NAMES: dict[str, str] = {
+    "hi-IN": r"hindi|हिंदी|हिन्दी",
+    "en-IN": r"english|अंग्रेज़ी|अंग्रेजी|इंग्लिश",
+    "mr-IN": r"marathi|मराठी",
+    "bn-IN": r"bengali|bangla|বাংলা|बंगाली|बांग्ला",
+    "ta-IN": r"tamil|தமிழ்|तमिल",
+    "te-IN": r"telugu|తెలుగు|तेलुगु",
+    "kn-IN": r"kannada|ಕನ್ನಡ|कन्नड़|कन्नड",
+    "ml-IN": r"malayalam|മലയാളം|मलयालम",
+    "gu-IN": r"gujarati|ગુજરાતી|गुजराती",
+    "pa-IN": r"punjabi|ਪੰਜਾਬੀ|पंजाबी",
+    "od-IN": r"odia|oriya|ଓଡ଼ିଆ|ओड़िया|उड़िया",
+}
+LANGUAGE_PATTERNS = {code: re.compile(pattern, re.IGNORECASE) for code, pattern in LANGUAGE_NAMES.items()}
+LANGUAGE_CUE = re.compile(
+    r"language|bhasha|भाषा|switch|change|speak|talk|baat|बात|बोलो|बोलिए|में|mein|me\b|app",
+    re.IGNORECASE,
+)
+DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्रीट|प्राइवेट मोड|छुपा", re.IGNORECASE)
+OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
+TOUR = re.compile(r"\btour\b|guide me|टूर|गाइड", re.IGNORECASE)
+END = re.compile(r"\b(bye|goodbye|end (the )?(call|conversation)|stop listening)\b|बाय|अलविदा|बात खत्म", re.IGNORECASE)
+
+
+def _language(text: str) -> act.Action | None:
+    if not LANGUAGE_CUE.search(text):
+        return None
+    for code, pattern in LANGUAGE_PATTERNS.items():
+        if pattern.search(text) and code in LANGUAGES:
+            return act.SetLanguage(type="set_language", language=code)
+    return None
+
+
+def _screen(text: str) -> act.Action | None:
+    if not VERB.search(text):
+        return None
+    for screen, pattern in SCREEN_PATTERNS.items():
+        if pattern.search(text):
+            return act.Navigate(type="navigate", screen=screen)  # type: ignore[arg-type]
+    return None
+
+
+def detect(text: str) -> list[act.Action]:
+    if len(text.split()) > 14:
+        return []
+    found: list[act.Action] = []
+    language = _language(text)
+    if language:
+        found.append(language)
+    if DISCREET.search(text):
+        found.append(act.SetDiscreet(type="set_discreet", on=not OFF.search(text)))
+    elif TOUR.search(text) and VERB.search(text):
+        found.append(act.StartTour(type="start_tour"))
+    elif END.search(text):
+        found.append(act.EndConversation(type="end_conversation"))
+    elif not language:
+        screen = _screen(text)
+        if screen:
+            found.append(screen)
+    return found
