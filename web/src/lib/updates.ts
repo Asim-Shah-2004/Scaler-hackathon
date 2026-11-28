@@ -13,8 +13,12 @@ const POLL_MS = 3 * 60 * 1000
 
 async function nativeVersion(): Promise<string | null> {
   if (!isNative()) return null
-  const { App } = await import('@capacitor/app')
-  return (await App.getInfo()).version
+  try {
+    const { App } = await import('@capacitor/app')
+    return (await App.getInfo()).version
+  } catch {
+    return '1.0.0'
+  }
 }
 
 export async function openDownload(url: string): Promise<void> {
