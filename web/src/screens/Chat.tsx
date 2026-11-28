@@ -1,0 +1,157 @@
+import { ArrowLeft, ArrowUp, AudioLines, Copy, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionCard } from '../components/ActionCard'
+import { Mark } from '../components/Brand'
+import { OrbBadge } from '../components/Orb'
+import { suggestions } from '../lib/i18n'
+import type { Profile } from '../lib/types'
+import { useConversation } from '../lib/useConversation'
+import { useApp } from '../state'
+
+export function Chat({ seed }: { seed?: string }) {
+  const { t, language, profile, config, setProfile, close, open, toast } = useApp()
+  const [draft, setDraft] = useState('')
+  const logRef = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+  const onProfile = useCallback(
+    (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
+    [profile, setProfile],
+  )
+  const convo = useConversation({ language, t, speak: false, onProfile })
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    void convo.loadHistory()
+    if (seed) void convo.send({ text: seed })
+  }, [convo, seed])
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
+  }, [convo.items, convo.phase])
+
+  const submit = (text = draft) => {
+    if (!text.trim()) return
+    void convo.send({ text: text.trim() })
+    setDraft('')
+  }
+
+  const fresh = convo.items.every((item) => (item.kind === 'user' || item.kind === 'assistant') && item.past)
+  const listening = convo.phase === 'listening'
+
+  return (
+    <div className="chat" role="dialog" aria-modal="true" aria-label={t.chatTitle}>
+      <div className="chat-panel">
+        <div className="chat-head">
+          <button
+            className="icon-btn"
+            onClick={() => {
+              convo.stopAll()
+              close()
+            }}
+            aria-label={t.back}
+          >
+            <ArrowLeft size={22} />
+          </button>
+          <OrbBadge size={34} />
+          <div className="subtitle grow">{t.chatTitle}</div>
+          <button className="icon-btn" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
+            <AudioLines size={21} />
+          </button>
+          <button className="icon-btn" onClick={convo.reset} aria-label={t.newChat}>
+            <SquarePen size={20} />
+          </button>
+        </div>
+        <div className="chat-log" ref={logRef} aria-live="polite" aria-relevant="additions">
+          {config && !config.voice.assistant && <div className="notice">{t.errKey} (GROQ_API_KEYS)</div>}
+          {convo.items.map((item) => {
+            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={convo.decide} />
+            if (item.kind === 'user')
+              return (
+                <div key={item.id} className={`msg-user ${item.past ? 'past' : ''}`}>
+                  {item.text}
+                </div>
+              )
+            if (item.kind === 'notice')
+              return (
+                <div key={item.id} className="notice">
+                  {item.text}
+                  {item.retry && (
+                    <button className="btn sm" onClick={convo.retry}>
+                      {t.retry}
+                    </button>
+                  )}
+                </div>
+              )
+            return (
+              <div key={item.id} className={`msg-ai ${item.past ? 'past' : ''}`}>
+                <div className="who">
+                  <Mark size={16} /> {t.chatTitle}
+                </div>
+                <div>{item.text}</div>
+                {!item.past && (
+                  <div className="msg-tools">
+                    <button
+                      aria-label={t.copy}
+                      onClick={() => navigator.clipboard?.writeText(item.text).then(() => toast(t.copied))}
+                    >
+                      <Copy size={16} />
+                    </button>
+                    {config?.voice.tts && (
+                      <button aria-label={t.listen} onClick={() => convo.speakText(item.text)}>
+                        <Volume2 size={17} />
+                      </button>
+                    )}
+                    <button style={{ color: 'var(--forest)' }} onClick={() => submit(t.explainAgain)}>
+                      <RefreshCw size={15} /> {t.explainDifferently}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          {convo.phase === 'thinking' && (
+            <div className="msg-ai">
+              <div className="who">
+                <Mark size={16} /> {t.chatTitle}
+              </div>
+              <span className="typing">
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+          )}
+          {fresh && convo.phase === 'idle' && (
+            <div className="stack" style={{ marginTop: 'auto', gap: 8 }}>
+              <div className="eyebrow">{t.tryAsking}</div>
+              {suggestions(t).map((text) => (
+                <button key={text} className="chip" style={{ whiteSpace: 'normal', textAlign: 'left' }} onClick={() => submit(text)}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="composer">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => event.key === 'Enter' && submit()}
+            placeholder={listening ? t.statusListening : t.askAnything}
+            aria-label={t.askAnything}
+          />
+          {draft.trim() ? (
+            <button className="send" onClick={() => submit()} aria-label={t.send}>
+              <ArrowUp size={21} />
+            </button>
+          ) : (
+            <button className={`send ${listening ? 'listening' : ''}`} onClick={convo.tap} aria-label={t.statusListening} aria-pressed={listening}>
+              {listening ? <Square size={16} fill="#fff" /> : <Mic size={20} />}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
