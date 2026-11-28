@@ -4,7 +4,7 @@ import { Orb } from '../components/Orb'
 import { VoiceField } from '../components/VoiceField'
 import { api } from '../lib/api'
 import { SpeechPlayer } from '../lib/player'
-import type { StringKey } from '../lib/i18n'
+import { fmt, type StringKey } from '../lib/i18n'
 import { useApp } from '../state'
 
 const TOPICS: StringKey[] = [
@@ -75,33 +75,29 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="page fill">
-      <div className="row">
-        <span className="eyebrow grow" style={{ maxWidth: 160, lineHeight: 1.4 }}>
-          {t.obEyebrow}
-        </span>
+      <div className="topbar">
+        <span className="small strong grow">{fmt(t.stepOf, { n: step + 1, total: screens.length })}</span>
         <button className="link" onClick={finish}>
           {t.skipForNow}
         </button>
       </div>
-      <div className="progress" style={{ marginTop: 14 }}>
+      <div className="progress" style={{ marginTop: 8 }}>
         <i style={{ width: `${((step + 1) / screens.length) * 100}%` }} />
       </div>
       <div key={step} style={{ animation: 'enter .35s ease-out' }}>
-        <div className="orb-stage" style={{ margin: '28px auto 0', width: 128 }}>
-          <Orb size={128} speaking={speaking} />
+        <div className="head" style={{ marginTop: 36 }}>
+          <div className="orb-stage">
+            <Orb size={120} speaking={speaking} />
+          </div>
+          <div className="display" style={{ marginTop: 14 }}>{current.title}</div>
+          <p className="body">{current.body}</p>
+          {config?.voice.tts && (
+            <button className="link" onClick={readAloud}>
+              <Volume2 size={18} /> {t.readAloud}
+            </button>
+          )}
         </div>
-        <div className="display" style={{ marginTop: 24 }}>
-          {current.title}
-        </div>
-        <p className="body" style={{ marginTop: 10, fontSize: 16 }}>
-          {current.body}
-        </p>
-        {config?.voice.tts && (
-          <button className="link" style={{ marginTop: 14 }} onClick={readAloud}>
-            <Volume2 size={18} /> {t.readAloud}
-          </button>
-        )}
-        <div style={{ marginTop: 24 }}>
+        <div>
           {step === 0 && <VoiceField label={t.ob1Field} value={name} onChange={setName} />}
           {step === 1 && (
             <div className="stack">
@@ -112,7 +108,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </div>
           )}
           {step === 2 && (
-            <div className="chips">
+            <div className="chips" style={{ justifyContent: 'center' }}>
               {TOPICS.map((key) => {
                 const on = topics.includes(key)
                 return (
