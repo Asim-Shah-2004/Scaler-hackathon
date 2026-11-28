@@ -9,9 +9,11 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: false,
   },
-  android: { allowMixedContent: false, adjustMarginsForEdgeToEdge: 'force' },
+  backgroundColor: '#F7F6F2',
+  android: { allowMixedContent: false, adjustMarginsForEdgeToEdge: 'force', backgroundColor: '#F7F6F2' },
   plugins: {
-    LocalNotifications: { iconColor: '#B43C6A' },
+    LocalNotifications: { iconColor: '#52734D' },
+    SplashScreen: { launchAutoHide: true, launchShowDuration: 6000, backgroundColor: '#F7F6F2', showSpinner: false },
   },
 }
 
