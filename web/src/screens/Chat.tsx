@@ -24,7 +24,7 @@ export function Chat({ seed }: { seed?: string }) {
     [profile, setProfile],
   )
   const convo = useConversation({ language, t, speak: false, onProfile, onUi: session.onUi, screen: route })
-  const voiceFrom = useRef(session.active ? session.convo.items.length : 0)
+  const voiceFrom = useRef(session.convo.items.length)
   const wasActive = useRef(session.active)
   if (session.active && !wasActive.current) voiceFrom.current = session.convo.items.length
   wasActive.current = session.active

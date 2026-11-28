@@ -17,7 +17,7 @@ interface Session {
 const Context = createContext<Session | null>(null)
 
 export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void }) {
-  const { t, language, profile, setProfile, route } = useApp()
+  const { t, language, profile, setProfile, route, refresh } = useApp()
   const [active, setActive] = useState(false)
   const endAfterReply = useRef(false)
   const onProfile = useCallback(
@@ -33,13 +33,18 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     [onUi],
   )
   const convo = useConversation({ language, t, speak: true, onProfile, onUi: handleUi, screen: route })
-  const stopAll = convo.stopAll
+  const clear = convo.reset
 
   const end = useCallback(() => {
     endAfterReply.current = false
-    stopAll()
+    clear()
     setActive(false)
-  }, [stopAll])
+  }, [clear])
+
+  const saved = convo.items.filter((item) => item.kind === 'card').length
+  useEffect(() => {
+    if (saved) refresh().catch(() => undefined)
+  }, [saved, refresh])
 
   useEffect(() => {
     if (endAfterReply.current && convo.phase === 'idle') end()
