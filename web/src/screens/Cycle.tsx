@@ -65,7 +65,7 @@ export function Cycle() {
     <div className="page">
       <TopBar />
       <PageHead eyebrow={t.toolCycle} title={t.cycleTitle} />
-      <div className="card meadow" style={{ padding: 20 }}>
+      <div className="card meadow private" style={{ padding: 20 }}>
         {cycle && cycle.status !== 'empty' ? (
           <>
             <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -110,7 +110,7 @@ export function Cycle() {
           </div>
         </div>
       )}
-      <div className="section">
+      <div className="section" data-tour="cycle-log">
         <div className="eyebrow" style={{ marginBottom: 10 }}>{t.logPeriod}</div>
         <div className="card stack" style={{ gap: 16 }}>
           <label className="row">

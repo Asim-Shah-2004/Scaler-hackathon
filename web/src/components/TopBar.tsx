@@ -17,7 +17,7 @@ export function TopBar({ title, right }: { title?: string; right?: ReactNode }) 
 
 export function PageHead({ eyebrow, title }: { eyebrow?: string; title: string }) {
   return (
-    <div style={{ margin: '16px 0 24px' }}>
+    <div style={{ margin: '16px 0 24px' }} data-tour="page">
       {eyebrow && <div className="eyebrow">{eyebrow}</div>}
       <div className="display" style={{ fontSize: 28, marginTop: eyebrow ? 8 : 0 }}>
         {title}
