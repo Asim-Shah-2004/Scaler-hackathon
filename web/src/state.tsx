@@ -6,20 +6,24 @@ import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
 import type { AppConfig, Home, Profile } from './lib/types'
 
+export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile'
+export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
+
 interface AppState {
   config: AppConfig | null
   profile: Profile | null
   home: Home | null
   language: string
   t: Strings
-  talkOpen: boolean
-  talkSeed: string | null
+  route: Route
+  overlay: Overlay
   toastText: string | null
   setLanguage: (code: string) => void
   setProfile: (profile: Profile) => void
   refresh: () => Promise<void>
-  openTalk: (seed?: string) => void
-  closeTalk: () => void
+  go: (route: Route) => void
+  open: (overlay: Overlay) => void
+  close: () => void
   toast: (text: string) => void
   signIn: (token: string, profile: Profile) => void
   signOut: () => Promise<void>
@@ -32,8 +36,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(read<Profile | null>('cr.profile', null))
   const [home, setHome] = useState<Home | null>(null)
   const [language, setLanguageState] = useState(read('cr.language', 'hi-IN'))
-  const [talkOpen, setTalkOpen] = useState(false)
-  const [talkSeed, setTalkSeed] = useState<string | null>(null)
+  const [route, setRoute] = useState<Route>('home')
+  const [overlay, setOverlay] = useState<Overlay>(null)
   const [toastText, setToastText] = useState<string | null>(null)
   const toastTimer = useRef(0)
 
@@ -49,13 +53,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((text: string) => {
     setToastText(text)
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToastText(null), 3200)
+    toastTimer.current = window.setTimeout(() => setToastText(null), 3000)
   }, [])
 
   const clearSession = useCallback(() => {
     setSession(null)
     setProfileState(null)
     setHome(null)
+    setRoute('home')
+    setOverlay(null)
     write('cr.profile', null)
   }, [])
 
@@ -73,6 +79,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (hasSession()) refresh().catch(() => undefined)
   }, [clearSession, refresh])
 
+  useEffect(() => {
+    document.documentElement.lang = language.split('-')[0]
+  }, [language])
+
   const value = useMemo<AppState>(
     () => ({
       config,
@@ -80,8 +90,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       home,
       language,
       t: strings(language),
-      talkOpen,
-      talkSeed,
+      route,
+      overlay,
       toastText,
       setLanguage: (code) => {
         setLanguageState(code)
@@ -90,13 +100,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       setProfile,
       refresh,
-      openTalk: (seed) => {
-        setTalkSeed(seed ?? null)
-        setTalkOpen(true)
+      go: (next) => {
+        setRoute(next)
+        window.scrollTo(0, 0)
       },
-      closeTalk: () => {
-        setTalkOpen(false)
-        setTalkSeed(null)
+      open: setOverlay,
+      close: () => {
+        setOverlay(null)
         refresh().catch(() => undefined)
       },
       toast,
@@ -111,7 +121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         clearSession()
       },
     }),
-    [config, profile, home, language, talkOpen, talkSeed, toastText, setProfile, refresh, toast, clearSession],
+    [config, profile, home, language, route, overlay, toastText, setProfile, refresh, toast, clearSession],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

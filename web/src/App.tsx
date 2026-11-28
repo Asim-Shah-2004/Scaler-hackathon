@@ -1,92 +1,148 @@
+import { Download, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Sheet } from './components/Sheet'
+import { Tour } from './components/Tour'
 import { hasSession } from './lib/api'
+import { fmt } from './lib/i18n'
 import { read, write } from './lib/storage'
-import { TabBar, type Tab } from './components/TabBar'
-import { api } from './lib/api'
-import { Care } from './screens/Care'
+import { openDownload, useUpdates } from './lib/updates'
+import { CareTeam } from './screens/CareTeam'
+import { Chat } from './screens/Chat'
+import { Clinics } from './screens/Clinics'
 import { Coordinator } from './screens/Coordinator'
 import { Cycle } from './screens/Cycle'
 import { Home } from './screens/Home'
+import { Language } from './screens/Language'
 import { Login } from './screens/Login'
-import { Me } from './screens/Me'
 import { Onboarding } from './screens/Onboarding'
-import { Talk } from './screens/Talk'
+import { Profile } from './screens/Profile'
+import { Reminders } from './screens/Reminders'
+import { Splash } from './screens/Splash'
+import { Visits } from './screens/Visits'
+import { Voice } from './screens/Voice'
 import { useApp } from './state'
 
 function Hidden({ onReveal }: { onReveal: () => void }) {
+  const { t } = useApp()
   return (
-    <div className="screen" onDoubleClick={onReveal}>
-      <div className="h1">Notes</div>
-      <div className="box col" style={{ marginTop: 16 }}>
-        {['Milk, bread, tomatoes', 'Pay electricity bill', 'School meeting Friday'].map((line) => (
-          <div key={line} className="list-item">
-            {line}
-          </div>
+    <div className="page" onDoubleClick={onReveal}>
+      <div className="display" style={{ marginTop: 20 }}>{t.hiddenTitle}</div>
+      <div className="card" style={{ marginTop: 20, padding: '4px 18px' }}>
+        {[t.hiddenLine1, t.hiddenLine2, t.hiddenLine3].map((line) => (
+          <div key={line} className="list-row">{line}</div>
         ))}
       </div>
-      <p className="tiny muted" style={{ marginTop: 16 }}>
-        Double-tap to return
-      </p>
+      <p className="tiny" style={{ marginTop: 16 }}>{t.hiddenHint}</p>
     </div>
   )
 }
 
 function PatientApp() {
-  const { talkOpen, openTalk, profile, setProfile } = useApp()
-  const [tab, setTab] = useState<Tab>('home')
+  const { profile, route, overlay } = useApp()
   const [hidden, setHidden] = useState(false)
+  const [tour, setTour] = useState(read('cr.tour', false))
+  const [onboarding, setOnboarding] = useState(!profile?.onboarded)
 
   useEffect(() => {
-    if (profile && !profile.onboarded) {
-      openTalk()
-      api.updateMe({ onboarded: true }).then(setProfile).catch(() => undefined)
-    }
-  }, [profile, openTalk, setProfile])
+    if (profile && !profile.onboarded) setOnboarding(true)
+  }, [profile])
 
+  const startTour = () => {
+    write('cr.tour', true)
+    setTour(true)
+  }
+  const endTour = () => {
+    write('cr.tour', false)
+    setTour(false)
+  }
+
+  if (onboarding)
+    return (
+      <Onboarding
+        onDone={() => {
+          setOnboarding(false)
+          startTour()
+        }}
+      />
+    )
   if (hidden) return <Hidden onReveal={() => setHidden(false)} />
   return (
     <>
-      {tab === 'home' && <Home onHide={() => setHidden(true)} />}
-      {tab === 'care' && <Care />}
-      {tab === 'cycle' && <Cycle />}
-      {tab === 'me' && <Me />}
-      <TabBar tab={tab} onTab={setTab} />
-      {talkOpen && <Talk />}
+      {route === 'home' && <Home onHide={() => setHidden(true)} />}
+      {route === 'visits' && <Visits />}
+      {route === 'reminders' && <Reminders />}
+      {route === 'cycle' && <Cycle />}
+      {route === 'care' && <CareTeam />}
+      {route === 'clinics' && <Clinics />}
+      {route === 'profile' && <Profile onTour={startTour} />}
+      {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
+      {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
+      {tour && route === 'home' && !overlay && <Tour onDone={endTour} />}
+    </>
+  )
+}
+
+function Updates() {
+  const { t, overlay } = useApp()
+  const { webReady, apk, dismissApk, reload } = useUpdates(Boolean(overlay))
+  return (
+    <>
+      {webReady && !overlay && (
+        <div className="banner" role="status">
+          <span className="grow small" style={{ color: '#fff' }}>{t.updateReady}</span>
+          <button className="btn sm" onClick={reload}>
+            <RefreshCw size={15} /> {t.refresh}
+          </button>
+        </div>
+      )}
+      <Sheet open={Boolean(apk) && !overlay} onClose={dismissApk}>
+        {apk && (
+          <div className="stack">
+            <div className="title">{t.appUpdate}</div>
+            <p className="body">{fmt(t.appUpdateBody, { v: apk.version })}</p>
+            {apk.notes && <p className="small">{apk.notes}</p>}
+            <button className="btn block" onClick={() => openDownload(apk.url)}>
+              <Download size={18} /> {t.download}
+            </button>
+            <button className="btn ghost block" onClick={dismissApk}>
+              {t.later}
+            </button>
+          </div>
+        )}
+      </Sheet>
     </>
   )
 }
 
 export function App() {
   const { profile, toastText } = useApp()
-  const [introDone, setIntroDone] = useState(read('cr.intro', false))
-  const [atLogin, setAtLogin] = useState(false)
+  const [splash, setSplash] = useState(true)
+  const [langDone, setLangDone] = useState(read('cr.langDone', false))
   const signedIn = Boolean(profile) && hasSession()
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplash(false), 1300)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   let body
-  if (signedIn) body = profile?.role === 'coordinator' ? <Coordinator /> : <PatientApp />
-  else if (!introDone && !atLogin)
+  if (splash) body = <Splash />
+  else if (signedIn) body = profile?.role === 'coordinator' ? <Coordinator /> : <PatientApp />
+  else if (!langDone)
     body = (
-      <Onboarding
-        onDone={() => {
-          write('cr.intro', true)
-          setIntroDone(true)
-          setAtLogin(true)
+      <Language
+        onNext={() => {
+          write('cr.langDone', true)
+          setLangDone(true)
         }}
       />
     )
-  else
-    body = (
-      <Login
-        onBack={() => {
-          setAtLogin(false)
-          setIntroDone(false)
-        }}
-      />
-    )
+  else body = <Login onBack={() => setLangDone(false)} />
 
   return (
     <div className="shell">
       {body}
+      {!splash && <Updates />}
       {toastText && <div className="toast">{toastText}</div>}
     </div>
   )
