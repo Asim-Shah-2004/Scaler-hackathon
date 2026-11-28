@@ -32,3 +32,10 @@ def test_plain_speech_without_format():
     spoken, splitter = feed_all("Just talking")
     assert spoken == "Just talking"
     assert splitter.actions() == []
+
+
+def test_actions_survive_trailing_junk_after_the_mark():
+    splitter = ReplySplitter()
+    splitter.feed('{"actions":[{"type":"set_reminder","title":"Iron","times":["21:00"]}]}"}###"}')
+    splitter.finish()
+    assert splitter.actions()["actions"][0]["title"] == "Iron"

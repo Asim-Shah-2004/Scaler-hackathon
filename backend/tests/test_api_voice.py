@@ -180,3 +180,18 @@ def test_screen_context_reaches_the_model(api):
         "/v1/voice/turn", data={"text": "what is here", "screen": "visits", "speak": "false"}, headers=headers
     )
     assert '"current_screen":"visits"' in api.c.groq.payloads[0]["messages"][0]["content"]
+
+
+def test_reply_without_words_still_confirms_what_was_saved(api):
+    api.c.groq.replies.append(
+        '{"actions":[{"type":"set_reminder","title":"Iron","times":["21:00"],"agreed":true}]}\n###\n"}'
+    )
+    events = api.turn(api.login(), text="remind me iron 9 pm")
+    assert [e["card"]["status"] for e in events if e["type"] == "card"] == ["confirmed"]
+    assert any(e["type"] == "text" for e in events)
+
+
+def test_empty_reply_reports_busy(api):
+    api.c.groq.replies.append('{"actions":[]}\n###\n"}')
+    events = api.turn(api.login(), text="hello")
+    assert any(e["type"] == "error" for e in events) and "text" not in types(events)

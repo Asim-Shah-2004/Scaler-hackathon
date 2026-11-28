@@ -1,3 +1,5 @@
+import json
+
 import orjson
 
 MARK = "###"
@@ -42,10 +44,19 @@ class ReplySplitter:
         head = self.text[: self._split] if self._split is not None else ("" if self._speech_only else self.text)
         start, end = head.find("{"), head.rfind("}")
         if start < 0 or end <= start:
-            return []
+            return self._recover()
         try:
             return orjson.loads(head[start : end + 1])
         except orjson.JSONDecodeError:
+            return self._recover()
+
+    def _recover(self) -> object:
+        start = self.text.find("{")
+        if start < 0:
+            return []
+        try:
+            return json.JSONDecoder().raw_decode(self.text[start:])[0]
+        except ValueError:
             return []
 
     def _detect(self) -> None:

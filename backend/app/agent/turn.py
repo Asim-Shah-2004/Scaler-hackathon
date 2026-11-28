@@ -53,6 +53,7 @@ class Turn:
         self.agreement = False
         self.requested = False
         self.held: list[act.Action] = []
+        self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
         self.screen = data.screen
 
@@ -147,9 +148,17 @@ class Turn:
                 yield event
         async for event in self._settle(splitter.spoken):
             yield event
+        spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
+        if not self.audio_tasks:
+            if not self.saved_now:
+                yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
+                return
+            spoken = fastpath.reply("yes", self.language.code)
+            async for event in self._say([spoken]):
+                yield event
         async for event in self._drain():
             yield event
-        await self._remember(text, splitter.spoken)
+        await self._remember(text, spoken)
 
     async def _memory(self) -> Doc:
         snapshot = await self.snapshot_task
@@ -258,6 +267,7 @@ class Turn:
             except cards.CardError:
                 continue
             if not card.pop("repeat", False):
+                self.saved_now = True
                 yield {"type": "card", "card": card}
 
     async def _remember(self, text: str, reply: str) -> None:
