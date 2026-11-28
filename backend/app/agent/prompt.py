@@ -74,7 +74,7 @@ def build_context(user: Doc, home: Doc) -> Doc:
     return {
         "today": moment.strftime("%Y-%m-%d %A"),
         "time": moment.strftime("%H:%M"),
-        "profile": {k: user.get(k) for k in ("name", "age", "city", "pregnant", "due_date")},
+        "profile": {k: user.get(k) for k in ("name", "age", "city", "pregnant", "due_date", "topics")},
         "pending_cards": [{"card_id": c["id"], "type": c["type"], "lines": c["lines"]} for c in home["pending_cards"]],
         "upcoming_appointments": [
             {"when": a["slot"], "where": a["facility_name"], "specialty": a["specialty"]}

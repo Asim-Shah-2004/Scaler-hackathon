@@ -26,6 +26,7 @@ class ProfilePatch(BaseModel):
     due_date: str | None = None
     discreet: bool | None = None
     onboarded: bool | None = None
+    topics: list[str] | None = Field(None, max_length=8)
 
 
 class PeriodLog(BaseModel):

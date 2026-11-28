@@ -4,7 +4,19 @@ from app.core.ids import stable_hash
 from app.domain.facilities import canonical_city
 from app.store import Doc, DocumentStore
 
-PROFILE_FIELDS = ("name", "age", "city", "lat", "lon", "language", "pregnant", "due_date", "discreet", "onboarded")
+PROFILE_FIELDS = (
+    "name",
+    "age",
+    "city",
+    "lat",
+    "lon",
+    "language",
+    "pregnant",
+    "due_date",
+    "discreet",
+    "onboarded",
+    "topics",
+)
 
 
 def user_id_for(phone: str) -> str:
