@@ -1,101 +1,241 @@
-# CARE RELAY
+<div align="center">
 
-Voice-first women's healthcare access and follow-up for India. A woman speaks in her own language about periods, PCOS, pregnancy, test results or medicines. Sakhi, the voice assistant, reads back what it understood, turns it into action cards (concern, appointment, reminder, period log, barrier, callback, referral) that she confirms by saying "haan", and a care coordinator follows every request until it is closed.
+<img src="web/public/icon.svg" width="120" alt="Sakhi, the care relay companion" />
 
-Theme: **Healthcare access**.
+<h1>care relay</h1>
 
-## Run it
+<h3>A little company. A healthier you.</h3>
+
+<p>Voice-first women's health follow-up for India.<br/>
+Speak in your own language. Sakhi turns it into booked visits, reminders and referrals,<br/>
+and a real care coordinator follows up until it is done.</p>
+
+<p>
+  <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Asim-Shah-2004/Scaler-hackathon/ci.yml?branch=main&label=CI&style=for-the-badge&logo=githubactions&logoColor=white&color=52734D" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-365333?style=for-the-badge" /></a>
+  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-A9C49A?style=for-the-badge&logo=git&logoColor=white" /></a>
+  <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/latest"><img alt="Android APK" src="https://img.shields.io/badge/Android-APK-52734D?style=for-the-badge&logo=android&logoColor=white" /></a>
+</p>
+<p>
+  <img alt="Languages" src="https://img.shields.io/badge/languages-11%20Indian-E9EFDF?style=flat-square&labelColor=365333" />
+  <img alt="First word" src="https://img.shields.io/badge/first%20spoken%20word-~1s-E9EFDF?style=flat-square&labelColor=365333" />
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" />
+  <img alt="Capacitor" src="https://img.shields.io/badge/Capacitor-8-119EFF?style=flat-square&logo=capacitor&logoColor=white" />
+  <img alt="Groq" src="https://img.shields.io/badge/LLM-Groq-F55036?style=flat-square" />
+  <img alt="Sarvam" src="https://img.shields.io/badge/Speech-Sarvam%20AI-6C47FF?style=flat-square" />
+  <img alt="Cloud Run" src="https://img.shields.io/badge/Google%20Cloud-Run%20%2B%20Firestore-4285F4?style=flat-square&logo=googlecloud&logoColor=white" />
+  <img alt="Docker" src="https://img.shields.io/badge/docker%20compose-up-2496ED?style=flat-square&logo=docker&logoColor=white" />
+  <img alt="Made in India" src="https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square" />
+</p>
+
+<p>
+  <a href="https://carerelay-344920654513.asia-south1.run.app"><b>Open the app</b></a> ·
+  <a href="https://vvinayakkk.github.io/carerelay/"><b>Website</b></a> ·
+  <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/latest"><b>Download APK</b></a> ·
+  <a href="docs/api.md"><b>API</b></a> ·
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+</p>
+
+<img src="docs/screenshots/en-IN-10-home.png" width="200" alt="Home" />
+<img src="docs/screenshots/en-IN-13-voice.png" width="200" alt="Voice" />
+<img src="docs/screenshots/en-IN-12-chat.png" width="200" alt="Chat with action cards" />
+<img src="docs/screenshots/hi-IN-10-home.png" width="200" alt="Home in Hindi" />
+
+</div>
+
+---
+
+## Why
+
+Millions of women in India live with painful periods, PCOS, pregnancy follow-ups or test results that never get a next step. Forms, typing, travel, children, money and stigma all get in the way. care relay makes the whole journey a conversation: she speaks, Sakhi prepares the next step, she says "haan", and a coordinator makes sure it happens.
+
+## Try it in 30 seconds
+
+| | |
+| --- | --- |
+| Web app | https://carerelay-344920654513.asia-south1.run.app |
+| Demo patient | `90000 00002`, code `123456` |
+| Demo coordinator | `90000 00001`, code `123456` |
+| Any other number | Real SMS OTP |
+
+Or run it locally with one command:
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:8000. No `.env` and no keys are needed to see and use the app: demo login accepts any 10-digit number with code `123456`, `9000000001` signs in as a coordinator, and voice features show "key not set" until keys are added.
+Open http://localhost:8000. No keys needed: any 10-digit number with code `123456` signs in, `9000000001` opens the coordinator desk, and voice features show "key not set" until you add keys.
 
-To enable voice, copy `.env.example` to `.env`, add `GROQ_API_KEYS` and `SARVAM_API_KEY`, then run `docker compose up --build` again.
+## Features
 
-## Live
-
-| What | Where |
+| | |
 | --- | --- |
-| Web app | https://carerelay-344920654513.asia-south1.run.app |
-| Android APK | GitHub Releases (`carerelay-v1.0.0.apk`) |
-| Demo patient | `90000 00002`, code `123456` |
-| Demo coordinator | `90000 00001`, code `123456` |
-| Real users | SMS OTP through Firebase phone authentication |
+| **Talk to Sakhi** | Full-screen voice conversation, hands-free turn taking, barge-in, live captions |
+| **11 languages** | हिन्दी, English, मराठी, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം, ગુજરાતી, ਪੰਜਾਬੀ, ଓଡ଼ିଆ for voice and every screen |
+| **Action cards** | Concern, visit, reminder, period, barrier, callback, referral. Nothing is saved until she says "haan" |
+| **Visits** | Nearest partner clinic and closest free slot, in person or video, with a same-day reminder |
+| **Reminders** | Medicines and tests, scheduled as Android notifications |
+| **Cycle** | Voice or tap logging, predictions, fertile window, irregular-cycle prompt |
+| **Barriers** | Children, travel, money, family, work: recorded with practical options and free schemes |
+| **Referrals** | Consent-based moves to a clinic near home |
+| **Coordinator desk** | Priority queue, patient snapshot, one-tap call, voice-dictated notes, timeline updates |
+| **Safety first** | Red-flag phrases trigger 108, 102, 112, 14416 and 181 before the model replies |
+| **Privacy** | Discreet mode, quick-hide screen, delete-all, no audio stored |
+| **Onboarding** | Splash, language choice, OTP login, voice onboarding and a guided tour |
+| **Updates** | Web releases reach installed apps automatically; new APKs are offered in-app |
 
-## What a user can do by voice
+<details>
+<summary><b>All screens</b></summary>
+<br/>
 
-| Say (any of 11 languages) | Result |
-| --- | --- |
-| "Periods mein bahut dard hota hai" | Concern card routed to the right specialist |
-| "Kal shaam 4 baje doctor se milna hai, video call pe" | Appointment card with the nearest partner facility and closest free slot |
-| "Roz raat 9 baje iron ki goli yaad dilana" | Medicine reminder, scheduled as a phone notification in the APK |
-| "Aaj mera period shuru hua" | Period log, cycle prediction, irregularity flag |
-| "Bachchon ki wajah se hospital nahi ja pa rahi" | Barrier recorded, options offered (video consult, nearer facility, JSSK transport) |
-| "Mujhe coordinator se baat karni hai" | Callback request in the coordinator queue |
-| "Paas wale hospital mein bhej do" | Consent-based referral to a nearer facility |
-| "Haan" / "Nahi" | Confirms or cancels the pending card in about 300 ms without calling the model |
-| Danger signs (heavy bleeding, fainting, self-harm, violence) | Instant emergency card with 108, 102, 112, 14416, 181 call buttons and a critical coordinator task |
+| Splash | Language | Login | Onboarding |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-01-splash.png" width="180"/> | <img src="docs/screenshots/en-IN-02-language.png" width="180"/> | <img src="docs/screenshots/en-IN-03-login.png" width="180"/> | <img src="docs/screenshots/en-IN-05-onboarding-name.png" width="180"/> |
 
-Coordinators see a priority queue, the patient snapshot and call button, and can dictate notes by voice. Every status change and note appears on the patient's timeline.
+| Tour | Home | Toolkit | Chat |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-09-tour.png" width="180"/> | <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> |
 
-## Voice pipeline
+| Voice | Visits | Reminders | Cycle |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/en-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/en-IN-16-cycle.png" width="180"/> |
 
-1. The browser records with echo cancellation and an energy-based voice activity detector that ends the turn after 850 ms of silence.
-2. `POST /v1/voice/turn` receives the audio and streams NDJSON events back on the same response.
-3. Speech-to-text: Sarvam `saaras:v3` (about 250 ms), falling back to Groq `whisper-large-v3-turbo`.
-4. The patient's context (profile, pending cards, appointments, reminders, cycle, nearby facilities) is fetched in parallel with transcription.
-5. Groq `openai/gpt-oss-20b` streams the actions JSON first, then the spoken reply. Cards are created before speech starts.
-6. Speech is cut into sentence chunks as tokens arrive; each chunk is sent to Sarvam `bulbul:v3` in parallel and played gaplessly through Web Audio in order.
-7. Hands-free mode listens again when Sakhi finishes; tapping the orb interrupts her.
+| Care team | Clinics | Profile | Coordinator |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-17-care-team.png" width="180"/> | <img src="docs/screenshots/en-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/en-IN-19-profile.png" width="180"/> | <img src="docs/screenshots/en-IN-20-coordinator.png" width="180"/> |
 
-Measured on the deployed service: transcript 0.3 s, first token 0.5 s, first audio 0.6 to 1.5 s after the user stops speaking. Cached phrases and the yes/no fast path answer in 0.3 to 0.4 s.
+</details>
 
-Groq keys are pooled: requests rotate across all keys in `GROQ_API_KEYS`, a key that returns 429 rests for its `retry-after`, and a revoked key rests for an hour.
+## How the voice loop stays fast
+
+1. The browser records Opus audio with echo cancellation; voice activity detection ends the turn after 850 ms of silence.
+2. `POST /v1/voice/turn` streams NDJSON events back on the same response.
+3. Speech-to-text runs on Sarvam `saaras:v3` (about 250 ms) with Groq Whisper as fallback, while her context loads in parallel.
+4. Groq `gpt-oss-20b` streams the actions JSON first, then the reply. Cards render before speech begins.
+5. The reply is cut into sentence chunks as it streams; each chunk goes to Sarvam `bulbul:v3` in parallel and plays gaplessly through Web Audio.
+6. "Haan" or "nahi" with a pending card skips the model entirely and answers in about 0.3 s, in all 11 languages.
+
+Groq keys are pooled: requests rotate across every key in `GROQ_API_KEYS`, rate-limited keys rest for their `retry-after`, and a larger fallback model takes over if the primary is unavailable.
 
 ## Architecture
 
-| Part | Stack |
+| Layer | Stack |
 | --- | --- |
 | API | Python 3.12, FastAPI, httpx HTTP/2, Pydantic |
 | Storage | SQLite (Docker) or Firestore (Cloud Run) behind one document-store interface |
-| Web | React 19, TypeScript, Vite, no UI framework |
-| Android | Capacitor 8 shell of the same web app, local notifications for reminders |
-| Auth | Firebase phone OTP, verified server-side against Google's signing keys, then a 30-day session token |
-| Hosting | Cloud Run `asia-south1`, scale to zero, secrets in Secret Manager |
+| Web app | React 19, TypeScript, Vite, hand-written CSS design system |
+| Android | Capacitor 8 shell of the live web app, local notifications, in-app update prompt |
+| Website | Static HTML/CSS/JS on GitHub Pages |
+| Auth | Firebase phone OTP verified server-side, then a 30-day session token |
+| Hosting | Cloud Run `asia-south1`, scale to zero, Secret Manager |
 
 ```
-backend/app
-  agent/       prompt, streaming turn, actions, reply splitter, yes/no fast path
-  api/         routes, session tokens, Firebase verification
-  domain/      facilities, slots, cycle prediction, red-flag safety rules
-  providers/   Groq (key pool), Sarvam
-  services/    cards, effects, tasks, timeline, home snapshot
-  store/       SQLite and Firestore document stores
-  voice/       languages, STT router, cached TTS, sentence chunker, greetings
-web/src
-  lib/         API client, recorder, player, conversation hook, i18n
-  screens/     Onboarding, Login, Home, Talk, Care, Cycle, Me, Coordinator
+backend/app   agent/ api/ domain/ providers/ services/ store/ voice/
+web/src       components/ lib/ locales/ screens/ styles/
+site/         marketing website
+docs/         API, deployment, privacy, screenshots, pitch deck
 ```
 
-## Safety and privacy
+## Local development
 
-- Sakhi never diagnoses or prescribes; specialist routing follows fixed rules in the prompt.
-- Red-flag phrases in Hindi, Hinglish and English trigger emergency help before the model answers.
-- Discreet mode replaces health words on screen and in notifications; quick-hide switches to a neutral notes screen.
-- No audio is stored. "Delete my health data" removes conversations, cards, appointments, reminders and cycle history.
-- Partner facilities and slots are demo data.
-
-## Development
+**Requirements:** Python 3.12, Node 22, [uv](https://docs.astral.sh/uv/) (optional), Docker (optional), JDK 21 + Android SDK (APK only).
 
 ```bash
-cd backend && uv venv -p 3.12 .venv && uv pip install -e ".[dev]" && .venv/bin/pytest
-cd web && npm ci && npm run dev
+git clone https://github.com/Asim-Shah-2004/Scaler-hackathon.git
+cd Scaler-hackathon
+cp .env.example .env
 ```
 
-`backend/scripts/probe.py` runs a voice turn against any deployment and prints per-event latency.
+Backend:
 
-## Environment
+```bash
+cd backend
+uv venv -p 3.12 .venv
+uv pip install -e ".[dev]"
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
 
-All variables are listed with placeholders in [.env.example](.env.example).
+Web app (proxies `/v1` to the backend):
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Tests and checks:
+
+```bash
+cd backend && .venv/bin/ruff check app tests && .venv/bin/pytest
+cd web && npm run typecheck && npm test
+```
+
+Android APK:
+
+```bash
+cd web && npx vite build && npx cap sync android
+cd android && ./gradlew assembleRelease
+```
+
+Screenshots of every screen:
+
+```bash
+cd web && node scripts/screenshots.mjs
+LANG_CODE=hi-IN node scripts/screenshots.mjs
+```
+
+New UI strings: add them to `web/src/locales/en.ts`, then fill every language with
+
+```bash
+cd backend && PYTHONPATH=. .venv/bin/python scripts/translate_ui.py
+```
+
+## Configuration
+
+Every variable is listed with placeholders in [.env.example](.env.example). The ones that matter most:
+
+| Variable | Purpose |
+| --- | --- |
+| `GROQ_API_KEYS` | Comma-separated Groq keys for the assistant and fallback speech-to-text |
+| `SARVAM_API_KEY` | Indian-language speech-to-text and text-to-speech |
+| `FIREBASE_*` | Phone OTP; without them demo login is used |
+| `STORE_BACKEND` | `sqlite` or `firestore` |
+| `DEMO_PHONES` | Restrict demo login to these numbers in production |
+| `APK_MANIFEST_URL` | JSON describing the latest APK for in-app update prompts |
+
+Deployment steps for Cloud Run, Firestore, Secret Manager and the APK are in [docs/deployment.md](docs/deployment.md).
+
+## Contributing
+
+Contributions of every size are welcome: a translation fix, a new language, a bug report, a feature.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+2. Pick an issue labelled `good first issue` or open one describing what you want to change.
+3. Fork, create a branch such as `feat/odia-voice-tuning`, keep commits small and focused.
+4. Run the checks above, then open a pull request using the template.
+
+Ideas we would love help with:
+
+- Native speaker review of the translations in `web/src/locales/`
+- An IVR line for feature phones on the same voice pipeline
+- ABDM health record integration with consent
+- More partner facility data sources
+- Offline queueing of turns on poor networks
+
+Security issues: please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## Safety
+
+care relay does not diagnose or prescribe. Specialist routing follows fixed rules a clinician can review, red flags are handled before the model answers, and every write needs the user's confirmation. See [docs/privacy-and-safety.md](docs/privacy-and-safety.md).
+
+## License
+
+[MIT](LICENSE)
+
+<div align="center">
+<br/>
+<sub>Every concern heard. Every next step tracked.</sub>
+</div>
