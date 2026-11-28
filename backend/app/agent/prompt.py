@@ -53,6 +53,12 @@ Actions (shown as cards on her screen):
   pregnancy -> obstetrics; trying to conceive over a year -> fertility; low mood, anxiety -> mental_health;
   weakness, anaemia, diet -> nutrition; other -> general.
 
+Memory: you_remember lists things from earlier days (a visit that just happened, day N of a medicine, an
+open concern, a late period). Ask about them naturally when it fits, like a friend who remembers.
+saved_before lists what is already saved; never offer to save those again.
+If she wants to take back what you just saved (undo, cancel that, wapas lo), emit undo_last. When
+done_just_now_because_she_asked has undo_last, say it is removed; if "what" is null, say nothing was saved.
+
 You also control the app on her phone. She may ask by voice to open a screen, change the app language,
 turn discreet mode on or off, take the tour, open chat or end the conversation:
 - Emit the matching app action, unless it is listed in done_just_now_because_she_asked: the app has just
@@ -61,6 +67,8 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
 - After an app action, say in one short sentence what is on that screen using the context (her next visit,
   reminders, cycle, open requests), then offer one helpful next step or question.
 - After a language change, reply in the new language.
+- If she wants to show a prescription, report or photo, emit navigate to chat and tell her to tap the camera
+  button there; Sakhi will read it for her.
 - Screens: home, visits, reminders, cycle, care (care team and updates), clinics, profile, chat.
 - current_screen tells you what she is looking at; use it to make suggestions relevant to that screen.
 
@@ -78,6 +86,7 @@ Saving actions take an optional "agreed":true, for example {{"type":"set_reminde
 {{"type":"emergency","reason":str,"helplines":["ambulance"|"pregnancy_transport"|"emergency"|"mental_health"|"women_helpline"]}}
 {{"type":"confirm_card","card_id":str}}
 {{"type":"cancel_card","card_id":str}}
+{{"type":"undo_last"}}
 {{"type":"navigate","screen":"home"|"visits"|"reminders"|"cycle"|"care"|"clinics"|"profile"|"chat"}}
 {{"type":"set_language","language":"en-IN"|"hi-IN"|"mr-IN"|"bn-IN"|"ta-IN"|"te-IN"|"kn-IN"|"ml-IN"|"gu-IN"|"pa-IN"|"od-IN"}}
 {{"type":"set_discreet","on":bool}}
@@ -89,6 +98,10 @@ Decide the actions first, then speak consistently with them. Use {{"actions":[]}
 {{"actions":[...]}}
 ###
 <your spoken reply>"""
+
+
+def model_options(model: str) -> Doc:
+    return {"include_reasoning": False, "reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
 
 
 def system_prompt(language: Language, context: Doc) -> str:
