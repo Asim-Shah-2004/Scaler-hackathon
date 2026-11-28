@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../state'
+import { haptic } from './haptics'
 import type { Profile, UiAction } from './types'
 import { useConversation } from './useConversation'
 
@@ -25,6 +26,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   )
   const handleUi = useCallback(
     (action: UiAction) => {
+      haptic.press()
       if (action.type === 'end_conversation') endAfterReply.current = true
       if (action.type === 'navigate' && action.screen === 'chat') endAfterReply.current = true
       onUi(action)
@@ -42,7 +44,8 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
 
   useEffect(() => {
     if (endAfterReply.current && convo.phase === 'idle') end()
-  }, [convo.phase, end])
+    if (active && convo.phase === 'listening') haptic.tap()
+  }, [convo.phase, end, active])
 
   const value = useMemo<Session>(
     () => ({ convo, active, begin: () => setActive(true), end, onUi }),

@@ -1,12 +1,30 @@
 import { Maximize2, Mic, X } from 'lucide-react'
+import { haptic } from '../lib/haptics'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 import { Orb } from './Orb'
 
 export function MiniVoice() {
   const { t, open, overlay } = useApp()
-  const { convo, active, end } = useVoiceSession()
-  if (!active || overlay?.kind === 'voice') return null
+  const { convo, active, begin, end } = useVoiceSession()
+  if (overlay) return null
+  if (!active)
+    return (
+      <button
+        className="voice-fab"
+        data-tour="voice-fab"
+        onClick={() => {
+          haptic.press()
+          begin()
+          convo.tap()
+        }}
+        aria-label={t.askSakhi}
+      >
+        <Orb size={40} still />
+        <span className="strong">{t.askSakhi}</span>
+        <Mic size={17} />
+      </button>
+    )
   const status = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }[
     convo.phase
   ]

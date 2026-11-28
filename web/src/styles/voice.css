@@ -538,3 +538,41 @@
     transform: none;
   }
 }
+
+.voice-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 18px 0 8px;
+  border-radius: 28px;
+  background: var(--forest);
+  color: #fff;
+  font-size: 14.5px;
+  box-shadow: 0 16px 34px -14px rgba(20, 40, 20, 0.6);
+  animation: enter 0.25s ease-out;
+}
+
+.voice-fab:active {
+  transform: scale(0.96);
+}
+
+.voice-fab .orb {
+  margin-right: 2px;
+}
+
+.page:has(~ .voice-fab),
+.content:has(~ .voice-fab) .page {
+  padding-bottom: 96px;
+}
+
+@media (min-width: 960px) {
+  .voice-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+}
