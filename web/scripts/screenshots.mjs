@@ -83,10 +83,10 @@ async function patient(browser, t) {
   await type(page, 'input[inputmode=numeric]', PHONE)
   await shot(page, '03-login')
   await click(page, t.sendCode)
-  await type(page, 'input[autocomplete=one-time-code]', '123456')
+  await type(page, 'input[autocomplete=one-time-code]', '12345')
   await shot(page, '04-otp')
-  await click(page, t.verify)
-  await wait(1200)
+  await type(page, 'input[autocomplete=one-time-code]', '123456')
+  await wait(1600)
   await shot(page, '05-onboarding-name')
   await type(page, '.field input', LANGUAGE === 'hi-IN' ? 'सुनीता' : 'Sunita')
   await click(page, t.continue)
@@ -100,7 +100,7 @@ async function patient(browser, t) {
   await shot(page, '08-onboarding-privacy')
   await click(page, t.letsBegin)
   await wait(1500)
-  for (let step = 1; step <= 5; step += 1) {
+  for (let step = 1; step <= 6; step += 1) {
     const open = await page.$('.tour-card')
     if (!open) break
     await wait(700)
@@ -135,7 +135,16 @@ async function patient(browser, t) {
   await wait(1500)
   await shot(page, '13-voice')
   await page.click('.voice-head .icon-btn')
+  await wait(900)
+  await shot(page, '22-mini-voice')
+  await page.evaluate(() => document.querySelector('.mini-voice .clay')?.click())
   await wait(600)
+
+  await page.evaluate(() => document.querySelector('[data-tour="hide"]').click())
+  await wait(700)
+  await shot(page, '23-hide')
+  await page.evaluate(() => document.querySelector('[data-tour="hide"]').click())
+  await wait(3200)
 
   for (const [label, name] of [
     [t.toolVisits, '14-visits'],
@@ -149,7 +158,14 @@ async function patient(browser, t) {
       const tool = [...document.querySelectorAll('.tool')].find((node) => node.innerText.includes(text))
       tool?.click()
     }, label)
-    await wait(900)
+    await wait(1400)
+    if (await page.$('.tour-card')) {
+      await wait(500)
+      await shot(page, `${name}-guide`)
+      await page.evaluate(() => document.querySelector('.tour-card .icon-btn')?.click())
+      await wait(400)
+      await page.evaluate(() => window.scrollTo(0, 0))
+    }
     await shot(page, name)
     if (DESKTOP) await page.evaluate(() => [...document.querySelectorAll('.side-link')][0].click())
     else await page.click('.topbar .icon-btn')
