@@ -1,5 +1,5 @@
 import { read, write } from './storage'
-import type { AppConfig, Card, CycleSummary, Facility, Home, Profile, Task, TurnEvent } from './types'
+import type { AppConfig, AshaVisit, Card, CycleSummary, Facility, Home, Profile, Task, TurnEvent } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const TOKEN_KEY = 'cr.token'
@@ -61,7 +61,9 @@ export const api = {
   forget: () => request<{ removed: number }>('/v1/me/data', json('DELETE')),
   home: () => request<Home>('/v1/home'),
   history: () => request<{ role: 'user' | 'assistant'; text: string }[]>('/v1/history'),
-  decide: (id: string, decision: 'confirm' | 'dismiss') => request<Card>(`/v1/cards/${id}/${decision}`, json('POST')),
+  decide: (id: string, decision: 'confirm' | 'dismiss' | 'undo') =>
+    request<Card>(`/v1/cards/${id}/${decision}`, json('POST')),
+  changeSlot: (id: string, slot: string) => request<Card>(`/v1/cards/${id}/slot`, json('POST', { slot })),
   stopReminder: (id: string) => request(`/v1/reminders/${id}`, json('DELETE')),
   cancelAppointment: (id: string) => request(`/v1/appointments/${id}`, json('DELETE')),
   logPeriod: (body: { start_date?: string; flow?: string; pain?: number }) =>
@@ -90,6 +92,21 @@ export const api = {
     if (!response.ok) throw new ApiError(response.status, 'Voice unavailable')
     return URL.createObjectURL(await response.blob())
   },
+  reminderTaken: (id: string) => request<{ status: string }>(`/v1/reminders/${id}/taken`, json('POST')),
+  ashaVisits: () => request<AshaVisit[]>('/v1/asha/visits'),
+  recordVisit: (text: string, language: string) => {
+    const form = new FormData()
+    form.append('text', text)
+    form.append('language', language)
+    return request<AshaVisit>('/v1/asha/visits', { method: 'POST', body: form })
+  },
+  photo: (image: Blob, language: string) => {
+    const form = new FormData()
+    form.append('image', image, 'photo.jpg')
+    form.append('language', language)
+    return request<{ kind: string; text: string; cards: Card[] }>('/v1/voice/photo', { method: 'POST', body: form })
+  },
+  opener: (language: string) => request<{ text: string | null }>(`/v1/voice/opener?language=${language}`),
   greetingText: (language: string, first = false) =>
     request<{ text: string }>(`/v1/voice/greeting/text?language=${language}&first=${first}`),
 }

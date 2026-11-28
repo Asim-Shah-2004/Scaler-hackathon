@@ -34,7 +34,11 @@ export function Voice({ seed }: { seed?: string }) {
         .catch(() => convo.tap())
       return
     }
-    convo.tap()
+    if (!config?.voice.tts) return convo.tap()
+    api
+      .opener(language)
+      .then(async ({ text }) => (text ? convo.playGreeting(await api.speakUrl(text, language), text) : convo.tap()))
+      .catch(() => convo.tap())
   }, [convo, seed, profile?.name, config?.voice.tts, language, active, begin])
 
   const status = {
