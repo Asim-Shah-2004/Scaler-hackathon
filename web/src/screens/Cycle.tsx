@@ -70,8 +70,14 @@ export function Cycle() {
           <>
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <div className="grow">
-                <div style={{ fontSize: 46, fontWeight: 700, lineHeight: 1 }}>{Math.max(0, cycle.days_until_next ?? 0)}</div>
-                <div className="small">{t.daysLeft}</div>
+                {(cycle.days_until_next ?? 0) < 0 ? (
+                  <div className="subtitle">{fmt(t.periodLate, { n: -(cycle.days_until_next ?? 0) })}</div>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 46, fontWeight: 700, lineHeight: 1 }}>{cycle.days_until_next ?? 0}</div>
+                    <div className="small">{t.daysLeft}</div>
+                  </>
+                )}
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div className="strong">{when(cycle.next_start, language)}</div>

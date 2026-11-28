@@ -171,7 +171,9 @@ export function Home({ onHide }: { onHide: () => void }) {
             <CalendarHeart size={20} color="var(--forest)" />
             <div className="grow small">
               {cycle && cycle.status !== 'empty'
-                ? fmt(t.periodIn, { n: Math.max(0, cycle.days_until_next ?? 0) })
+                ? (cycle.days_until_next ?? 0) < 0
+                  ? fmt(t.periodLate, { n: -(cycle.days_until_next ?? 0) })
+                  : fmt(t.periodIn, { n: cycle.days_until_next ?? 0 })
                 : t.logPeriodHint}
             </div>
           </button>
