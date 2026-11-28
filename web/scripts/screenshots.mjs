@@ -79,7 +79,7 @@ async function patient(browser, t) {
   await shot(page, '01-splash')
   await wait(1300)
   await shot(page, '02-language')
-  await click(page, t.next)
+  await click(page, t.continue)
   await type(page, 'input[inputmode=numeric]', PHONE)
   await shot(page, '03-login')
   await click(page, t.sendCode)
