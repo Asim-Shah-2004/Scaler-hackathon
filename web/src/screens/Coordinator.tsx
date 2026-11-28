@@ -4,7 +4,7 @@ import { Wordmark } from '../components/Brand'
 import { Sheet } from '../components/Sheet'
 import { api } from '../lib/api'
 import { ago, when } from '../lib/format'
-import { eventTitle, specialty } from '../lib/labels'
+import { eventTitle, priority, readable, reminderTitle, specialty, taskKind, taskTitle } from '../lib/labels'
 import { VoiceRecorder } from '../lib/recorder'
 import type { Home, Task } from '../lib/types'
 import { useApp } from '../state'
@@ -18,8 +18,14 @@ const PRIORITY: Record<Task['priority'], string> = {
 const FILTERS = ['open', 'in_progress', 'done', 'all'] as const
 type Filter = (typeof FILTERS)[number]
 
+function patientName(task: Task): string {
+  return task.patient.name && task.patient.name !== 'Unnamed' ? task.patient.name : task.patient.phone_masked
+}
+
 function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
-  const { t, toast, language } = useApp()
+  const { t, toast, language, config } = useApp()
+  const languageName = config?.languages.find((l) => l.code === task.patient.language)?.native
+  const date = (iso: string) => when(iso, language)
   const [patient, setPatient] = useState<(Home & { profile: { phone_full: string } }) | null>(null)
   const [note, setNote] = useState('')
   const [recording, setRecording] = useState(false)
@@ -54,9 +60,9 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
     <div className="stack" style={{ gap: 14 }}>
       <div className="row">
         <div className="grow">
-          <div className="title">{task.patient.name || t.unnamed}</div>
+          <div className="title">{patientName(task)}</div>
           <div className="small">
-            {[task.patient.city, task.patient.language, task.patient.age, task.patient.pregnant ? t.pregnantTag : null]
+            {[task.patient.city, languageName, task.patient.age, task.patient.pregnant ? t.pregnantTag : null]
               .filter(Boolean)
               .join(' · ')}
           </div>
@@ -69,10 +75,10 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
       </div>
       <div className="card meadow">
         <div className="eyebrow" style={{ fontSize: 10.5 }}>
-          {task.kind} · {task.priority}
+          {taskKind(t, task.kind)} · {priority(t, task.priority)}
         </div>
-        <div className="strong" style={{ marginTop: 6 }}>{task.title}</div>
-        {task.detail && <div className="small">{task.detail}</div>}
+        <div className="strong" style={{ marginTop: 6 }}>{taskTitle(t, task.title)}</div>
+        {task.detail && task.detail !== task.title && <div className="small">{readable(task.detail, date)}</div>}
       </div>
       {patient && (
         <div className="card small stack" style={{ gap: 6 }}>
@@ -83,14 +89,15 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
             </div>
           )}
           <div>
-            {t.toolCycle}: {patient.cycle.status === 'empty' ? t.cycleNotLogged : patient.cycle.status}
+            {t.toolCycle}: {patient.cycle.status === 'empty' ? t.cycleNotLogged : patient.cycle.status === 'irregular' ? t.irregularShort : t.regular}
           </div>
           <div>
-            {t.toolReminders}: {patient.reminders.map((r) => r.title).join(', ') || t.none}
+            {t.toolReminders}: {patient.reminders.map((r) => reminderTitle(t, r)).join(', ') || t.none}
           </div>
           {patient.timeline.slice(0, 5).map((event) => (
             <div key={event.id}>
-              • {eventTitle(t, event.title)} {event.detail ? `— ${event.detail}` : ''} <span className="tiny">({ago(event.created_at, language)})</span>
+              • {eventTitle(t, event.title)}
+              {event.detail ? `: ${readable(event.detail, date)}` : ''} <span className="tiny">({ago(event.created_at, language)})</span>
             </div>
           ))}
         </div>
@@ -179,15 +186,15 @@ export function Coordinator() {
           </button>
         ))}
       </div>
-      <div className="stack" style={{ marginTop: 14, gap: 10 }}>
+      <div className="stack task-grid" style={{ marginTop: 14, gap: 10 }}>
         {visible.length === 0 && <div className="empty">{t.nothingHere}</div>}
         {visible.map((task) => (
           <button key={task.id} className="card tap row" onClick={() => setSelected(task)}>
             <span style={{ width: 10, height: 10, borderRadius: 5, background: PRIORITY[task.priority], flex: 'none' }} />
             <div className="grow">
-              <div className="strong ellipsis">{task.title}</div>
+              <div className="strong ellipsis">{taskTitle(t, task.title)}</div>
               <div className="tiny ellipsis">
-                {task.patient.name || t.unnamed} · {task.patient.city ?? '—'} · {task.kind} · {ago(task.created_at, language)}
+                {[patientName(task), task.patient.city, taskKind(t, task.kind), ago(task.created_at, language)].filter(Boolean).join(' · ')}
               </div>
             </div>
             <span className="pill-tag sand">{label[task.status]}</span>

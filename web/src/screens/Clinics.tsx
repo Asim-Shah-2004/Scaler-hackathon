@@ -41,7 +41,6 @@ export function Clinics() {
                 <div className="small">
                   {(clinic.distance_km ?? 0) < 1 ? t.lessThanKm : fmt(t.kmAway, { n: clinic.distance_km ?? '–' })} · {clinic.teleconsult ? t.videoConsult : t.inPerson}
                 </div>
-                <div className="tiny" style={{ marginTop: 2 }}>{t.demoPartner}</div>
               </div>
             </div>
             <div className="row" style={{ marginTop: 14 }}>
