@@ -1,7 +1,7 @@
 import { HeartHandshake, MapPinned } from 'lucide-react'
 import { PageHead, TopBar } from '../components/TopBar'
-import { ago } from '../lib/format'
-import { eventTitle, specialty } from '../lib/labels'
+import { ago, when } from '../lib/format'
+import { eventTitle, readable, specialty } from '../lib/labels'
 import { useApp } from '../state'
 
 export function CareTeam() {
@@ -53,7 +53,7 @@ export function CareTeam() {
                 <span className="dot" />
                 <div className="grow">
                   <div className="strong" style={{ fontSize: 14 }}>{eventTitle(t, event.title)}</div>
-                  {!discreet && event.detail && <div className="small">{event.detail}</div>}
+                  {!discreet && event.detail && <div className="small">{readable(event.detail, (iso) => when(iso, language))}</div>}
                 </div>
                 <span className="tiny">{ago(event.created_at, language)}</span>
               </div>

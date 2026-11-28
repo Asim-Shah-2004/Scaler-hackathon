@@ -3,6 +3,7 @@ import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
 import { time, when } from '../lib/format'
 import { fmt } from '../lib/i18n'
+import { reminderTitle } from '../lib/labels'
 import { useApp } from '../state'
 
 export function Reminders() {
@@ -30,7 +31,7 @@ export function Reminders() {
               <AlarmClock size={18} />
             </span>
             <div className="grow">
-              <div className="strong">{reminder.title}</div>
+              <div className="strong">{reminderTitle(t, reminder)}</div>
               <div className="small">
                 {reminder.times.map((v) => time(v, language)).join(', ')}
                 {reminder.days && !reminder.on ? ` · ${fmt(t.lineDays, { n: reminder.days })}` : ''}

@@ -77,6 +77,8 @@ export interface Reminder {
   times: string[]
   days?: number | null
   on?: string | null
+  specialty?: string
+  facility?: string
   created_at: string
 }
 

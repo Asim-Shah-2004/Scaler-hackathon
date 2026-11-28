@@ -140,3 +140,49 @@ const ERROR_KEYS: Record<string, StringKey> = {
 export function errorText(t: Strings, code: string, fallback: string): string {
   return ERROR_KEYS[code] ? t[ERROR_KEYS[code]] : fallback
 }
+
+export function reminderTitle(t: Strings, reminder: { kind: string; title: string; specialty?: string; facility?: string }): string {
+  if (reminder.kind === 'appointment' && reminder.specialty)
+    return fmt(t.visitAt, { specialty: specialty(t, reminder.specialty), clinic: reminder.facility ?? '' })
+  if (reminder.kind === 'appointment') return t.visitReminder
+  return reminder.title
+}
+
+const TASK_TITLES: Record<string, StringKey> = {
+  'Confirm booked appointment with facility': 'taskConfirmVisit',
+  'Callback requested': 'taskCallback',
+  'Emergency red flag': 'taskEmergency',
+  'Severe period pain or heavy flow logged': 'taskHeavyPeriod',
+}
+
+export function taskTitle(t: Strings, title: string): string {
+  if (TASK_TITLES[title]) return t[TASK_TITLES[title]]
+  const barrier = title.match(/^Barrier: (\w+)$/)
+  if (barrier) return `${t.cardBarrier}: ${VALUE_KEYS[barrier[1]] ? t[VALUE_KEYS[barrier[1]]] : barrier[1]}`
+  const referral = title.match(/^Referral to (.+)$/)
+  if (referral) return `${t.cardReferral}: ${referral[1]}`
+  return title
+}
+
+const TASK_KINDS: Record<string, CardType> = {
+  concern: 'concern',
+  appointment: 'appointment',
+  barrier: 'barrier',
+  callback: 'callback',
+  referral: 'referral',
+  emergency: 'emergency',
+}
+
+export function taskKind(t: Strings, kind: string): string {
+  return TASK_KINDS[kind] ? cardLabel(t, TASK_KINDS[kind]) : kind
+}
+
+export function priority(t: Strings, level: string): string {
+  return t[`priority${cap(level)}` as StringKey] ?? level
+}
+
+const ISO = /\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2})?)?/g
+
+export function readable(text: string, date: (iso: string) => string): string {
+  return text.replace(ISO, (match) => date(match))
+}
