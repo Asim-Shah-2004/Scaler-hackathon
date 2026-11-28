@@ -19,7 +19,7 @@ MAX_AUDIO = 6 * 1024 * 1024
 
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=600)
-    language: str = "hi-IN"
+    language: str = "en-IN"
 
 
 @router.post("/turn")
@@ -62,7 +62,7 @@ async def speak(body: SpeakRequest, _: VoiceUserDep, c: ContainerDep) -> Respons
 
 
 @router.get("/greeting")
-async def greet(c: ContainerDep, language: str = "hi-IN", first: bool = False) -> Response:
+async def greet(c: ContainerDep, language: str = "en-IN", first: bool = False) -> Response:
     code = resolve(language).code
     audio = await c.tts.speak(greeting(code, first), code)
     if not audio:
@@ -71,7 +71,7 @@ async def greet(c: ContainerDep, language: str = "hi-IN", first: bool = False) -
 
 
 @router.get("/greeting/text")
-async def greet_text(language: str = "hi-IN", first: bool = False) -> dict[str, str]:
+async def greet_text(language: str = "en-IN", first: bool = False) -> dict[str, str]:
     code = resolve(language).code
     return {"language": code, "text": greeting(code, first)}
 

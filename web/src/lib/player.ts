@@ -18,7 +18,7 @@ export class SpeechPlayer {
   private complete = false
   onIdle: () => void = () => undefined
   onStart: () => void = () => undefined
-  language = 'hi-IN'
+  language = 'en-IN'
 
   unlock(): void {
     this.context ??= new AudioContext()

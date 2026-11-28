@@ -35,7 +35,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [profile, setProfileState] = useState<Profile | null>(read<Profile | null>('cr.profile', null))
   const [home, setHome] = useState<Home | null>(null)
-  const [language, setLanguageState] = useState(read('cr.language', 'hi-IN'))
+  const [language, setLanguageState] = useState(read('cr.language', 'en-IN'))
   const [route, setRoute] = useState<Route>('home')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [toastText, setToastText] = useState<string | null>(null)

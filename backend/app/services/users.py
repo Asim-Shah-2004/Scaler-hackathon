@@ -41,7 +41,7 @@ async def ensure(store: DocumentStore, phone: str, role: str) -> Doc:
             "user_id": uid,
             "phone": phone,
             "role": role,
-            "language": "hi-IN",
+            "language": "en-IN",
             "onboarded": False,
             "discreet": False,
             "status": "active",

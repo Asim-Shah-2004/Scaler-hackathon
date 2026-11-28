@@ -5,8 +5,8 @@ import { SpeechPlayer } from '../lib/player'
 import { useApp } from '../state'
 
 const FALLBACK = [
-  { code: 'hi-IN', name: 'Hindi', native: 'हिन्दी' },
   { code: 'en-IN', name: 'English', native: 'English' },
+  { code: 'hi-IN', name: 'Hindi', native: 'हिन्दी' },
 ]
 
 const player = new SpeechPlayer()
