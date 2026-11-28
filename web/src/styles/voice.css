@@ -424,3 +424,7 @@
   box-shadow: 0 0 0 3px var(--leaf), 0 0 0 9999px rgba(34, 40, 34, 0.45);
   border-radius: var(--radius);
 }
+
+.voice-head > .icon-btn:last-child {
+  margin-right: -11px;
+}
