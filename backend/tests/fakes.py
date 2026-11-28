@@ -24,6 +24,9 @@ class FakeGroq:
         for index in range(0, len(reply), 7):
             yield reply[index : index + 7]
 
+    async def complete(self, payload: dict[str, Any]) -> str:
+        return "".join([delta async for delta in self.stream_chat(payload)])
+
 
 class FakeStt:
     configured = True
