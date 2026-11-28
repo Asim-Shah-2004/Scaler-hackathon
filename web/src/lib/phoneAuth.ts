@@ -49,12 +49,3 @@ export async function signOutPhone(config: FirebaseConfig | null): Promise<void>
   const { instance, firebaseAuth } = await auth(config)
   await firebaseAuth.signOut(instance)
 }
-
-export function friendlyAuthError(error: unknown): string {
-  const code = (error as { code?: string })?.code ?? ''
-  if (code.includes('invalid-verification-code')) return 'That code is not right. Please check and try again.'
-  if (code.includes('too-many-requests')) return 'Too many tries. Please wait a few minutes.'
-  if (code.includes('invalid-phone-number')) return 'Please enter a valid mobile number.'
-  if (code.includes('code-expired')) return 'The code expired. Please request a new one.'
-  return (error as Error)?.message || 'Could not sign in. Please try again.'
-}
