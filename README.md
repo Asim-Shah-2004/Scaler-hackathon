@@ -32,9 +32,9 @@ and a real care coordinator follows up until it is done.</p>
 </p>
 
 <p>
-  <a href="https://carerelay-344920654513.asia-south1.run.app"><b>Open the app</b></a> ·
-  <a href="https://vvinayakkk.github.io/carerelay/"><b>Website</b></a> ·
-  <a href="https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/latest"><b>Download APK</b></a> ·
+  <a href="https://carerelay-344920654513.asia-south1.run.app/"><b>Website</b></a> ·
+  <a href="https://carerelay-344920654513.asia-south1.run.app/app/"><b>Open the app</b></a> ·
+  <a href="https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk"><b>Download APK</b></a> ·
   <a href="docs/api.md"><b>API</b></a> ·
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
@@ -52,14 +52,32 @@ and a real care coordinator follows up until it is done.</p>
 
 Millions of women in India live with painful periods, PCOS, pregnancy follow-ups or test results that never get a next step. Forms, typing, travel, children, money and stigma all get in the way. care relay makes the whole journey a conversation: she speaks, Sakhi prepares the next step, she says "haan", and a coordinator makes sure it happens.
 
+## Links
+
+| What | Link |
+| --- | --- |
+| Website | https://carerelay-344920654513.asia-south1.run.app/ |
+| Website (GitHub Pages mirror) | https://vvinayakkk.github.io/carerelay/ |
+| Web app | https://carerelay-344920654513.asia-south1.run.app/app/ |
+| Android APK, latest | https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk |
+| Android APK, v1.2.0 release | https://github.com/Asim-Shah-2004/Scaler-hackathon/releases/tag/v1.2.0 |
+| Update manifest read by the app | https://storage.googleapis.com/carerelay-releases/latest.json |
+| API health | https://carerelay-344920654513.asia-south1.run.app/v1/health |
+| Pitch deck | [docs/deck/CARE-RELAY-deck.pdf](docs/deck/CARE-RELAY-deck.pdf) |
+| Demo video script | [docs/demo-script.md](docs/demo-script.md) |
+| API reference | [docs/api.md](docs/api.md) |
+| Deployment guide | [docs/deployment.md](docs/deployment.md) |
+| Privacy and safety | [docs/privacy-and-safety.md](docs/privacy-and-safety.md) |
+
 ## Try it in 30 seconds
 
 | | |
 | --- | --- |
-| Web app | https://carerelay-344920654513.asia-south1.run.app |
+| Web app | https://carerelay-344920654513.asia-south1.run.app/app/ |
 | Demo patient | `90000 00002`, code `123456` |
 | Demo coordinator | `90000 00001`, code `123456` |
 | Any other number | Real SMS OTP |
+| Default language | English; switch to any of 11 languages on the first screen or in Profile |
 
 Or run it locally with one command:
 
@@ -67,7 +85,7 @@ Or run it locally with one command:
 docker compose up --build
 ```
 
-Open http://localhost:8000. No keys needed: any 10-digit number with code `123456` signs in, `9000000001` opens the coordinator desk, and voice features show "key not set" until you add keys.
+Open http://localhost:8000 for the website and http://localhost:8000/app/ for the app. No keys needed: any 10-digit number with code `123456` signs in, `9000000001` opens the coordinator desk, and voice features show "key not set" until you add keys.
 
 ## Features
 
@@ -86,6 +104,8 @@ Open http://localhost:8000. No keys needed: any 10-digit number with code `12345
 | **Privacy** | Discreet mode, quick-hide screen, delete-all, no audio stored |
 | **Onboarding** | Splash, language choice, OTP login, voice onboarding and a guided tour |
 | **Updates** | Web releases reach installed apps automatically; new APKs are offered in-app |
+| **Desktop** | Sidebar layout on wide screens, split-screen sign-in, centred dialogs |
+| **Website** | Marketing site at `/` with an English/Hindi switch; the app lives at `/app/` |
 
 <details>
 <summary><b>All screens</b></summary>
