@@ -41,6 +41,15 @@ async def coordinator(user: UserDep) -> Doc:
 CoordinatorDep = Annotated[Doc, Depends(coordinator)]
 
 
+async def asha(user: UserDep) -> Doc:
+    if user.get("role") != "asha":
+        raise HTTPException(403, "ASHA access only")
+    return user
+
+
+AshaDep = Annotated[Doc, Depends(asha)]
+
+
 VOICE_LIMIT = TokenBucket(capacity=15, refill_per_second=0.2)
 
 

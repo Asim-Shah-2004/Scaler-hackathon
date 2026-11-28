@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, ORJSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import routes_app, routes_auth, routes_coordinator, routes_me, routes_voice
+from app.api import routes_app, routes_asha, routes_auth, routes_coordinator, routes_me, routes_voice
 from app.config import Settings, get_settings
 from app.core import http
 from app.services.container import Container, build_container
@@ -46,7 +46,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             allow_methods=["*"],
             allow_headers=["*"],
         )
-    for module in (routes_auth, routes_me, routes_voice, routes_coordinator, routes_app):
+    for module in (routes_auth, routes_me, routes_voice, routes_coordinator, routes_asha, routes_app):
         app.include_router(module.router)
 
     @app.get("/v1/health")

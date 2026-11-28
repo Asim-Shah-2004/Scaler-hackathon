@@ -72,6 +72,6 @@ def _phone(raw: str) -> str:
 
 
 async def _session(c: Container, phone: str) -> dict[str, object]:
-    role = "coordinator" if phone in c.settings.coordinators else "patient"
+    role = "coordinator" if phone in c.settings.coordinators else "asha" if phone in c.settings.ashas else "patient"
     user = await users.ensure(c.store, phone, role)
     return {"token": issue_session(user["id"], role, c.settings.session_secret), "user": users.public(user)}
