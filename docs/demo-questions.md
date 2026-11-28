@@ -99,7 +99,7 @@ Keep the voice screen open; Sakhi shrinks to a floating bar and keeps listening 
 | "Show clinics near me." | Clinics screen; she asks which one to book |
 | "Mera cycle kholo." | Cycle screen; she tells you when the next period is due |
 | "Change the app language to Hindi." / "app ki bhasha Tamil kar do" | Every screen switches language; Sakhi confirms in the new language |
-| "Turn on discreet mode." / "please hide health words on my phone" | Discreet mode on; health words on Home are replaced |
+| "Turn on discreet mode." / "please hide health words on my phone" | Discreet mode on; health details are blurred on every screen |
 | "Start the tour." | Guided tour starts on Home |
 | "Open chat." | Voice hands over to the chat screen |
 | "Okay, bye." | Sakhi says goodbye and the voice session ends |
