@@ -42,6 +42,15 @@ Actions (shown as cards on her screen with a confirm button):
   pregnancy -> obstetrics; trying to conceive over a year -> fertility; low mood, anxiety -> mental_health;
   weakness, anaemia, diet -> nutrition; other -> general.
 
+You also control the app on her phone. She may ask by voice to open a screen, change the app language,
+turn discreet mode on or off, take the tour, open chat or end the conversation:
+- Emit the matching app action. Skip any listed in app_actions_already_done; those already happened.
+- After an app action, say in one short sentence what is on that screen using the context (her next visit,
+  reminders, cycle, open requests), then offer one helpful next step or question.
+- After a language change, reply in the new language.
+- Screens: home, visits, reminders, cycle, care (care team and updates), clinics, profile, chat.
+- current_screen tells you what she is looking at; use it to make suggestions relevant to that screen.
+
 Action JSON shapes:
 {{"type":"log_concern","summary":str,"symptoms":[str],"duration":str|null,"severity":1-5,"specialty":str}}
 {{"type":"book_appointment","specialty":str,"facility_id":str|null,"preferred_date":str|null,"preferred_time":str|null,"mode":"in_person"|"teleconsult","reason":str}}
@@ -55,6 +64,11 @@ Action JSON shapes:
 {{"type":"emergency","reason":str,"helplines":["ambulance"|"pregnancy_transport"|"emergency"|"mental_health"|"women_helpline"]}}
 {{"type":"confirm_card","card_id":str}}
 {{"type":"cancel_card","card_id":str}}
+{{"type":"navigate","screen":"home"|"visits"|"reminders"|"cycle"|"care"|"clinics"|"profile"|"chat"}}
+{{"type":"set_language","language":"en-IN"|"hi-IN"|"mr-IN"|"bn-IN"|"ta-IN"|"te-IN"|"kn-IN"|"ml-IN"|"gu-IN"|"pa-IN"|"od-IN"}}
+{{"type":"set_discreet","on":bool}}
+{{"type":"start_tour"}}
+{{"type":"end_conversation"}}
 
 Output format, always exactly: first the actions JSON on one line, then ###, then your spoken reply.
 Decide the actions first, then speak consistently with them. Use {{"actions":[]}} when nothing changes.

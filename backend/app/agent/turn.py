@@ -5,12 +5,12 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
 from app.agent import actions as act
-from app.agent import fastpath, prompt
+from app.agent import commands, fastpath, prompt
 from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
 from app.domain import safety
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, home
+from app.services import cards, home, ui
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -27,6 +27,7 @@ class TurnInput:
     audio: bytes | None = None
     mime: str = "audio/webm"
     speak: bool = True
+    screen: str = "home"
 
 
 @dataclass
@@ -49,6 +50,8 @@ class Turn:
         self.sent_audio = 0
         self.flagged = False
         self.applied = False
+        self.ui_done: list[dict[str, object]] = []
+        self.screen = data.screen
 
     async def run(self) -> AsyncIterator[Event]:
         self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
@@ -76,6 +79,9 @@ class Turn:
         return result.text
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
+        for action in commands.detect(text):
+            async for event in self._ui(action):
+                yield event
         flag = safety.detect(text)
         self.flagged = flag is not None
         if flag:
@@ -136,7 +142,11 @@ class Turn:
         await self._remember(text, splitter.spoken)
 
     def _payload(self, text: str, snapshot: Doc, history: list[Doc]) -> Doc:
-        context = prompt.build_context(self.user, snapshot)
+        context = {
+            **prompt.build_context(self.user, snapshot),
+            "current_screen": self.screen,
+            "app_actions_already_done": self.ui_done,
+        }
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
         messages += prompt.history(history) + [{"role": "user", "content": text}]
         model = self.c.settings.llm_model
@@ -167,9 +177,27 @@ class Turn:
         encoded = base64.b64encode(audio).decode() if audio else None
         return {"type": "audio", "index": index, "mime": "audio/mpeg", "data": encoded}
 
+    async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
+        if any(done["type"] == action.type for done in self.ui_done):
+            return
+        payload, self.user = await ui.apply(self.c.store, self.user, action)
+        if payload is None:
+            return
+        self.ui_done.append(payload)
+        self.clock.mark("ui")
+        if isinstance(action, act.SetLanguage):
+            self.language = resolve(action.language)
+        if isinstance(action, act.Navigate):
+            self.screen = action.screen
+        yield {"type": "ui", "action": payload}
+
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
         for action in actions:
+            if isinstance(action, act.UI_TYPES):
+                async for event in self._ui(action):
+                    yield event
+                continue
             if isinstance(action, act.Emergency) and self.flagged:
                 continue
             try:

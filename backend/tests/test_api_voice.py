@@ -118,3 +118,41 @@ def test_chat_turns_can_skip_speech(api):
     )
     audio = [line for line in response.text.splitlines() if '"type":"audio"' in line]
     assert audio and all('"data":null' in line for line in audio)
+
+
+def ui_events(events):
+    return [e["action"] for e in events if e["type"] == "ui"]
+
+
+def test_language_command_switches_profile_and_reply_language(api):
+    api.c.groq.replies.append(reply("ठीक है, अब हिंदी में बात करेंगे।"))
+    headers = api.login()
+    events = api.turn(headers, text="Change the app language to Hindi")
+    assert ui_events(events) == [{"type": "set_language", "language": "hi-IN"}]
+    assert events.index(next(e for e in events if e["type"] == "ui")) == 1
+    assert api.client.get("/v1/me", headers=headers).json()["language"] == "hi-IN"
+    system = api.c.groq.payloads[0]["messages"][0]["content"]
+    assert "Reply only in Hindi" in system and "app_actions_already_done" in system
+
+
+def test_navigation_from_model_is_applied_once(api):
+    api.c.groq.replies.append(reply("Here are your visits.", {"type": "navigate", "screen": "visits"}))
+    events = api.turn(api.login(), text="open my visits")
+    assert ui_events(events) == [{"type": "navigate", "screen": "visits"}]
+
+
+def test_model_can_drive_settings_the_matcher_missed(api):
+    api.c.groq.replies.append(reply("Done, discreet mode is on.", {"type": "set_discreet", "on": True}))
+    headers = api.login()
+    events = api.turn(headers, text="please hide health words on my phone")
+    assert ui_events(events) == [{"type": "set_discreet", "on": True}]
+    assert api.client.get("/v1/me", headers=headers).json()["discreet"] is True
+
+
+def test_screen_context_reaches_the_model(api):
+    api.c.groq.replies.append(reply("You have no visits yet."))
+    headers = api.login()
+    api.client.post(
+        "/v1/voice/turn", data={"text": "what is here", "screen": "visits", "speak": "false"}, headers=headers
+    )
+    assert '"current_screen":"visits"' in api.c.groq.payloads[0]["messages"][0]["content"]
