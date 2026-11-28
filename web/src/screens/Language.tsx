@@ -1,4 +1,4 @@
-import { Check, Volume2 } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Orb } from '../components/Orb'
 import { api } from '../lib/api'
 import { SpeechPlayer } from '../lib/player'
@@ -22,37 +22,23 @@ export function Language({ onNext }: { onNext: () => void }) {
 
   return (
     <div className="page fill">
-      <div className="row orb-hide-desktop" style={{ marginTop: 6 }}>
-        <Orb size={64} still />
-        <div className="grow">
-          <div className="eyebrow">{t.brand}</div>
+      <div className="head">
+        <div className="orb-hide-desktop">
+          <Orb size={88} />
         </div>
-        {config?.voice.tts && <Volume2 size={20} color="var(--forest)" />}
+        <div className="display">{t.langTitle}</div>
+        <p className="body">{t.langSubtitle}</p>
       </div>
-      <div className="display" style={{ marginTop: 22 }}>
-        {t.langTitle}
-      </div>
-      <p className="body" style={{ marginTop: 10 }}>
-        {t.langSubtitle}
-      </p>
-      <div className="stack" style={{ marginTop: 22, gap: 10 }}>
+      <div className="lang-grid">
         {languages.map((lang) => {
           const on = lang.code === language
           return (
-            <button
-              key={lang.code}
-              className="card tap row"
-              style={{ padding: '14px 16px', borderColor: on ? 'var(--sage)' : undefined, background: on ? 'var(--mist)' : undefined }}
-              onClick={() => choose(lang.code)}
-              aria-pressed={on}
-            >
-              <div className="grow">
-                <div className="subtitle">{lang.native}</div>
-                <div className="tiny">{lang.name}</div>
-              </div>
+            <button key={lang.code} className={`lang-tile ${on ? 'on' : ''}`} onClick={() => choose(lang.code)} aria-pressed={on}>
+              <span className="lang-native">{lang.native}</span>
+              <span className="tiny">{lang.name}</span>
               {on && (
-                <span className="glyph-sm" style={{ background: 'var(--sage)', color: '#fff', width: 28, height: 28, borderRadius: 14 }}>
-                  <Check size={16} />
+                <span className="lang-check">
+                  <Check size={13} strokeWidth={3} />
                 </span>
               )}
             </button>
@@ -62,7 +48,7 @@ export function Language({ onNext }: { onNext: () => void }) {
       <div className="spacer" />
       <div className="sticky-cta">
         <button className="btn block" onClick={onNext}>
-          {t.next}
+          {t.continue}
         </button>
       </div>
     </div>
