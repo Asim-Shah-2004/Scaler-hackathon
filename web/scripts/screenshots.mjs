@@ -7,6 +7,12 @@ const OUT = resolve(process.env.OUT ?? '../docs/screenshots')
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const LANGUAGE = process.env.LANG_CODE ?? 'en-IN'
 const PHONE = process.env.PHONE ?? '9000000002'
+const DESKTOP = process.env.DESKTOP === '1'
+const APP = `${BASE}/app/`
+const VIEWPORT = DESKTOP
+  ? { width: 1440, height: 900, deviceScaleFactor: 1 }
+  : { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+const PREFIX = DESKTOP ? `desktop-${LANGUAGE}` : LANGUAGE
 const STILL = '*{animation:none!important;transition:none!important;caret-color:transparent!important}'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -36,7 +42,7 @@ async function turn(token, text) {
 async function shot(page, name) {
   await page.addStyleTag({ content: STILL })
   await wait(250)
-  await page.screenshot({ path: `${OUT}/${LANGUAGE}-${name}.png` })
+  await page.screenshot({ path: `${OUT}/${PREFIX}-${name}.png` })
   console.log('saved', name)
 }
 
@@ -62,8 +68,8 @@ async function type(page, selector, value) {
 
 async function patient(browser, t) {
   const page = await browser.newPage()
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-  await page.goto(BASE)
+  await page.setViewport(VIEWPORT)
+  await page.goto(APP)
   await page.evaluate((lang) => {
     localStorage.clear()
     localStorage.setItem('cr.language', JSON.stringify(lang))
@@ -107,7 +113,7 @@ async function patient(browser, t) {
   await page.reload()
   await wait(1800)
   await shot(page, '10-home')
-  await page.evaluate(() => window.scrollTo(0, 820))
+  await page.evaluate((y) => window.scrollTo(0, y), DESKTOP ? 600 : 820)
   await shot(page, '11-home-tools')
   await page.evaluate(() => window.scrollTo(0, 0))
 
@@ -140,7 +146,8 @@ async function patient(browser, t) {
     }, label)
     await wait(900)
     await shot(page, name)
-    await page.click('.topbar .icon-btn')
+    if (DESKTOP) await page.evaluate(() => [...document.querySelectorAll('.side-link')][0].click())
+    else await page.click('.topbar .icon-btn')
     await wait(500)
   }
   await page.close()
@@ -148,10 +155,10 @@ async function patient(browser, t) {
 
 async function coordinator(browser, t) {
   const page = await browser.newPage()
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await page.setViewport(VIEWPORT)
   const session = await api('/v1/auth/demo', null, { phone: '9000000001', code: '123456' })
   session.user = await api('/v1/me', session.token, { language: LANGUAGE, name: 'Priya' }, 'PATCH')
-  await page.goto(BASE)
+  await page.goto(APP)
   await page.evaluate(
     (s, lang) => {
       localStorage.setItem('cr.token', JSON.stringify(s.token))
