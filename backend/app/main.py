@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, ORJSONResponse
+from fastapi.responses import FileResponse, ORJSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import routes_app, routes_auth, routes_coordinator, routes_me, routes_voice
@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         return {"status": "ok", "store": settings.store_backend, "groq_keys_healthy": state.groq.pool.healthy()}
 
     _mount_spa(app, Path(settings.static_dir))
+    _mount_site(app, Path(settings.site_dir))
     return app
 
 
@@ -61,15 +62,29 @@ def _mount_spa(app: FastAPI, root: Path) -> None:
     index = root / "index.html"
     if not index.exists():
         return
-    app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+    app.mount("/app/assets", StaticFiles(directory=root / "assets"), name="app-assets")
     base = root.resolve()
     files = {str(path.relative_to(base)) for path in base.rglob("*") if path.is_file()}
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.get("/app", include_in_schema=False)
+    async def app_root() -> RedirectResponse:
+        return RedirectResponse("/app/")
+
+    @app.get("/app/{path:path}", include_in_schema=False)
     async def spa(path: str) -> FileResponse:
         if path in files:
             return FileResponse(base / path)
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+def _mount_site(app: FastAPI, root: Path) -> None:
+    if (root / "index.html").exists():
+        app.mount("/", StaticFiles(directory=root, html=True), name="site")
+        return
+
+    @app.get("/", include_in_schema=False)
+    async def home() -> RedirectResponse:
+        return RedirectResponse("/app/")
 
 
 app = create_app()
