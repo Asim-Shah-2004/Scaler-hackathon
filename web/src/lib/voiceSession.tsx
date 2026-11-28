@@ -28,7 +28,6 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     (action: UiAction) => {
       haptic.press()
       if (action.type === 'end_conversation') endAfterReply.current = true
-      if (action.type === 'navigate' && action.screen === 'chat') endAfterReply.current = true
       onUi(action)
     },
     [onUi],

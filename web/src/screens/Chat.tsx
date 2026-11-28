@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowUp, AudioLines, Copy, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionCard } from '../components/ActionCard'
+import { MiniVoice } from '../components/MiniVoice'
 import { Mark } from '../components/Brand'
 import { OrbBadge } from '../components/Orb'
 import { suggestions } from '../lib/i18n'
@@ -20,6 +21,15 @@ export function Chat({ seed }: { seed?: string }) {
     [profile, setProfile],
   )
   const convo = useConversation({ language, t, speak: false, onProfile, onUi: session.onUi, screen: route })
+  const voiceFrom = useRef(session.active ? session.convo.items.length : 0)
+  const wasActive = useRef(session.active)
+  if (session.active && !wasActive.current) voiceFrom.current = session.convo.items.length
+  wasActive.current = session.active
+  const spoken = session.convo.items.slice(voiceFrom.current).filter((item) => !(item.kind === 'notice'))
+  const items = [
+    ...convo.items.map((item) => ({ item, decide: convo.decide })),
+    ...spoken.map((item) => ({ item, decide: session.convo.decide })),
+  ]
 
   useEffect(() => {
     if (started.current) return
@@ -30,7 +40,7 @@ export function Chat({ seed }: { seed?: string }) {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
-  }, [convo.items, convo.phase])
+  }, [convo.items, convo.phase, spoken.length])
 
   const submit = (text = draft) => {
     if (!text.trim()) return
@@ -73,8 +83,8 @@ export function Chat({ seed }: { seed?: string }) {
         </div>
         <div className="chat-log" ref={logRef} aria-live="polite" aria-relevant="additions">
           {config && !config.voice.assistant && <div className="notice">{t.errKey} (GROQ_API_KEYS)</div>}
-          {convo.items.map((item) => {
-            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact />
+          {items.map(({ item, decide }) => {
+            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={decide} compact />
             if (item.kind === 'user')
               return (
                 <div key={item.id} className={`msg-user ${item.past ? 'past' : ''}`}>
@@ -142,6 +152,7 @@ export function Chat({ seed }: { seed?: string }) {
             </div>
           )}
         </div>
+        <MiniVoice docked />
         <div className="composer">
           <input
             value={draft}
