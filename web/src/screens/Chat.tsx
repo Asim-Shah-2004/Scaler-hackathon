@@ -65,7 +65,7 @@ export function Chat({ seed }: { seed?: string }) {
         <div className="chat-log" ref={logRef} aria-live="polite" aria-relevant="additions">
           {config && !config.voice.assistant && <div className="notice">{t.errKey} (GROQ_API_KEYS)</div>}
           {convo.items.map((item) => {
-            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={convo.decide} />
+            if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact />
             if (item.kind === 'user')
               return (
                 <div key={item.id} className={`msg-user ${item.past ? 'past' : ''}`}>

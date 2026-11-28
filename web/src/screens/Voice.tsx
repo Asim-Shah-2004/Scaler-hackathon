@@ -100,7 +100,7 @@ export function Voice({ seed }: { seed?: string }) {
         )}
         {cards.length > 0 && (
           <div className="voice-cards">
-            {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} /> : null))}
+            {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact /> : null))}
           </div>
         )}
         <div className="voice-controls">

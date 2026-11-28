@@ -38,6 +38,9 @@ type Decide = (card: Card, decision: 'confirm' | 'dismiss') => Promise<void>
 export function ActionCard({ card, onDecide, compact = false }: { card: Card; onDecide?: Decide; compact?: boolean }) {
   const { t, language } = useApp()
   const [busy, setBusy] = useState<'confirm' | 'dismiss' | null>(null)
+  const [open, setOpen] = useState(!compact)
+  const lines = open ? card.lines : card.lines.slice(0, 3)
+  const more = !open && (card.lines.length > 3 || Boolean(card.options?.length) || Boolean(card.consent))
   const Icon = ICONS[card.type] ?? Info
   const tone = card.type === 'emergency' ? 'clay' : card.status === 'proposed' ? '' : 'meadow'
   const date = (iso: string) => when(iso, language)
@@ -61,16 +64,16 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
         {card.status === 'confirmed' && <span className="pill-tag"><Check size={13} /> {t.saved}</span>}
         {card.status === 'dismissed' && <span className="pill-tag sand"><X size={13} /> {t.cancelled}</span>}
       </div>
-      {!compact && card.type === 'info' && (
+      {card.type === 'info' && (
         <ul style={{ margin: '12px 0 0 18px', fontSize: 14, lineHeight: 1.6 }}>
-          {card.lines.map((line, i) => (
+          {lines.map((line, i) => (
             <li key={i}>{String(line.v)}</li>
           ))}
         </ul>
       )}
-      {!compact && card.type !== 'info' && card.lines.length > 0 && (
+      {card.type !== 'info' && lines.length > 0 && (
         <dl>
-          {card.lines.map((line) => (
+          {lines.map((line) => (
             <div key={line.k} style={{ display: 'contents' }}>
               <dt>{lineLabel(t, line.k)}</dt>
               <dd>{lineValue(t, line.k, line.v, date)}</dd>
@@ -78,7 +81,7 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
           ))}
         </dl>
       )}
-      {!compact && card.options && card.status === 'proposed' && (
+      {open && card.options && card.status === 'proposed' && (
         <div className="stack" style={{ gap: 6, marginTop: 12 }}>
           {card.options.map((text) => (
             <div key={text} className="row small" style={{ gap: 8 }}>
@@ -88,10 +91,15 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
           ))}
         </div>
       )}
-      {!compact && card.consent && card.status === 'proposed' && (
+      {open && card.consent && card.status === 'proposed' && (
         <p className="small" style={{ marginTop: 12 }}>
           {t.consent}
         </p>
+      )}
+      {more && (
+        <button className="link" style={{ marginTop: 10, fontSize: 13 }} onClick={() => setOpen(true)}>
+          {t.details}
+        </button>
       )}
       {card.helplines?.map((line) => (
         <a key={line.number} className="helpline" href={`tel:${line.number}`}>
