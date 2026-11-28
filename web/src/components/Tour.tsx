@@ -1,59 +1,147 @@
 import { Sprout, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { fmt } from '../lib/i18n'
 import { useApp } from '../state'
 
-export const TOUR_TARGETS = ['talk', 'prepared', 'ahead', 'tools', 'hide'] as const
-export type TourTarget = (typeof TOUR_TARGETS)[number]
+type Target = 'talk' | 'prepared' | 'ahead' | 'tools' | 'hide'
+type Box = { top: number; left: number; width: number; height: number }
+
+const PAD = 8
+const GAP = 14
+const EDGE = 16
+
+function visible(target: Target): HTMLElement | null {
+  const node = document.querySelector<HTMLElement>(`[data-tour="${target}"]`)
+  if (!node) return null
+  const rect = node.getBoundingClientRect()
+  return rect.width > 0 && rect.height > 0 ? node : null
+}
+
+function measure(node: HTMLElement): Box {
+  const rect = node.getBoundingClientRect()
+  return { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }
+}
+
+function place(box: Box, card: { width: number; height: number }) {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const below = box.top + box.height + GAP
+  const above = box.top - GAP - card.height
+  const top = below + card.height <= vh - EDGE ? below : above >= EDGE ? above : Math.max(EDGE, vh - card.height - EDGE)
+  const left = Math.min(Math.max(box.left + box.width / 2 - card.width / 2, EDGE), vw - card.width - EDGE)
+  return { top, left, arrowLeft: Math.min(Math.max(box.left + box.width / 2 - left, 24), card.width - 24), under: top >= below }
+}
 
 export function Tour({ onDone }: { onDone: () => void }) {
   const { t } = useApp()
-  const [step, setStep] = useState(0)
-  const steps = [
-    [t.tour1Title, t.tour1Body],
-    [t.tour2Title, t.tour2Body],
-    [t.tour3Title, t.tour3Body],
-    [t.tour4Title, t.tour4Body],
-    [t.tour5Title, t.tour5Body],
-  ]
+  const steps = useMemo(
+    () => [
+      { target: 'talk' as Target, title: t.tour1Title, body: t.tour1Body },
+      { target: 'prepared' as Target, title: t.tour2Title, body: t.tour2Body },
+      { target: 'ahead' as Target, title: t.tour3Title, body: t.tour3Body },
+      { target: 'tools' as Target, title: t.tour4Title, body: t.tour4Body },
+      { target: 'hide' as Target, title: t.tour5Title, body: t.tour5Body },
+    ],
+    [t],
+  )
+  const [all, setAll] = useState<typeof steps | null>(null)
+  const [index, setIndex] = useState(0)
+  const [box, setBox] = useState<Box | null>(null)
+  const [size, setSize] = useState({ width: 340, height: 200 })
+  const card = useRef<HTMLDivElement>(null)
+  const step = all?.[index]
 
-  useEffect(() => {
-    document.querySelectorAll('.tour-spot').forEach((node) => node.classList.remove('tour-spot'))
-    const node = document.querySelector(`[data-tour="${TOUR_TARGETS[step]}"]`)
-    node?.classList.add('tour-spot')
-    node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    return () => node?.classList.remove('tour-spot')
+  const update = useCallback(() => {
+    const node = step && visible(step.target)
+    if (node) setBox(measure(node))
   }, [step])
 
-  const last = step === steps.length - 1
+  useLayoutEffect(() => {
+    const node = step && visible(step.target)
+    if (!node) return
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setBox(measure(node))
+    let frames = 0
+    let raf = 0
+    const settle = () => {
+      setBox(measure(node))
+      if ((frames += 1) < 40) raf = requestAnimationFrame(settle)
+    }
+    raf = requestAnimationFrame(settle)
+    return () => cancelAnimationFrame(raf)
+  }, [step])
+
+  useLayoutEffect(() => {
+    if (card.current) setSize({ width: card.current.offsetWidth, height: card.current.offsetHeight })
+  }, [index, box?.width])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onDone()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [update, onDone])
+
+  useLayoutEffect(() => {
+    const timer = window.setTimeout(() => setAll(steps.filter((item) => visible(item.target))), 60)
+    return () => window.clearTimeout(timer)
+  }, [steps])
+
+  useEffect(() => {
+    if (all && all.length === 0) onDone()
+  }, [all, onDone])
+
+  if (!all || !step || !box) return null
+  const last = index === all.length - 1
+  const spot = place(box, size)
+
   return (
-    <div className="tour-card" role="dialog" aria-label={steps[step][0]}>
-      <div className="row">
-        <Sprout size={18} color="var(--forest)" />
-        <span className="eyebrow grow" style={{ letterSpacing: '.08em' }}>
-          {fmt(t.tourLabel, { n: step + 1, total: steps.length })}
-        </span>
-        <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={onDone} aria-label={t.skipTour}>
-          <X size={18} />
-        </button>
-      </div>
-      <div className="title" style={{ marginTop: 12 }}>
-        {steps[step][0]}
-      </div>
-      <p className="body" style={{ marginTop: 6 }}>
-        {steps[step][1]}
-      </p>
-      <div className="row" style={{ marginTop: 18 }}>
-        <button className="btn ghost sm" onClick={onDone}>
-          {t.skipTour}
-        </button>
-        <span className="grow" />
-        <button className="btn ghost sm" disabled={step === 0} onClick={() => setStep(step - 1)}>
-          {t.back}
-        </button>
-        <button className="btn sm" onClick={() => (last ? onDone() : setStep(step + 1))}>
-          {last ? t.finishTour : t.next}
-        </button>
+    <div className="tour" role="dialog" aria-modal="true" aria-label={step.title}>
+      <svg className="tour-mask" width="100%" height="100%" aria-hidden="true">
+        <defs>
+          <mask id="tour-hole">
+            <rect width="100%" height="100%" fill="#fff" />
+            <rect x={box.left} y={box.top} width={box.width} height={box.height} rx="20" fill="#000" />
+          </mask>
+        </defs>
+        <rect width="100%" height="100%" fill="rgba(24, 30, 24, 0.62)" mask="url(#tour-hole)" />
+      </svg>
+      <div className="tour-ring" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} />
+      <div ref={card} className="tour-card" style={{ top: spot.top, left: spot.left }}>
+        <span className={`tour-arrow ${spot.under ? 'up' : 'down'}`} style={{ left: spot.arrowLeft }} />
+        <div className="row" style={{ gap: 8 }}>
+          <Sprout size={17} color="var(--forest)" />
+          <span className="small strong grow">{fmt(t.tourLabel, { n: index + 1, total: all.length })}</span>
+          <button className="icon-btn" style={{ width: 32, height: 32, marginRight: -8 }} onClick={onDone} aria-label={t.skipTour}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="subtitle" style={{ marginTop: 10, fontSize: 18 }}>{step.title}</div>
+        <p className="body" style={{ marginTop: 6, fontSize: 14.5 }}>{step.body}</p>
+        <div className="tour-dots" aria-hidden="true">
+          {all.map((item, i) => (
+            <i key={item.target} className={i === index ? 'on' : ''} />
+          ))}
+        </div>
+        <div className="row" style={{ marginTop: 14, gap: 8 }}>
+          <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={onDone}>
+            {t.skipTour}
+          </button>
+          <span className="grow" />
+          {index > 0 && (
+            <button className="btn soft sm" onClick={() => setIndex(index - 1)}>
+              {t.back}
+            </button>
+          )}
+          <button className="btn sm" onClick={() => (last ? onDone() : setIndex(index + 1))}>
+            {last ? t.finishTour : t.next}
+          </button>
+        </div>
       </div>
     </div>
   )
