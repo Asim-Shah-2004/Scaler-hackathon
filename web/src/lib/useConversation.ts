@@ -4,7 +4,7 @@ import type { Strings } from './i18n'
 import { errorText } from './labels'
 import { SpeechPlayer } from './player'
 import { VoiceRecorder } from './recorder'
-import type { Card, Profile, TurnEvent } from './types'
+import type { Card, Profile, TurnEvent, UiAction } from './types'
 
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
@@ -19,6 +19,8 @@ interface Options {
   t: Strings
   speak: boolean
   onProfile: (profile: Partial<Profile>) => void
+  onUi?: (action: UiAction) => void
+  screen?: string
 }
 
 type Input = { audio?: Blob; text?: string }
@@ -26,7 +28,7 @@ type Input = { audio?: Blob; text?: string }
 let counter = 0
 const key = () => `i${(counter += 1)}`
 
-export function useConversation({ language, t, speak, onProfile }: Options) {
+export function useConversation({ language, t, speak, onProfile, onUi, screen }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
@@ -41,6 +43,8 @@ export function useConversation({ language, t, speak, onProfile }: Options) {
   const listenRef = useRef<() => void>(() => undefined)
   handsFreeRef.current = handsFree
   player.current.language = language
+  const context = useRef({ language, screen, onUi })
+  context.current = { language, screen, onUi }
 
   const notice = useCallback((text: string, retry = false) => {
     setItems((list) => [...list, { id: key(), kind: 'notice', text, retry }])
@@ -95,6 +99,14 @@ export function useConversation({ language, t, speak, onProfile }: Options) {
       if (event.type === 'card') upsertCard(event.card)
       if (event.type === 'profile') onProfile(event.profile)
       if (event.type === 'error') notice(errorText(t, event.code, event.message))
+      if (event.type === 'ui') {
+        if (event.action.type === 'set_language') {
+          context.current.language = event.action.language
+          player.current.language = event.action.language
+        }
+        if (event.action.type === 'navigate') context.current.screen = event.action.screen
+        context.current.onUi?.(event.action)
+      }
     },
     [notice, onProfile, speak, t, upsertCard],
   )
@@ -115,7 +127,10 @@ export function useConversation({ language, t, speak, onProfile }: Options) {
       const started = performance.now()
       let spoke = false
       try {
-        for await (const event of streamTurn({ ...input, language, speak }, controller.signal)) {
+        for await (const event of streamTurn(
+          { ...input, language: context.current.language, speak, screen: context.current.screen },
+          controller.signal,
+        )) {
           if (input.text && event.type === 'transcript') continue
           if (event.type === 'text') spoke = true
           handle(event, assistantId, started)
@@ -127,7 +142,7 @@ export function useConversation({ language, t, speak, onProfile }: Options) {
       if (spoke && speak) player.current.finish()
       else setPhase('idle')
     },
-    [handle, language, notice, speak, t.networkProblem],
+    [handle, notice, speak, t.networkProblem],
   )
 
   const listen = useCallback(async () => {

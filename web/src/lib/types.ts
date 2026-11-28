@@ -148,6 +148,7 @@ export type TurnEvent =
   | { type: 'card'; card: Card }
   | { type: 'profile'; profile: Partial<Profile> }
   | { type: 'error'; code: string; message: string }
+  | { type: 'ui'; action: UiAction }
   | { type: 'done'; timings: Record<string, number> }
 
 export interface Task {
@@ -171,3 +172,10 @@ export interface Task {
   }
   notes: { by: string; text: string }[]
 }
+
+export type UiAction =
+  | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' }
+  | { type: 'set_language'; language: string }
+  | { type: 'set_discreet'; on: boolean }
+  | { type: 'start_tour' }
+  | { type: 'end_conversation' }

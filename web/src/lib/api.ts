@@ -95,12 +95,13 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
   form.append('language', input.language)
   form.append('speak', String(input.speak ?? true))
+  if (input.screen) form.append('screen', input.screen)
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })
