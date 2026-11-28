@@ -82,3 +82,33 @@ def test_queue_shows_latest_patient_profile(api):
     api.client.patch("/v1/me", json={"name": "Meena", "city": "Indore"}, headers=patient)
     task = api.client.get("/v1/coordinator/tasks", headers=api.login("9000000001")).json()["tasks"][0]
     assert task["patient"]["name"] == "Meena" and task["patient"]["city"] == "Indore"
+
+
+def test_visit_card_offers_other_times_and_moves_booking(api):
+    headers = api.login()
+    card = book(api, headers)
+    assert card["slots"]
+    api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers)
+    new_slot = card["slots"][0]
+    moved = api.client.post(f"/v1/cards/{card['id']}/slot", json={"slot": new_slot}, headers=headers).json()
+    assert moved["data"]["slot"] == new_slot and card["data"]["slot"] in moved["slots"]
+    home = api.client.get("/v1/home", headers=headers).json()
+    assert home["appointments"][0]["slot"] == new_slot
+
+
+def test_undo_cancels_the_booking(api):
+    headers = api.login()
+    card = book(api, headers)
+    api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers)
+    undone = api.client.post(f"/v1/cards/{card['id']}/undo", headers=headers).json()
+    home = api.client.get("/v1/home", headers=headers).json()
+    assert undone["status"] == "undone" and home["appointments"] == [] and home["reminders"] == []
+
+
+def test_saying_undo_removes_the_last_saved_item(api):
+    headers = api.login()
+    card = book(api, headers)
+    api.client.post(f"/v1/cards/{card['id']}/confirm", headers=headers)
+    api.c.groq.replies.append(reply("हटा दिया।"))
+    events = api.turn(headers, text="undo that")
+    assert [e["card"]["status"] for e in events if e["type"] == "card"] == ["undone"]
