@@ -123,3 +123,13 @@ Reply "ஆம்", "হ্যাঁ" or "అవును" to save a card in thos
 2. Open the urgent task at the top, tap Call to see the patient's number.
 3. Tap the mic and dictate: "Called her, visit confirmed for tomorrow."
 4. Tap Resolve. Sign back in as the patient: Care team shows the coordinator's message.
+
+## 14. Memory, photos, undo and ASHA
+
+| Try | What happens |
+| --- | --- |
+| Book a visit, then open the voice screen again | Sakhi greets you with a question about that visit |
+| In chat, tap the camera and share a prescription | A short explanation in your language plus medicine reminder cards |
+| Tap Undo on a saved card, or say "undo that" | The booking or reminder is removed |
+| Tap another time under a visit card | The booking and its reminder move |
+| Sign in as an ASHA worker and dictate a visit | Risk level, the woman's record and an urgent task for the coordinator |

@@ -73,7 +73,14 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Talk to Sakhi** | Full-screen voice conversation, hands-free turn taking, barge-in, live captions |
 | **Voice controls the app** | "Open my reminders", "switch to Hindi", "turn on discreet mode", "start the tour": commands run about 1 ms after speech is transcribed, while Sakhi keeps talking from a floating bar and suggests what to do on the new screen |
 | **11 languages** | हिन्दी, English, मराठी, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം, ગુજરાતી, ਪੰਜਾਬੀ, ଓଡ଼ିଆ for voice and every screen |
-| **Action cards** | Concern, visit, reminder, period, barrier, callback, referral. Nothing is saved until she says "haan" |
+| **Action cards** | Concern, visit, reminder, period, barrier, callback, referral. Sakhi listens first and offers in words; a card appears only once she agrees or asks directly, and repeats are never shown |
+| **Sakhi remembers** | Opens with a follow-up: how the visit went, day 5 of iron tablets, a late period, an open concern |
+| **Undo** | Every saved card has Undo, or she can just say "undo that" |
+| **Photo reading** | Photograph a prescription or report in chat; Sakhi explains it in her language in about a second and offers medicine reminders from the dose codes |
+| **Pick another time** | Visit cards show the next free slots as chips; one tap moves the booking and its reminder |
+| **Instant acknowledgement** | A short spoken "hmm, okay" covers the wait while the answer is prepared |
+| **ASHA workers** | Community health workers dictate home visits; Sakhi files them to each woman, rates risk and alerts the coordinator |
+| **Reminder buttons** | Medicine notifications have Taken and Remind me later |
 | **Visits** | Nearest partner clinic and closest free slot, in person or video, with a same-day reminder |
 | **Reminders** | Medicines and tests, scheduled as Android notifications |
 | **Cycle** | Voice or tap logging, predictions, fertile window, irregular-cycle prompt |
@@ -207,6 +214,12 @@ npm ci
 npm run dev
 ```
 
+Agent scorecard against a running server (10 scripted conversations in English and Hindi):
+
+```bash
+cd backend && .venv/bin/python scripts/eval_agent.py
+```
+
 Tests and checks:
 
 ```bash
@@ -245,6 +258,8 @@ Every variable is listed with placeholders in [.env.example](.env.example). The 
 | `FIREBASE_*` | Phone OTP sign-in |
 | `STORE_BACKEND` | `sqlite` or `firestore` |
 | `APK_MANIFEST_URL` | JSON describing the latest APK for in-app update prompts |
+| `ASHA_PHONES` | Numbers that open the ASHA home-visit desk |
+| `VISION_MODEL` | Groq model that reads prescription and report photos |
 
 Deployment steps for Cloud Run, Firestore, Secret Manager and the APK are in [docs/deployment.md](docs/deployment.md).
 
