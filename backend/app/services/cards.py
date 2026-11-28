@@ -28,7 +28,14 @@ async def handle(store: DocumentStore, user: Doc, action: act.Action) -> tuple[D
         return await store.put("cards", proposals.profile(user, action)), updated
     if isinstance(action, act.Emergency):
         return await raise_emergency(store, user, action.reason, action.helplines), user
-    return await store.put("cards", BUILDERS[type(action)](user, action)), user
+    card = BUILDERS[type(action)](user, action)
+    duplicate = await _same_pending(store, user["id"], card)
+    return (duplicate or await store.put("cards", card)), user
+
+
+async def _same_pending(store: DocumentStore, user_id: str, card: Doc) -> Doc | None:
+    waiting = await store.find("cards", user_id=user_id, status="proposed", limit=12)
+    return next((c for c in waiting if c["type"] == card["type"] and c["lines"] == card["lines"]), None)
 
 
 async def raise_emergency(store: DocumentStore, user: Doc, reason: str, keys: list[str] | tuple[str, ...]) -> Doc:
