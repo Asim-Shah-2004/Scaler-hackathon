@@ -29,13 +29,36 @@ async def handle(store: DocumentStore, user: Doc, action: act.Action) -> tuple[D
     if isinstance(action, act.Emergency):
         return await raise_emergency(store, user, action.reason, action.helplines), user
     card = BUILDERS[type(action)](user, action)
-    duplicate = await _same_pending(store, user["id"], card)
-    return (duplicate or await store.put("cards", card)), user
+    existing = await _recent_same(store, user["id"], card)
+    if existing and not (action.agreed and existing["status"] == "proposed"):
+        return {**existing, "repeat": True}, user
+    stored = existing or await store.put("cards", card)
+    if action.agreed and stored["status"] == "proposed":
+        stored = await store.put("cards", await effects.apply(store, user, stored))
+    return stored, user
 
 
-async def _same_pending(store: DocumentStore, user_id: str, card: Doc) -> Doc | None:
-    waiting = await store.find("cards", user_id=user_id, status="proposed", limit=12)
-    return next((c for c in waiting if c["type"] == card["type"] and c["lines"] == card["lines"]), None)
+def signature(card: Doc) -> tuple[object, ...]:
+    data = card.get("data") or {}
+    keys = {
+        "concern": (data.get("specialty"),),
+        "appointment": (data.get("specialty"), data.get("preferred_date"), data.get("mode")),
+        "reminder": (str(data.get("title", "")).strip().lower(), tuple(data.get("times") or ())),
+        "period": (data.get("start_date"),),
+        "barrier": (data.get("barrier"),),
+        "callback": (),
+        "referral": (data.get("specialty"),),
+        "info": (str(data.get("title", "")).strip().lower(),),
+    }
+    return (card["type"], *keys.get(card["type"], (card.get("id"),)))
+
+
+async def _recent_same(store: DocumentStore, user_id: str, card: Doc) -> Doc | None:
+    recent = await store.find("cards", user_id=user_id, limit=20)
+    wanted = signature(card)
+    return next(
+        (c for c in recent if c["status"] in ("proposed", "confirmed", "done") and signature(c) == wanted), None
+    )
 
 
 async def raise_emergency(store: DocumentStore, user: Doc, reason: str, keys: list[str] | tuple[str, ...]) -> Doc:
