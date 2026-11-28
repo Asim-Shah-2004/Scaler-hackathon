@@ -256,7 +256,7 @@
 .tool {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -466,4 +466,9 @@
   padding: 16px 22px calc(16px + var(--safe-bottom));
   background: linear-gradient(180deg, rgba(247, 246, 242, 0) 0%, var(--bg) 30%);
   z-index: 5;
+}
+
+.field input:focus-visible,
+.composer input:focus-visible {
+  outline: none;
 }
