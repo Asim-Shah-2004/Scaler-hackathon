@@ -39,7 +39,7 @@ export function Clinics() {
               <div className="grow">
                 <div className="strong">{clinic.name}</div>
                 <div className="small">
-                  {fmt(t.kmAway, { n: clinic.distance_km ?? '–' })} · {clinic.teleconsult ? t.videoConsult : t.inPerson}
+                  {(clinic.distance_km ?? 0) < 1 ? t.lessThanKm : fmt(t.kmAway, { n: clinic.distance_km ?? '–' })} · {clinic.teleconsult ? t.videoConsult : t.inPerson}
                 </div>
                 <div className="tiny" style={{ marginTop: 2 }}>{t.demoPartner}</div>
               </div>
