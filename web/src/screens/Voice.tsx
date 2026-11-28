@@ -44,7 +44,9 @@ export function Voice({ seed }: { seed?: string }) {
     speaking: t.statusSpeaking,
   }[convo.phase]
   const lastAssistant = [...convo.items].reverse().find((item) => item.kind === 'assistant')
-  const quote = convo.phase === 'listening' ? convo.heard : lastAssistant?.kind === 'assistant' ? lastAssistant.text : convo.heard
+  const lastUser = [...convo.items].reverse().find((item) => item.kind === 'user')
+  const said = convo.phase === 'listening' && convo.heard ? convo.heard : lastUser?.kind === 'user' ? lastUser.text : ''
+  const quote = lastAssistant?.kind === 'assistant' ? lastAssistant.text : ''
   const cards = convo.items.filter((item) => item.kind === 'card').slice(-2)
   const notices = convo.items.filter((item) => item.kind === 'notice').slice(-1)
 
@@ -80,7 +82,13 @@ export function Voice({ seed }: { seed?: string }) {
         <div className="voice-status" aria-live="polite">
           {status}
         </div>
-        <div className={`voice-quote ${quote ? '' : 'dim'}`} aria-live="polite">
+        {said && (
+          <div className="voice-said">
+            <span className="who">{t.youSaid}</span>
+            {said}
+          </div>
+        )}
+        <div className={`voice-quote ${quote ? '' : 'dim'}`} style={said ? { marginTop: 10 } : undefined} aria-live="polite">
           {quote ? `“${quote}”` : t.voiceExample}
         </div>
         {notices.map((item) =>
@@ -114,10 +122,7 @@ export function Voice({ seed }: { seed?: string }) {
           </button>
           <button
             className="round"
-            onClick={() => {
-              endSession()
-              open({ kind: 'chat' })
-            }}
+            onClick={() => open({ kind: 'chat' })}
             aria-label={t.openChat}
           >
             <Check size={22} />

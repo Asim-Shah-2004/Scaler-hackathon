@@ -378,6 +378,8 @@ export const en = {
   guideClinicsBody: 'Clinics close to you, with distance and a call button.',
   guideProfileTitle: 'Your settings',
   guideProfileBody: 'Change your language, hide health details or take the tour again.',
+  youSaid: 'You',
+  fabHint: 'Tap and speak',
 }
 
 export type Strings = typeof en
