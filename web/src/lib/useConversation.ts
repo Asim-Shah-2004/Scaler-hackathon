@@ -41,6 +41,7 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   const lastInput = useRef<Input | null>(null)
   const handsFreeRef = useRef(handsFree)
   const listenRef = useRef<() => void>(() => undefined)
+  const greetingRun = useRef(0)
   handsFreeRef.current = handsFree
   player.current.language = language
   const context = useRef({ language, screen, onUi })
@@ -181,6 +182,7 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   listenRef.current = () => void listen()
 
   const tap = useCallback(() => {
+    greetingRun.current += 1
     if (phase === 'listening') return recorder.current.stop('speech')
     if (phase === 'speaking' || phase === 'thinking') {
       abort.current?.abort()
@@ -191,6 +193,7 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   }, [listen, phase, speak])
 
   const stopAll = useCallback(() => {
+    greetingRun.current += 1
     setHandsFree(false)
     abort.current?.abort()
     player.current.reset()
@@ -205,16 +208,19 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
 
   const playGreeting = useCallback(
     async (url: string, text: string) => {
+      const run = (greetingRun.current += 1)
       setItems((list) => [...list, { id: key(), kind: 'assistant', text }])
       setHeard(text)
       setPhase('speaking')
       try {
         await player.current.playUrl(url)
       } catch {
+        if (run !== greetingRun.current) return
         player.current.text(0, text)
         player.current.audio(0, null)
         return player.current.finish()
       }
+      if (run !== greetingRun.current) return
       setPhase('idle')
       if (handsFreeRef.current) void listen()
     },

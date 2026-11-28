@@ -27,6 +27,7 @@ export function Voice({ seed }: { seed?: string }) {
     if (active && !seed) return
     begin()
     if (seed) return void convo.send({ text: seed })
+    convo.setHandsFree(true)
     if (!profile?.name && config?.voice.tts) {
       api
         .greetingText(language, true)
