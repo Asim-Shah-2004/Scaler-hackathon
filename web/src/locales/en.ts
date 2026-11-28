@@ -120,6 +120,7 @@ export const en = {
   voiceFoot: 'Stay in the conversation. Review every change.',
   voiceExample: '“I have very painful periods”',
   endConversation: 'End conversation',
+  minimise: 'Keep talking while you browse',
   openChat: 'Open as chat',
 
   chatTitle: 'Sakhi',
