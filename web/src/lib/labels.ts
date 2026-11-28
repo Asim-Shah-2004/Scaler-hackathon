@@ -174,6 +174,7 @@ const TASK_KINDS: Record<string, CardType> = {
 }
 
 export function taskKind(t: Strings, kind: string): string {
+  if (kind === 'asha_visit') return t.ashaEyebrow
   return TASK_KINDS[kind] ? cardLabel(t, TASK_KINDS[kind]) : kind
 }
 

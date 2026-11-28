@@ -13,6 +13,7 @@ import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
 import { guides, homeSteps, pageSteps } from './lib/guides'
 import { useVoiceSession, VoiceSessionProvider } from './lib/voiceSession'
+import { Asha } from './screens/Asha'
 import { CareTeam } from './screens/CareTeam'
 import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
@@ -192,6 +193,10 @@ export function App() {
       profile?.role === 'coordinator' ? (
         <div className="content">
           <Coordinator />
+        </div>
+      ) : profile?.role === 'asha' ? (
+        <div className="content">
+          <Asha />
         </div>
       ) : (
         <PatientApp />
