@@ -48,7 +48,7 @@ def signature(card: Doc) -> tuple[object, ...]:
         "barrier": (data.get("barrier"),),
         "callback": (),
         "referral": (data.get("specialty"),),
-        "info": (str(data.get("title", "")).strip().lower(),),
+        "info": (str(data.get("title", "")).strip().lower(), tuple(data.get("points") or ())[:1]),
     }
     return (card["type"], *keys.get(card["type"], (card.get("id"),)))
 
@@ -72,6 +72,33 @@ async def confirm(store: DocumentStore, user: Doc, card_id: str) -> tuple[Doc, D
     if card["status"] != "proposed":
         return card, user
     return await store.put("cards", await effects.apply(store, user, card)), user
+
+
+async def reschedule(store: DocumentStore, user: Doc, card_id: str, slot: str) -> Doc:
+    card = await _owned(store, user, card_id)
+    movable = card["type"] == "appointment" and card["status"] in ("proposed", "confirmed")
+    if not movable or slot not in card.get("slots", []):
+        raise CardError(card_id)
+    old = card["data"]["slot"]
+    result = card.get("result") or {}
+    if card["status"] == "confirmed":
+        await effects.move_appointment(store, user, result, slot)
+    lines = [{**line, "v": slot} if line["k"] == "when" else line for line in card["lines"]]
+    others = [s for s in card["slots"] if s != slot] + [old]
+    return await store.put("cards", {**card, "data": {**card["data"], "slot": slot}, "lines": lines, "slots": others})
+
+
+async def undo(store: DocumentStore, user: Doc, card_id: str) -> Doc:
+    card = await _owned(store, user, card_id)
+    if card["status"] != "confirmed":
+        return card
+    return await store.put("cards", await effects.undo(store, user, card))
+
+
+async def undo_last(store: DocumentStore, user: Doc) -> Doc | None:
+    saved = await store.find("cards", user_id=user["id"], status="confirmed", limit=5)
+    latest = max(saved, key=lambda card: card.get("updated_at", ""), default=None)
+    return await undo(store, user, latest["id"]) if latest else None
 
 
 async def dismiss(store: DocumentStore, user: Doc, card_id: str) -> Doc:

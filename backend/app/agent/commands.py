@@ -46,6 +46,12 @@ TOUR = re.compile(r"\btour\b|guide me|टूर|गाइड", re.IGNORECASE)
 END = re.compile(r"\b(bye|goodbye|end (the )?(call|conversation)|stop listening)\b|बाय|अलविदा|बात खत्म", re.IGNORECASE)
 
 
+UNDO = re.compile(
+    r"\bundo\b|\b(cancel|remove|delete) (that|it|this)\b|wapas le|hata do|cancel kar do|वापस ले|हटा दो|रद्द कर",
+    re.IGNORECASE,
+)
+
+
 def _language(text: str) -> act.Action | None:
     if not LANGUAGE_CUE.search(text):
         return None
@@ -68,6 +74,8 @@ def detect(text: str) -> list[act.Action]:
     if len(text.split()) > 14:
         return []
     found: list[act.Action] = []
+    if UNDO.search(text):
+        return [act.UndoLast(type="undo_last")]
     language = _language(text)
     if language:
         found.append(language)

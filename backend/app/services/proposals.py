@@ -53,7 +53,7 @@ def appointment(user: Doc, action: act.BookAppointment) -> Doc:
     facility = _pick_facility(user, action.facility_id, action.specialty, action.mode == "teleconsult")
     slot = slots.closest(facility["id"], action.preferred_date, action.preferred_time) if facility else None
     data = {**action.model_dump(), "facility": facility, "slot": slot}
-    return _card(
+    card = _card(
         user,
         "appointment",
         "Book appointment",
@@ -66,6 +66,14 @@ def appointment(user: Doc, action: act.BookAppointment) -> Doc:
         ],
         data,
     )
+    return {**card, "slots": other_slots(facility, slot)}
+
+
+def other_slots(facility: Doc | None, slot: str | None) -> list[str]:
+    if not facility or not slot:
+        return []
+    start = date.fromisoformat(slot[:10])
+    return [s for s in slots.available(facility["id"], start, days=3, limit=5) if s != slot][:3]
 
 
 def reminder(user: Doc, action: act.SetReminder) -> Doc:

@@ -101,6 +101,10 @@ class CancelCard(_Action):
 Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat"]
 
 
+class UndoLast(_Action):
+    type: Literal["undo_last"]
+
+
 class Navigate(_Action):
     type: Literal["navigate"]
     screen: Screen
@@ -141,6 +145,7 @@ Action = Annotated[
     | Emergency
     | ConfirmCard
     | CancelCard
+    | UndoLast
     | Navigate
     | SetLanguage
     | SetDiscreet

@@ -68,16 +68,40 @@ async def history(user: UserDep, c: ContainerDep) -> list[dict[str, object]]:
     return sorted(messages, key=lambda m: m.get("ts", 0))
 
 
+class SlotChange(BaseModel):
+    slot: str = Field(min_length=10, max_length=25)
+
+
+@router.post("/cards/{card_id}/slot")
+async def change_slot(card_id: str, body: SlotChange, user: UserDep, c: ContainerDep) -> dict:
+    try:
+        return await cards.reschedule(c.store, user, card_id, body.slot)
+    except cards.CardError as error:
+        raise HTTPException(404, "Card or slot not found") from error
+
+
 @router.post("/cards/{card_id}/{decision}")
-async def decide(card_id: str, decision: Literal["confirm", "dismiss"], user: UserDep, c: ContainerDep) -> dict:
+async def decide(card_id: str, decision: Literal["confirm", "dismiss", "undo"], user: UserDep, c: ContainerDep) -> dict:
     try:
         if decision == "confirm":
             card, _ = await cards.confirm(c.store, user, card_id)
+        elif decision == "undo":
+            card = await cards.undo(c.store, user, card_id)
         else:
             card = await cards.dismiss(c.store, user, card_id)
     except cards.CardError as error:
         raise HTTPException(404, "Card not found") from error
     return card
+
+
+@router.post("/reminders/{reminder_id}/taken")
+async def reminder_taken(reminder_id: str, user: UserDep, c: ContainerDep) -> dict[str, str]:
+    reminder = await c.store.get("reminders", reminder_id)
+    if not reminder or reminder.get("user_id") != user["id"]:
+        raise HTTPException(404, "Reminder not found")
+    await c.store.put("reminders", {**reminder, "last_taken": today().isoformat()})
+    await timeline.record(c.store, user["id"], "reminder", "Taken", reminder["title"])
+    return {"status": "taken"}
 
 
 @router.delete("/reminders/{reminder_id}")

@@ -60,7 +60,7 @@ async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, 
         when.date().isoformat(),
     )
     await store.put("reminders", {**reminder, "specialty": data["specialty"], "facility": facility.get("name")})
-    await tasks.open_task(
+    task = await tasks.open_task(
         store,
         user,
         "appointment",
@@ -71,7 +71,7 @@ async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, 
     await timeline.record(
         store, user["id"], "appointment", "Appointment booked", f"{facility.get('name')} · {data['slot']}"
     )
-    return {"appointment_id": appointment["id"]}
+    return {"appointment_id": appointment["id"], "reminder_id": reminder["id"], "task_id": task["id"]}
 
 
 async def _reminder(store: DocumentStore, user: Doc, card: Doc) -> dict[str, object]:
@@ -163,6 +163,37 @@ async def _put_reminder(
             "on": on,
         },
     )
+
+
+async def move_appointment(store: DocumentStore, user: Doc, result: dict[str, object], slot: str) -> None:
+    appointment = await store.get("appointments", str(result.get("appointment_id")))
+    if appointment:
+        await store.put("appointments", {**appointment, "slot": slot})
+    reminder = await store.get("reminders", str(result.get("reminder_id")))
+    if reminder:
+        when = datetime.fromisoformat(slot)
+        moved = {"times": [(when - timedelta(hours=2)).strftime("%H:%M")], "on": when.date().isoformat()}
+        await store.put("reminders", {**reminder, **moved})
+    await timeline.record(store, user["id"], "appointment", "Appointment moved", slot)
+
+
+REVERSE = {"appointment_id": ("appointments", "cancelled"), "reminder_id": ("reminders", "stopped")}
+
+
+async def undo(store: DocumentStore, user: Doc, card: Doc) -> Doc:
+    result = card.get("result") or {}
+    if not result.get("merged"):
+        for key, (collection, status) in {**REVERSE, "referral_id": ("referrals", "cancelled")}.items():
+            doc = await store.get(collection, result[key]) if result.get(key) else None
+            if doc:
+                await store.put(collection, {**doc, "status": status})
+        task = await store.get("tasks", result["task_id"]) if result.get("task_id") else None
+        if task:
+            await store.put("tasks", {**task, "status": "done", "note": "Undone by patient"})
+        if result.get("period_id"):
+            await store.delete("periods", result["period_id"])
+    await timeline.record(store, user["id"], card["type"], "Undone", card["title"])
+    return {**card, "status": "undone"}
 
 
 def _join(values: object) -> str:
