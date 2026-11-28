@@ -46,15 +46,16 @@ async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, 
         },
     )
     when = datetime.fromisoformat(data["slot"])
-    await _put_reminder(
+    reminder = await _put_reminder(
         store,
         user,
         "appointment",
         f"{SPECIALTIES[data['specialty']]} at {facility.get('name')}",
         [(when - timedelta(hours=2)).strftime("%H:%M")],
-        1,
+        None,
         when.date().isoformat(),
     )
+    await store.put("reminders", {**reminder, "specialty": data["specialty"], "facility": facility.get("name")})
     await tasks.open_task(
         store,
         user,
