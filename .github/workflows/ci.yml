@@ -33,6 +33,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Lockfile uses the public npm registry
+        run: "! grep -o '\"resolved\": \"https://[^/]*' package-lock.json | grep -v registry.npmjs.org"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
