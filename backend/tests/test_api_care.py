@@ -3,14 +3,8 @@ from tests.fakes import reply
 
 
 def book(api, headers):
-    api.c.groq.replies.append(
-        reply(
-            "बुक कर दूँ?",
-            {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"},
-        )
-    )
-    events = api.turn(headers, text="appointment")
-    return next(e["card"] for e in events if e["type"] == "card")
+    action = {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"}
+    return api.propose(headers, action)
 
 
 def test_appointment_booking_creates_reminder_and_task(api):
@@ -68,7 +62,7 @@ def test_forget_removes_personal_data(api):
     headers = api.login()
     book(api, headers)
     removed = api.client.delete("/v1/me/data", headers=headers).json()["removed"]
-    assert removed >= 2
+    assert removed >= 1
     assert api.client.get("/v1/home", headers=headers).json()["pending_cards"] == []
 
 

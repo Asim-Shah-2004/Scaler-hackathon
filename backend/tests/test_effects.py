@@ -60,3 +60,23 @@ async def test_same_visit_is_not_booked_twice():
         await cards.confirm(store, user, card["id"])
     assert len(await store.find("appointments", user_id="u1")) == 1
     assert len(await store.find("reminders", user_id="u1")) == 1
+
+
+async def test_agreed_action_is_saved_at_once():
+    store, user = await store_with_user()
+    action = act.SetReminder(type="set_reminder", title="Iron", times=["21:00"], agreed=True)
+    card, _ = await cards.handle(store, user, action)
+    assert card["status"] == "confirmed"
+    assert len(await store.find("reminders", user_id="u1")) == 1
+
+
+async def test_unagreed_action_waits_for_her():
+    store, user = await store_with_user()
+    card, _ = await cards.handle(store, user, act.SetReminder(type="set_reminder", title="Iron", times=["21:00"]))
+    assert card["status"] == "proposed"
+    assert await store.find("reminders", user_id="u1") == []
+
+
+def test_agreed_flag_is_not_stored_in_card_data():
+    action = act.parse({"actions": [{"type": "log_concern", "summary": "Cramps", "agreed": True}]})[0]
+    assert action.agreed and "agreed" not in action.model_dump()

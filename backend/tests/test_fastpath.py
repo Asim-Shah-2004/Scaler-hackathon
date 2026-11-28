@@ -37,3 +37,16 @@ def test_first_run_greeting_for_every_language():
     from app.voice.languages import LANGUAGES
 
     assert set(FIRST_RUN) == set(LANGUAGES)
+
+
+def test_direct_requests_are_recognised():
+    for text in ("Book me a gynaecologist", "remind me at 9 pm", "yaad dila dena", "मुझे बुक कर दो", "please note this"):
+        assert fastpath.requests(text), text
+    for text in ("I feel tired", "my periods are painful", "मुझे दर्द है", "I am upset"):
+        assert not fastpath.requests(text), text
+
+
+def test_short_agreement_is_recognised():
+    assert fastpath.agrees("yes please note it")
+    assert fastpath.agrees("haan")
+    assert not fastpath.agrees("my periods are painful")

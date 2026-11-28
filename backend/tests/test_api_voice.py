@@ -12,32 +12,42 @@ CONCERN = reply(
     {"type": "record_barrier", "barrier": "childcare", "note": "kids at home"},
 )
 
+BOOKING = reply(
+    "कल सुबह 11 बजे गायनेकोलॉजिस्ट से वीडियो कॉल रख दूँ?",
+    {"type": "book_appointment", "specialty": "gynaecology", "preferred_time": "11:00", "mode": "teleconsult"},
+)
+
+NOTED = reply(
+    "ठीक है, मैंने नोट कर लिया।",
+    {"type": "log_concern", "summary": "Painful periods", "severity": 4, "specialty": "gynaecology"},
+)
+
 
 def types(events):
     return [event["type"] for event in events]
 
 
 def test_audio_turn_streams_transcript_text_audio_cards(api):
-    api.c.groq.replies.append(CONCERN)
+    api.c.groq.replies.append(NOTED)
     headers = api.login()
     events = api.turn(headers, audio=b"\x1a\x45\xdf\xa3fake")
     assert events[0] == {"type": "transcript", "text": "मुझे बहुत दर्द है", "ms": events[0]["ms"]}
-    assert types(events).count("card") == 2
+    assert types(events).count("card") == 1
     assert "audio" in types(events) and events[-1]["type"] == "done"
     texts = [e["text"] for e in events if e["type"] == "text"]
     assert all("###" not in t for t in texts)
 
 
-def test_yes_confirms_pending_card_without_model(api):
-    api.c.groq.replies.append(CONCERN)
+def test_yes_to_an_offer_books_without_a_second_question(api):
+    api.c.groq.replies += [BOOKING, BOOKING]
     headers = api.login()
-    api.turn(headers, text="periods mein dard")
+    first = api.turn(headers, text="doctor se milna hai")
     events = api.turn(headers, text="हाँ")
     confirmed = [e["card"] for e in events if e["type"] == "card"]
-    assert confirmed and confirmed[0]["status"] == "confirmed"
-    assert len(api.c.groq.payloads) == 1
+    assert "card" not in types(first)
+    assert [c["status"] for c in confirmed] == ["confirmed"]
     home = api.client.get("/v1/home", headers=headers).json()
-    assert home["care"]["open_requests"] == 1
+    assert len(home["appointments"]) == 1
 
 
 def test_emergency_is_raised_before_model(api):
@@ -60,12 +70,12 @@ def test_profile_update_applies_immediately(api):
 
 
 def test_prompt_contains_pending_cards_and_language(api):
-    api.c.groq.replies += [CONCERN, reply("ठीक है।")]
+    api.c.groq.replies += [BOOKING, reply("ठीक है।")]
     headers = api.login()
     api.turn(headers, text="dard")
     api.turn(headers, text="kal subah appointment chahiye")
     system = api.c.groq.payloads[1]["messages"][0]["content"]
-    assert "Reply only in Hindi" in system and "pending_cards" in system and "crd_" in system
+    assert "Reply only in Hindi" in system and "pending_cards" in system and "current_screen" in system
 
 
 def test_turn_requires_input(api):
@@ -86,11 +96,25 @@ def test_transcribe_returns_text(api):
     assert api.client.post("/v1/voice/transcribe", files=files, headers=headers).json() == {"text": "मुझे बहुत दर्द है"}
 
 
-def test_cards_arrive_before_speech(api):
+def test_offer_in_words_shows_no_card(api):
     api.c.groq.replies.append(CONCERN)
     events = api.turn(api.login(), text="dard")
-    order = types(events)
-    assert order.index("card") < order.index("text")
+    assert "card" not in types(events)
+
+
+def test_agreed_concern_is_saved_without_second_question(api):
+    api.c.groq.replies.append(NOTED)
+    events = api.turn(api.login(), text="haan note kar lo")
+    cards = [e["card"] for e in events if e["type"] == "card"]
+    assert [c["status"] for c in cards] == ["confirmed"]
+
+
+def test_same_card_is_not_shown_twice(api):
+    api.c.groq.replies += [NOTED, NOTED]
+    headers = api.login()
+    api.turn(headers, text="note kar lo")
+    events = api.turn(headers, text="note kar lo")
+    assert "card" not in types(events)
 
 
 def test_model_without_format_still_speaks(api):
