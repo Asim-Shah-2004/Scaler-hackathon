@@ -26,6 +26,7 @@ class TurnInput:
     text: str | None = None
     audio: bytes | None = None
     mime: str = "audio/webm"
+    speak: bool = True
 
 
 @dataclass
@@ -145,11 +146,14 @@ class Turn:
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
         for sentence in sentences:
             index = len(self.audio_tasks)
-            self.audio_tasks.append(asyncio.create_task(self.c.tts.speak(sentence, self.language.code)))
+            self.audio_tasks.append(asyncio.create_task(self._voice(sentence)))
             yield {"type": "text", "index": index, "text": sentence}
         while self.sent_audio < len(self.audio_tasks) and self.audio_tasks[self.sent_audio].done():
             yield self._audio_event(self.sent_audio, self.audio_tasks[self.sent_audio].result())
             self.sent_audio += 1
+
+    async def _voice(self, sentence: str) -> bytes | None:
+        return await self.c.tts.speak(sentence, self.language.code) if self.data.speak else None
 
     async def _drain(self) -> AsyncIterator[Event]:
         while self.sent_audio < len(self.audio_tasks):

@@ -109,3 +109,12 @@ def test_voice_turns_are_rate_limited(api, monkeypatch):
     api.turn(headers, text="hello")
     response = api.client.post("/v1/voice/turn", data={"text": "again"}, headers=headers)
     assert response.status_code == 429
+
+
+def test_chat_turns_can_skip_speech(api):
+    api.c.groq.replies.append(reply("ठीक है।"))
+    response = api.client.post(
+        "/v1/voice/turn", data={"text": "hi", "speak": "false", "language": "hi-IN"}, headers=api.login()
+    )
+    audio = [line for line in response.text.splitlines() if '"type":"audio"' in line]
+    assert audio and all('"data":null' in line for line in audio)

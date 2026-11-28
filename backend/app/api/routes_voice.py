@@ -28,6 +28,7 @@ async def turn(
     c: ContainerDep,
     language: Annotated[str, Form()] = "",
     text: Annotated[str | None, Form()] = None,
+    speak: Annotated[bool, Form()] = True,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -41,6 +42,7 @@ async def turn(
         text=text if payload is None else None,
         audio=payload,
         mime=(audio.content_type if audio else None) or "audio/webm",
+        speak=speak,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),
