@@ -1,166 +1,200 @@
-import { AlarmClock, CalendarCheck2, Droplet, EyeOff, HeartHandshake, Phone, Video } from 'lucide-react'
+import {
+  AlarmClock,
+  ArrowRight,
+  ArrowUpRight,
+  AudioLines,
+  CalendarCheck2,
+  CalendarHeart,
+  EyeOff,
+  HeartHandshake,
+  MapPinned,
+  PencilLine,
+  Sprout,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
+import { Wordmark } from '../components/Brand'
+import { Orb } from '../components/Orb'
 import { ActionCard } from '../components/ActionCard'
-import { MicOrb } from '../components/MicOrb'
 import { api } from '../lib/api'
-import { ago, SPECIALTY, time12, todayIso, when } from '../lib/format'
-import { suggestions } from '../lib/i18n'
+import { time, when } from '../lib/format'
+import { fmt } from '../lib/i18n'
+import { specialty } from '../lib/labels'
 import type { Card } from '../lib/types'
-import { useApp } from '../state'
+import { useApp, type Route } from '../state'
+
+function Tool({ icon: Icon, title, body, route }: { icon: LucideIcon; title: string; body: string; route: Route }) {
+  const { go } = useApp()
+  return (
+    <button className="tool" onClick={() => go(route)}>
+      <span className="glyph">
+        <Icon size={19} />
+      </span>
+      <span>
+        <span className="strong" style={{ display: 'block' }}>
+          {title}
+        </span>
+        <span className="tiny">{body}</span>
+      </span>
+    </button>
+  )
+}
 
 export function Home({ onHide }: { onHide: () => void }) {
-  const { t, home, profile, language, openTalk, refresh, toast } = useApp()
+  const { t, home, profile, language, open, go, refresh, toast } = useApp()
+  const firstName = profile?.name?.split(' ')[0]
+  const pending = home?.pending_cards ?? []
+  const next = home?.appointments[0]
+  const reminder = home?.reminders[0]
+  const cycle = home?.cycle
   const discreet = Boolean(profile?.discreet)
+
   const decide = async (card: Card, decision: 'confirm' | 'dismiss') => {
     await api.decide(card.id, decision)
     await refresh()
-    toast(decision === 'confirm' ? t.confirmed : t.dismissed)
+    toast(decision === 'confirm' ? t.saved : t.cancelled)
   }
-  const logToday = async () => {
-    await api.logPeriod({ start_date: todayIso() })
-    await refresh()
-    toast(t.confirmed)
-  }
-  const next = home?.appointments[0]
-  const cycle = home?.cycle
-  const firstName = profile?.name?.split(' ')[0]
 
   return (
-    <div className="screen gradient-top">
-      <div className="row">
-        <div className="grow">
-          <div className="muted small">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <div className="h2">
-            {t.greeting}
-            {firstName ? `, ${firstName}` : ''}
-          </div>
-        </div>
-        <button className="round-btn glass" onClick={onHide} aria-label={t.quickHide}>
-          <EyeOff size={19} />
+    <div className="page">
+      <div className="topbar">
+        <span className="grow">
+          <Wordmark />
+        </span>
+        <button className="icon-btn" onClick={onHide} aria-label={t.quickHide} data-tour="hide">
+          <EyeOff size={20} />
+        </button>
+        <button className="icon-btn" onClick={() => go('profile')} aria-label={t.toolProfile}>
+          <UserRound size={21} />
         </button>
       </div>
 
-      <div className="box lilac" style={{ marginTop: 16, padding: 20 }}>
-        <div className="row" style={{ alignItems: 'flex-start' }}>
+      <div className="display" style={{ marginTop: 26 }}>
+        {firstName ? fmt(t.hello, { name: firstName }) : t.helloAnon}
+        <br />
+        {t.homeHeadline}
+      </div>
+      {profile?.city && <p className="body" style={{ marginTop: 8 }}>{profile.city}</p>}
+
+      <button className="card meadow tap" style={{ marginTop: 22, padding: 20 }} onClick={() => open({ kind: 'voice' })} data-tour="talk">
+        <div className="row" style={{ alignItems: 'center' }}>
           <div className="grow">
-            <div className="h2">{discreet ? 'How can I help?' : t.heroTitle}</div>
-            <p className="muted small" style={{ marginTop: 6 }}>
+            <div className="eyebrow" style={{ fontSize: 10.5 }}>
+              {t.heroEyebrow}
+            </div>
+            <div className="title" style={{ marginTop: 10 }}>
+              {t.talkTo}
+            </div>
+            <p className="body" style={{ marginTop: 6 }}>
               {t.heroBody}
             </p>
+            <span className="row strong" style={{ gap: 8, marginTop: 16, fontSize: 14 }}>
+              <AudioLines size={18} /> {t.startConversation}
+            </span>
           </div>
-          <MicOrb phase="idle" onTap={() => openTalk()} label={t.tapToSpeak} />
-        </div>
-        <div className="chips" style={{ marginTop: 16 }}>
-          {suggestions(language).slice(0, 4).map((text) => (
-            <button key={text} className="chip" onClick={() => openTalk(text)}>
-              {text}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {home && home.pending_cards.length > 0 && (
-        <>
-          <div className="section-title">{t.pending}</div>
-          <div className="col">
-            {home.pending_cards.map((card) => (
-              <ActionCard key={card.id} card={card} onDecide={decide} />
-            ))}
+          <div className="orb-stage">
+            <Orb size={112} />
           </div>
-        </>
-      )}
+        </div>
+      </button>
 
-      <div className="section-title">{t.nextAppointment}</div>
-      <div className="box sky">
-        {next ? (
-          <div className="col" style={{ gap: 10 }}>
-            <div className="row">
-              <span className="disc">{next.mode === 'teleconsult' ? <Video size={18} /> : <CalendarCheck2 size={18} />}</span>
+      <button className="card tap row" style={{ marginTop: 12 }} onClick={() => open({ kind: 'chat' })}>
+        <PencilLine size={20} />
+        <div className="grow">
+          <div className="strong">{t.preferType}</div>
+          <div className="small">{t.preferTypeBody}</div>
+        </div>
+        <ArrowRight size={20} />
+      </button>
+
+      <div data-tour="prepared">
+        {pending.length > 0 && (
+          <div className="card sand" style={{ marginTop: 12 }}>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <Sprout size={20} color="var(--forest)" />
               <div className="grow">
-                <div className="h3">{when(next.slot, language)}</div>
-                <div className="small muted ellipsis">
-                  {discreet ? 'Visit' : SPECIALTY[next.specialty]} · {next.facility_name}
-                </div>
+                <div className="strong">{t.preparedBy}</div>
+                <div className="small">{t.waitingOk}</div>
               </div>
             </div>
-            {next.facility_phone && (
-              <a className="pill light sm" href={`tel:${next.facility_phone.replace(/\s/g, '')}`} style={{ textDecoration: 'none' }}>
-                <Phone size={16} /> {t.call}
-              </a>
-            )}
+            <div className="stack" style={{ marginTop: 14 }}>
+              {pending.slice(0, 2).map((card) => (
+                <ActionCard key={card.id} card={card} onDecide={decide} />
+              ))}
+            </div>
           </div>
-        ) : (
-          <div className="small muted">{t.noAppointment}</div>
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
-        <div className="box peach">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span className="h3">{t.reminders}</span>
-            <span className="disc sm">
-              <AlarmClock size={15} />
-            </span>
-          </div>
-          <div className="col" style={{ gap: 6, marginTop: 10 }}>
-            {home?.reminders.length ? (
-              home.reminders.slice(0, 3).map((r) => (
-                <div key={r.id} className="small">
-                  <b>{time12(r.times[0])}</b> <span className="muted">{discreet ? 'Reminder' : r.title}</span>
-                </div>
-              ))
-            ) : (
-              <div className="tiny muted">{t.noReminders}</div>
-            )}
-          </div>
-        </div>
-        <div className="box sage">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span className="h3">{discreet ? 'Calendar' : t.cycle}</span>
-            <span className="disc sm">
-              <Droplet size={15} />
-            </span>
-          </div>
-          {cycle && cycle.status !== 'empty' ? (
-            <div style={{ marginTop: 10 }}>
-              <div style={{ fontSize: 30, fontWeight: 800 }}>{Math.max(0, cycle.days_until_next ?? 0)}</div>
-              <div className="tiny muted">
-                {t.periodIn} {t.days}
-              </div>
+      <div className="section" data-tour="ahead">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">{t.aheadEyebrow}</div>
+            <div className="title" style={{ fontSize: 20, marginTop: 4 }}>
+              {t.aheadTitle}
             </div>
-          ) : (
-            <button className="pill sm" style={{ marginTop: 12, width: '100%' }} onClick={logToday}>
-              {t.logPeriod}
-            </button>
-          )}
+          </div>
+          <button className="icon-btn" onClick={() => go('care')} aria-label={t.toolCareTeam}>
+            <ArrowUpRight size={22} />
+          </button>
+        </div>
+        <div className="stack" style={{ gap: 10 }}>
+          <button className="card tap row" onClick={() => go('visits')}>
+            <CalendarCheck2 size={20} color="var(--forest)" />
+            <div className="grow">
+              {next ? (
+                <>
+                  <div className="strong">{when(next.slot, language)}</div>
+                  <div className="small ellipsis">
+                    {discreet ? t.cardAppointment : specialty(t, next.specialty)} · {next.facility_name}
+                  </div>
+                </>
+              ) : (
+                <div className="small">{t.noVisit}</div>
+              )}
+            </div>
+          </button>
+          <button className="card tap row" onClick={() => go('reminders')}>
+            <AlarmClock size={20} color="var(--forest)" />
+            <div className="grow">
+              {reminder ? (
+                <>
+                  <div className="strong">{time(reminder.times[0], language)}</div>
+                  <div className="small ellipsis">{discreet ? t.cardReminder : reminder.title}</div>
+                </>
+              ) : (
+                <div className="small">{t.noReminders}</div>
+              )}
+            </div>
+          </button>
+          <button className="card tap row" onClick={() => go('cycle')}>
+            <CalendarHeart size={20} color="var(--forest)" />
+            <div className="grow small">
+              {cycle && cycle.status !== 'empty'
+                ? fmt(t.periodIn, { n: Math.max(0, cycle.days_until_next ?? 0) })
+                : t.logPeriodHint}
+            </div>
+          </button>
         </div>
       </div>
 
-      <div className="section-title">{t.careTeam}</div>
-      <div className="box">
-        <div className="row">
-          <span className="disc ink">
-            <HeartHandshake size={18} />
-          </span>
-          <div className="grow">
-            <div className="h3">
-              {home?.care.open_requests ?? 0} {t.open} · {home?.care.in_progress ?? 0} {t.inProgress}
-            </div>
-            <div className="tiny muted">{t.careBody}</div>
-          </div>
+      <div className="section" data-tour="tools">
+        <div className="eyebrow">{t.toolsEyebrow}</div>
+        <div className="title" style={{ fontSize: 20, margin: '4px 0 14px' }}>
+          {t.toolsTitle}
         </div>
-        {home?.timeline.slice(0, 4).map((event) => (
-          <div key={event.id} className="list-item">
-            <span className="dot" style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--accent)' }} />
-            <div className="grow">
-              <div className="small" style={{ fontWeight: 600 }}>
-                {event.title}
-              </div>
-              {!discreet && event.detail && <div className="tiny muted ellipsis">{event.detail}</div>}
-            </div>
-            <span className="tiny muted">{ago(event.created_at)}</span>
-          </div>
-        ))}
+        <div className="tool-grid">
+          <Tool icon={CalendarCheck2} title={t.toolVisits} body={t.toolVisitsBody} route="visits" />
+          <Tool icon={AlarmClock} title={t.toolReminders} body={t.toolRemindersBody} route="reminders" />
+          <Tool icon={CalendarHeart} title={t.toolCycle} body={t.toolCycleBody} route="cycle" />
+          <Tool icon={HeartHandshake} title={t.toolCareTeam} body={t.toolCareTeamBody} route="care" />
+          <Tool icon={MapPinned} title={t.toolClinics} body={t.toolClinicsBody} route="clinics" />
+          <Tool icon={UserRound} title={t.toolProfile} body={t.toolProfileBody} route="profile" />
+        </div>
       </div>
+      <p className="tiny center" style={{ marginTop: 28 }}>
+        {home?.care.open_requests ? fmt(t.careOpen, { n: home.care.open_requests }) : t.careNone}
+      </p>
     </div>
   )
 }
