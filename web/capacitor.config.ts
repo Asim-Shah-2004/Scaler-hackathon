@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'CARE RELAY',
   webDir: 'dist',
   server: {
-    url: process.env.CAP_SERVER_URL ?? 'https://carerelay-344920654513.asia-south1.run.app',
+    url: process.env.CAP_SERVER_URL ?? 'https://carerelay-344920654513.asia-south1.run.app/app/',
     androidScheme: 'https',
     cleartext: false,
   },
