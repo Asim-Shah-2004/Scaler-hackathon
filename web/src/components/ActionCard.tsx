@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
+import { haptic } from '../lib/haptics'
 import { when } from '../lib/format'
 import { cardLabel, cardTitle, lineLabel, lineValue, option } from '../lib/labels'
 import type { Card, CardType } from '../lib/types'
@@ -47,7 +48,9 @@ export function ActionCard({ card, onDecide, compact = false }: { card: Card; on
   const decide = async (decision: 'confirm' | 'dismiss') => {
     if (!onDecide) return
     setBusy(decision)
-    await onDecide(card, decision).finally(() => setBusy(null))
+    await onDecide(card, decision)
+      .then(() => (decision === 'confirm' ? haptic.success() : undefined))
+      .finally(() => setBusy(null))
   }
   return (
     <div className={`action-card ${tone}`}>
