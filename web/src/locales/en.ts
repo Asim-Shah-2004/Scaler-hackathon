@@ -69,6 +69,8 @@ export const en = {
   noVisit: 'No visit booked yet. Say “book a doctor”.',
   noReminders: 'No reminders yet. Say “remind me at 9 pm”.',
   periodIn: 'Next period in {n} days',
+  periodLate: 'Your period may be {n} days late',
+  lessThanKm: 'Less than 1 km away',
   logPeriodHint: 'Log your period to see predictions.',
   careOpen: '{n} requests with your care team',
   careNone: 'Your care team is here when you need them.',
