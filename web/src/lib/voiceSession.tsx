@@ -1,0 +1,58 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useApp } from '../state'
+import type { Profile, UiAction } from './types'
+import { useConversation } from './useConversation'
+
+type Conversation = ReturnType<typeof useConversation>
+
+interface Session {
+  convo: Conversation
+  active: boolean
+  begin: () => void
+  end: () => void
+  onUi: (action: UiAction) => void
+}
+
+const Context = createContext<Session | null>(null)
+
+export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void }) {
+  const { t, language, profile, setProfile, route } = useApp()
+  const [active, setActive] = useState(false)
+  const endAfterReply = useRef(false)
+  const onProfile = useCallback(
+    (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
+    [profile, setProfile],
+  )
+  const handleUi = useCallback(
+    (action: UiAction) => {
+      if (action.type === 'end_conversation') endAfterReply.current = true
+      if (action.type === 'navigate' && action.screen === 'chat') endAfterReply.current = true
+      onUi(action)
+    },
+    [onUi],
+  )
+  const convo = useConversation({ language, t, speak: true, onProfile, onUi: handleUi, screen: route })
+  const stopAll = convo.stopAll
+
+  const end = useCallback(() => {
+    endAfterReply.current = false
+    stopAll()
+    setActive(false)
+  }, [stopAll])
+
+  useEffect(() => {
+    if (endAfterReply.current && convo.phase === 'idle') end()
+  }, [convo.phase, end])
+
+  const value = useMemo<Session>(
+    () => ({ convo, active, begin: () => setActive(true), end, onUi }),
+    [convo, active, end, onUi],
+  )
+  return <Context.Provider value={value}>{children}</Context.Provider>
+}
+
+export function useVoiceSession(): Session {
+  const value = useContext(Context)
+  if (!value) throw new Error('useVoiceSession outside VoiceSessionProvider')
+  return value
+}
