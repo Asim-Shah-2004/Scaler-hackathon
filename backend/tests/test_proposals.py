@@ -29,3 +29,10 @@ def test_info_and_emergency_need_no_confirmation():
     alarm = proposals.emergency(USER, "bleeding", ["ambulance"])
     assert not info["needs_confirm"] and not alarm["needs_confirm"]
     assert alarm["helplines"][0]["number"] == "108"
+
+
+def test_named_facility_gets_real_distance():
+    action = act.ReferNearer(type="refer_nearer", specialty="gynaecology", facility_id="fac_pune_partner_clinic")
+    card = proposals.referral(USER, action)
+    assert card["data"]["facility"]["distance_km"] is not None
+    assert all("None" not in str(line["v"]) for line in card["lines"])

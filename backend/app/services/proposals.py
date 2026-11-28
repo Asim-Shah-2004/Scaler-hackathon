@@ -135,7 +135,7 @@ def referral(user: Doc, action: act.ReferNearer) -> Doc:
         "Move your care to a nearer facility",
         [
             ("facility", facility and facility["name"]),
-            ("distance", facility and f"{facility.get('distance_km')} km"),
+            ("distance", facility and facility.get("distance_km") is not None and f"{facility['distance_km']} km"),
             ("specialist", SPECIALTIES[action.specialty]),
             ("reason", action.reason),
         ],
@@ -164,7 +164,8 @@ def profile(user: Doc, action: act.UpdateProfile) -> Doc:
 def _pick_facility(user: Doc, facility_id: str | None, specialty: str, teleconsult: bool) -> dict[str, object] | None:
     chosen = facilities.get(facility_id)
     if chosen and specialty in chosen.specialties:
-        return chosen.public()
+        here = facilities.origin(user.get("city"), user.get("lat"), user.get("lon"))
+        return chosen.public(facilities.haversine(here[0], here[1], chosen.lat, chosen.lon))
     options = facilities.nearest(user.get("city"), user.get("lat"), user.get("lon"), specialty, limit=6)
     if teleconsult:
         options = [option for option in options if option["teleconsult"]] or options
