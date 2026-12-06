@@ -64,6 +64,17 @@ def test_voice_navigation_acknowledges_action_when_model_gives_no_speech(api):
     assert events[-1]["type"] == "done"
 
 
+def test_voice_opens_cycle_health_views_without_changing_the_profile(api):
+    headers = api.login()
+    previous = api.client.get("/v1/me", headers=headers).json()
+    for utterance, panel in [("Open my pregnancy tracker", "pregnancy"), ("Show me the health check-in", "checkin")]:
+        api.c.groq.replies.append(reply("Here it is."))
+        events = api.turn(headers, text=utterance)
+        assert [event["action"]["panel"] for event in events if event["type"] == "ui"] == [panel]
+        assert events[-1]["type"] == "done"
+    assert api.client.get("/v1/me", headers=headers).json() == previous
+
+
 def test_cycle_diary_is_private_and_voice_drafts_without_saving(api):
     owner = api.login()
     other = api.login("+919876543211")

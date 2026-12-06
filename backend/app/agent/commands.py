@@ -50,6 +50,10 @@ def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
 
 def cycle_action(text: str, on_cycle: bool) -> act.OpenCycleView | None:
     words = text.strip().lower().rstrip(".?!।")
+    if re.fullmatch(r"(?:open|show(?: me)?) (?:the |my )?(?:pregnancy (?:view|tracker|journey)|pregnancy)", words):
+        return act.OpenCycleView(type="open_cycle_view", panel="pregnancy")
+    if re.fullmatch(r"(?:open|show(?: me)?) (?:the |my )?(?:symptom check.in|health check.in|check.in)", words):
+        return act.OpenCycleView(type="open_cycle_view", panel="checkin")
     if on_cycle:
         if words in {"next month", "previous month", "last month", "अगला महीना", "पिछला महीना"}:
             direction = "next" if words in {"next month", "अगला महीना"} else "previous"

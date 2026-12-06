@@ -102,7 +102,7 @@ export interface Period {
   pain?: number | null
 }
 
-export type CyclePanel = 'calendar' | 'diary' | 'patterns'
+export type CyclePanel = 'calendar' | 'diary' | 'patterns' | 'pregnancy' | 'checkin'
 
 export interface CycleDayDraft {
   symptoms: string[]

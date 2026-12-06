@@ -20,11 +20,11 @@
 
 | Area | Available | Outstanding |
 | --- | --- | --- |
-| Calendar | Month and day selection, recorded period start and end, estimated period start, optional fertility estimates, Monday or Sunday start | Period start correction and deletion, manual prediction settings, adaptive phase guidance, dedicated fertility mode |
+| Calendar | Month and day selection, colored recorded and estimated dates, optional fertility and ovulation estimates, selected-day summary and tip, Monday or Sunday start | Period start correction and deletion, manual prediction settings, adaptive phase guidance, dedicated fertility mode |
 | Diary | Custom symptoms, mood, flow, pain, energy, sleep, weight, temperature, water, activity, medication, cervical observations, test results and notes | Dedicated contraception and intimate activity logging, diary deletion, unit selection |
-| Patterns | Period history, recent diary timeline, selectable numeric charts with drill-down | Symptom and mood trends, period-duration charts, automatic interpretation, cycle-specific PDF report |
+| Patterns | Period history and duration bars, mood breakdown from recent diary entries, recorded symptom check-ins, selectable diary trends with drill-down | Symptom trends, automatic interpretation, cycle-specific PDF report |
 | Voice and tour | Shared compact dock, contextual calendar navigation, selected-day draft inputs from chat and live voice, first-run and replayable guide | Voice workflows for the remaining product areas |
-| Life stages | Existing sourced anatomy lessons and profile pregnancy fields | Week-by-week pregnancy, milestones, kick counter, postpartum, and perimenopause experiences |
+| Life stages | Pregnancy progress from a saved estimated due date, NHS week links, sourced anatomy lessons and perimenopause guidance in check-ins | Pregnancy milestones, kick counter, postpartum and dedicated perimenopause tracking |
 | Food and fitness | Diary water and activity inputs | Nutrition dashboard, meal plans, photo/barcode logging, nutrient totals and workout plans |
 | Reminders and privacy | Existing medication reminders, authenticated cloud records and account-data deletion | Cycle, fertility, test, contraception and hydration schedules, PIN, guest mode, local backup and restore, Health Connect, partner sharing and widget |
 

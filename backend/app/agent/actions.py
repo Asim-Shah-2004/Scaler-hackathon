@@ -196,7 +196,7 @@ class OpenPeriodLog(_Action):
     type: Literal["open_period_log"]
 
 
-CyclePanel = Literal["calendar", "diary", "patterns"]
+CyclePanel = Literal["calendar", "diary", "patterns", "pregnancy", "checkin"]
 
 
 class OpenCycleView(_Action):

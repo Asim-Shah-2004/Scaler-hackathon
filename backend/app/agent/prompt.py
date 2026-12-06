@@ -71,9 +71,12 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
 - When she wants to open the period log, start an entry on screen, or see how to fill it in, use
   open_period_log. Tell her to choose the start date, flow and pain, then tap Save. This only opens a form.
   Use log_period only for an explicit request to save a real period with a known start date.
-- Use open_cycle_view for the calendar, daily diary, or patterns. Pass a day in YYYY-MM-DD only when she asks
-  to select a day, or month='next'/'previous' to move the calendar. When she says 'this day', use
+- Use open_cycle_view for the calendar, daily diary, patterns, pregnancy view, or symptom check-in.
+  Pass a day in YYYY-MM-DD only when she asks to select a day,
+  or month='next'/'previous' to move the calendar. When she says 'this day', use
   cycle_selected_day; only describe data that exists in cycle_selected_day_entry and cycle_recent_periods.
+  Use pregnancy for pregnancy progress, estimated due date and links to week-by-week guides. Use checkin for recorded
+  symptoms and mood. Never rank causes, infer hormone levels or give diagnostic scores from the diary.
   Cycle estimates can vary and cannot tell whether pregnancy is possible on a particular day.
 - If she explicitly wants to add information to her daily diary, use open_cycle_view with panel='diary'
   and a draft containing only the details she provided. Use cycle_selected_day if she says 'this day'.
@@ -117,7 +120,7 @@ Saving actions take an optional "agreed":true, for example {{"type":"set_reminde
 {{"type":"undo_last"}}
 {{"type":"navigate","screen":"home"|"visits"|"reminders"|"cycle"|"care"|"clinics"|"profile"|"chat"|"workspace"}}
 {{"type":"open_period_log"}}
-{{"type":"open_cycle_view","panel":"calendar"|"diary"|"patterns","day":"YYYY-MM-DD"|null,"month":"next"|"previous"|null,"draft":{{"symptoms":["..."],"mood":"calm"|"low"|"anxious"|"irritable"|"happy","energy":1-5,"sleep_hours":0-24,"pain":0-10,"flow":"none"|"spotting"|"light"|"medium"|"heavy","temperature_c":number,"weight_kg":number,"water_ml":number,"activity":"...","medication":"...","cervical_observation":"...","ovulation_test":"negative"|"positive"|"unclear","pregnancy_test":"negative"|"positive"|"unclear","note":"..."}}|null}}
+{{"type":"open_cycle_view","panel":"calendar"|"diary"|"patterns"|"pregnancy"|"checkin","day":"YYYY-MM-DD"|null,"month":"next"|"previous"|null,"draft":{{"symptoms":["..."],"mood":"calm"|"low"|"anxious"|"irritable"|"happy","energy":1-5,"sleep_hours":0-24,"pain":0-10,"flow":"none"|"spotting"|"light"|"medium"|"heavy","temperature_c":number,"weight_kg":number,"water_ml":number,"activity":"...","medication":"...","cervical_observation":"...","ovulation_test":"negative"|"positive"|"unclear","pregnancy_test":"negative"|"positive"|"unclear","note":"..."}}|null}}
 {{"type":"show_body_map","region":"head"|"left_side"|"right_side"|"lower_abdomen"|"lower_back"|"chest"}}
 {{"type":"edit_body_map","operation":"up"|"down"|"left"|"right"|"undo"|"redo"|"zoom_in"|"zoom_out"}}
 {{"type":"open_document_review"}}

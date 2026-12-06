@@ -90,7 +90,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Reminder buttons** | Medicine notifications have Taken and Remind me later |
 | **Visits** | Nearest partner clinic and closest free slot, in person or video, with a same-day reminder |
 | **Reminders** | Medicines and tests, scheduled as Android notifications |
-| **Cycle** | Month calendar, recorded period dates, optional fertility estimates, private day diary, selectable charts and timeline. Sakhi can switch views and prepare entries for review using the selected date |
+| **Cycle** | Phase colors, day summaries and tips, private diary, period-length and mood charts, and diary trends. Pregnancy progress uses a saved estimated due date, and check-ins surface recorded symptoms. Sakhi can open these views and draft diary entries for review |
 | **Barriers** | Children, travel, money, family, work: recorded with practical options and free schemes |
 | **Referrals** | Consent-based moves to a clinic near home |
 | **Coordinator desk** | Priority queue, patient snapshot, one-tap call, voice-dictated notes, timeline updates |
