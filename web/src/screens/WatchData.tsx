@@ -76,7 +76,7 @@ export function WatchData() {
   const anyGranted = Boolean(reading?.stepsAllowed || reading?.sleepAllowed || reading?.heartAllowed)
   const allGranted = Boolean(reading?.stepsAllowed && reading?.sleepAllowed && reading?.heartAllowed)
   const metrics = [
-    { name: t.watchStepsToday, icon: Footprints, allowed: reading?.stepsAllowed, value: reading?.stepsToday != null ? display.format(reading.stepsToday) : undefined, error: reading?.stepsTodayError },
+    { name: t.watchStepsToday, icon: Footprints, allowed: reading?.stepsAllowed, value: reading?.stepsToday != null ? display.format(reading.stepsToday) : undefined, error: reading?.stepsError },
     { name: t.watchLatestSleep, icon: Moon, allowed: reading?.sleepAllowed, value: sleep, detail: sleepDate || undefined, error: reading?.sleepError },
     { name: t.watchHeartAverage, icon: HeartPulse, allowed: reading?.heartAllowed, value: reading?.heartWeekAverage != null ? `${display.format(reading.heartWeekAverage)} bpm` : undefined, error: reading?.heartWeekAverageError },
   ]

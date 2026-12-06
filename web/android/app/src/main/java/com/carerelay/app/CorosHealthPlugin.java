@@ -12,6 +12,7 @@ import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.datatypes.AggregationType;
 import android.health.connect.datatypes.DataOrigin;
 import android.health.connect.datatypes.HeartRateRecord;
+import android.health.connect.datatypes.Metadata;
 import android.health.connect.datatypes.SleepSessionRecord;
 import android.health.connect.datatypes.StepsRecord;
 import android.net.Uri;
@@ -142,10 +143,8 @@ public class CorosHealthPlugin extends Plugin {
         var jobs = new java.util.ArrayList<CompletableFuture<Void>>();
 
         if (granted(HealthReads.READ_STEPS)) {
-            jobs.add(aggregate(manager, coros, midnight, now, StepsRecord.STEPS_COUNT_TOTAL,
-                data, "stepsToday", HealthReads.READ_STEPS));
-            jobs.add(aggregate(manager, coros, weekStart, now, StepsRecord.STEPS_COUNT_TOTAL,
-                data, "stepsWeek", HealthReads.READ_STEPS));
+            jobs.add(query(data, "steps", handler -> readSteps(manager, coros, weekStart, midnight, now,
+                -1L, 0, 0, false, false, data, handler)));
         }
         if (granted(HealthReads.READ_HEART_RATE)) {
             jobs.add(aggregate(manager, coros, weekStart, now, HeartRateRecord.BPM_AVG,
@@ -160,6 +159,7 @@ public class CorosHealthPlugin extends Plugin {
                     outcome(handler, (ReadRecordsResponse<SleepSessionRecord> response) -> {
                         if (!granted(HealthReads.READ_SLEEP)) return;
                         response.getRecords().stream().filter(record -> !record.getEndTime().isAfter(now))
+                            .filter(record -> coros.equals(record.getMetadata().getDataOrigin()))
                             .max(Comparator.comparing(SleepSessionRecord::getEndTime))
                             .ifPresent(record -> {
                                 data.put("sleepMinutes", Duration.between(record.getStartTime(), record.getEndTime()).toMinutes());
@@ -173,6 +173,60 @@ public class CorosHealthPlugin extends Plugin {
     }
 
     @RequiresApi(34)
+    private void readSteps(HealthConnectManager manager, DataOrigin origin, Instant weekStart, Instant midnight,
+        Instant now, long token, long previousWeek, long previousToday, boolean hadWeek, boolean hadToday,
+        JSObject data, QueryResult handler) {
+        var builder = new ReadRecordsRequestUsingFilters.Builder<>(StepsRecord.class)
+            .addDataOrigins(origin).setTimeRangeFilter(range(weekStart, now)).setPageSize(500);
+        if (token != -1) builder.setPageToken(token);
+        try {
+            manager.readRecords(builder.build(), getContext().getMainExecutor(),
+                new OutcomeReceiver<ReadRecordsResponse<StepsRecord>, HealthConnectException>() {
+                    @Override public void onResult(ReadRecordsResponse<StepsRecord> response) {
+                        if (!granted(HealthReads.READ_STEPS)) {
+                            handler.success().run();
+                            return;
+                        }
+                        long week = previousWeek;
+                        long today = previousToday;
+                        boolean foundWeek = hadWeek;
+                        boolean foundToday = hadToday;
+                        for (StepsRecord record : response.getRecords()) {
+                            Metadata source = record.getMetadata();
+                            if (!origin.equals(source.getDataOrigin())) continue;
+                            long duration = Duration.between(record.getStartTime(), record.getEndTime()).toMillis();
+                            if (duration <= 0) continue;
+                            week += estimatedSteps(record, weekStart, now, duration);
+                            foundWeek = true;
+                            if (record.getEndTime().isAfter(midnight)) {
+                                today += estimatedSteps(record, midnight, now, duration);
+                                foundToday = true;
+                            }
+                        }
+                        long next = response.getNextPageToken();
+                        if (next != -1 && next != token) {
+                            readSteps(manager, origin, weekStart, midnight, now, next, week, today, foundWeek, foundToday, data, handler);
+                            return;
+                        }
+                        if (foundWeek) data.put("stepsWeek", week);
+                        if (foundToday) data.put("stepsToday", today);
+                        handler.success().run();
+                    }
+                    @Override public void onError(HealthConnectException error) { handler.failure().run(); }
+                });
+        } catch (RuntimeException error) {
+            handler.failure().run();
+        }
+    }
+
+    @RequiresApi(34)
+    private static long estimatedSteps(StepsRecord record, Instant start, Instant end, long duration) {
+        Instant from = record.getStartTime().isAfter(start) ? record.getStartTime() : start;
+        Instant to = record.getEndTime().isBefore(end) ? record.getEndTime() : end;
+        return to.isAfter(from) ? Math.round((double) record.getCount() * Duration.between(from, to).toMillis() / duration) : 0;
+    }
+
+    @RequiresApi(34)
     private CompletableFuture<Void> aggregate(HealthConnectManager manager, DataOrigin origin, Instant start,
         Instant end, AggregationType<Long> metric, JSObject data, String key, String permission) {
         if (!start.isBefore(end)) return CompletableFuture.completedFuture(null);
@@ -182,8 +236,7 @@ public class CorosHealthPlugin extends Plugin {
             manager.aggregate(request, getContext().getMainExecutor(), outcome(handler,
                 (AggregateRecordsResponse<Long> response) -> {
                     Long value = response.get(metric);
-                    if (value != null && granted(permission)
-                        && response.getDataOrigins(metric).contains(origin)) data.put(key, value);
+                    if (value != null && granted(permission)) data.put(key, value);
                 }));
         });
     }

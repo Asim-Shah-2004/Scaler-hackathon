@@ -12,8 +12,8 @@ describe('COROS connection state', () => {
   })
 
   it('shows failure without a reading but preserves partial readings', () => {
-    expect(watchState({ ...health, stepsWeekError: true }, true)).toBe('error')
-    expect(watchState({ ...health, stepsWeekError: true, stepsToday: 250 }, true)).toBe('receiving')
+    expect(watchState({ ...health, stepsError: true }, true)).toBe('error')
+    expect(watchState({ ...health, stepsError: true, stepsToday: 250 }, true)).toBe('receiving')
     expect(watchState({ ...health, available: false }, true)).toBe('unavailable')
   })
 })
