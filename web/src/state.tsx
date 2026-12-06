@@ -9,7 +9,7 @@ import type { AppConfig, BodyRegion, CyclePanel, Home, LessonTopic, Profile, Wor
 
 export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
-export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string }
+export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean }
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
@@ -34,7 +34,7 @@ interface AppState {
   selectBodyRegion: (region?: BodyRegion) => void
   selectWorkspacePanel: (panel?: WorkspacePanel) => void
   setAnatomyView: (topic?: LessonTopic, model?: AnatomyModel) => void
-  setCycleView: (panel?: CyclePanel, day?: string) => void
+  setCycleView: (panel?: CyclePanel, day?: string, editing?: boolean) => void
   toastText: string | null
   setLanguage: (code: string) => void
   setProfile: (profile: Profile) => void
@@ -74,9 +74,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (view.current.anatomyTopic === anatomyTopic && view.current.anatomyModel === anatomyModel) return
     view.current = { ...view.current, anatomyTopic, anatomyModel, revision: view.current.revision + 1 }
   }, [])
-  const setCycleView = useCallback((cyclePanel?: CyclePanel, cycleDay?: string) => {
-    if (view.current.cyclePanel === cyclePanel && view.current.cycleDay === cycleDay) return
-    view.current = { ...view.current, cyclePanel, cycleDay, revision: view.current.revision + 1 }
+  const setCycleView = useCallback((cyclePanel?: CyclePanel, cycleDay?: string, cycleEditing = false) => {
+    if (view.current.cyclePanel === cyclePanel && view.current.cycleDay === cycleDay && view.current.cycleEditing === cycleEditing) return
+    view.current = { ...view.current, cyclePanel, cycleDay, cycleEditing, revision: view.current.revision + 1 }
   }, [])
   const go = useCallback((next: Route) => {
     if (view.current.route === next) return

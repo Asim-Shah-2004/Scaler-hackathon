@@ -1,3 +1,5 @@
+import json
+
 from tests.fakes import reply
 
 CONCERN = reply(
@@ -191,7 +193,45 @@ def test_reply_without_words_still_confirms_what_was_saved(api):
     assert any(e["type"] == "text" for e in events)
 
 
-def test_empty_reply_reports_busy(api):
+def test_empty_reply_offers_recovery(api):
     api.c.groq.replies.append('{"actions":[]}\n###\n"}')
     events = api.turn(api.login(), text="hello")
-    assert any(e["type"] == "error" for e in events) and "text" not in types(events)
+    error = next(event for event in events if event["type"] == "error")
+    assert error["code"] == "llm_unavailable"
+    assert "busy" not in error["message"].lower()
+
+
+def test_cycle_controls_use_selected_date_without_the_language_model(api):
+    headers = api.login()
+    context = {
+        "screen": "chat",
+        "underlying_screen": "cycle",
+        "cycle_day": "2026-09-04",
+        "cycle_panel": "diary",
+        "language": "en-IN",
+        "speak": "false",
+    }
+
+    def command(text, **updates):
+        response = api.client.post("/v1/voice/turn", headers=headers, data={**context, **updates, "text": text})
+        return [json.loads(line) for line in response.text.splitlines()]
+
+    assert "chat" in next(event["text"] for event in command("Which screen am I on?") if event["type"] == "text")
+    [pick] = ui_events(command("Click on the 12th"))
+    assert pick["day"] == "2026-09-12"
+    [month] = ui_events(command("Show me the next month"))
+    assert month["month"] == "next"
+    [draft] = ui_events(command("Add cramps and 7 hours of sleep", cycle_day="2026-09-12"))
+    assert draft["draft"] == {"symptoms": ["cramps"], "sleep_hours": 7.0}
+    assert draft["day"] == "2026-09-12"
+    [period] = ui_events(command("Change flow to heavy and pain to 4", cycle_panel="calendar", cycle_editing="true"))
+    assert period == {"type": "open_period_log", "flow": "heavy", "pain": 4}
+    [save] = ui_events(command("Save this entry"))
+    assert save["submit"] is True
+    assert api.c.groq.payloads == []
+    assert api.client.get("/v1/cycle/days", headers=headers).json() == []
+
+
+def test_model_cannot_submit_the_open_cycle_editor(api):
+    api.c.groq.replies.append(reply("Review your draft first.", {"type": "open_cycle_view", "submit": True}))
+    assert not ui_events(api.turn(api.login(), text="What should I do with my diary?"))

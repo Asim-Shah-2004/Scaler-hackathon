@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from app.agent import actions as act
 from app.core.clock import today
@@ -48,8 +48,147 @@ def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
     )
 
 
-def cycle_action(text: str, on_cycle: bool) -> act.OpenCycleView | None:
+MONTHS = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+MONTH_NAME = "|".join(MONTHS + tuple(month[:3] for month in MONTHS if len(month) > 3))
+DATE_WORD = re.compile(
+    rf"(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})|\b(?P<relative>today|yesterday)\b"
+    rf"|\b(?P<day>\d{{1,2}})(?:st|nd|rd|th)?(?:\s+(?:of\s+)?(?P<month>{MONTH_NAME})"
+    rf"(?:[ ,]+(?P<year>\d{{4}}))?)?(?![\w/])"
+    rf"|\b(?P<month_first>{MONTH_NAME})\s+(?P<day_last>\d{{1,2}})(?:st|nd|rd|th)?"
+    rf"(?:[ ,]+(?P<year_last>\d{{4}}))?\b",
+    re.I,
+)
+CYCLE_SELECT = re.compile(
+    r"^(?:please )?(?:(?:can|could) you )?(?:click(?: on)?|tap(?: on)?|select|pick|go to|show(?: me)?) "
+    r"(?:the )?(?:date )?(?:of )?",
+    re.I,
+)
+CYCLE_SAVE = re.compile(
+    r"(?:please )?(?:save|submit|confirm)(?: (?:this|the|my|that))?"
+    r"(?: (?:entry|changes|log|draft|diary|period|it))?|(?:यह एंट्री )?(?:सेव|सहेज) (?:करो|कर दो|दो)",
+    re.I,
+)
+CYCLE_LOCAL_SAVE = {
+    "ही नोंद सेव्ह करा",
+    "এই এন্ট্রি সেভ করো",
+    "இந்தப் பதிவைச் சேமி",
+    "ఈ నమోదును సేవ్ చేయి",
+    "ಈ ದಾಖಲೆಯನ್ನು ಸೇವ್ ಮಾಡು",
+    "ഈ എൻട്രി സേവ് ചെയ്യൂ",
+    "આ નોંધ સેવ કરો",
+    "ਇਹ ਐਂਟਰੀ ਸੇਵ ਕਰੋ",
+    "ଏହି ଏଣ୍ଟ୍ରି ସେଭ୍ କର",
+}
+CYCLE_EDIT = re.compile(r"\b(?:add|edit|update|change|set|log|record|mark)\b", re.I)
+CYCLE_GUIDE = re.compile(
+    r"\b(?:show me how|walk me through|give me a demo|show me an example|show me some activity|demonstrate)\b", re.I
+)
+VISIBLE_SCREEN = re.compile(
+    r"(?:what|which) (?:screen|page|view)(?: (?:am i|are we|is this)(?: (?:on|in))?)?"
+    r"|where (?:am i|are we)(?: in the app)?",
+    re.I,
+)
+
+
+def cycle_date(value: str, selected: date) -> date | None:
+    match = DATE_WORD.fullmatch(value.strip())
+    if not match:
+        return None
+    if relative := match["relative"]:
+        return today() - timedelta(days=int(relative == "yesterday"))
+    try:
+        if match["iso"]:
+            return date.fromisoformat(match["iso"])
+        month = match["month"] or match["month_first"]
+        year = match["year"] or match["year_last"]
+        return date(
+            int(year) if year else selected.year,
+            next(i for i, name in enumerate(MONTHS, 1) if name.startswith(month.lower())) if month else selected.month,
+            int(match["day"] or match["day_last"]),
+        )
+    except ValueError:
+        return None
+
+
+def cycle_action(
+    text: str, on_cycle: bool, day: str | None = None, panel: act.CyclePanel | None = None, editing: bool = False
+) -> act.OpenCycleView | act.OpenPeriodLog | None:
     words = text.strip().lower().rstrip(".?!।")
+    selected = date.fromisoformat(day) if day else today()
+    if on_cycle and (editing or panel == "diary") and (CYCLE_SAVE.fullmatch(words) or words in CYCLE_LOCAL_SAVE):
+        return act.OpenCycleView(type="open_cycle_view", panel=panel or "calendar", submit=True)
+    if (
+        on_cycle
+        and (selection := CYCLE_SELECT.match(words))
+        and (target := cycle_date(words[selection.end() :], selected))
+    ):
+        return act.OpenCycleView(type="open_cycle_view", day=target.isoformat())
+    month = re.fullmatch(
+        r"(?:(?:please )?(?:go to|open|show(?: me)?|switch to) (?:the )?)?(next|previous|last) month", words
+    )
+    if on_cycle and month:
+        return act.OpenCycleView(type="open_cycle_view", month="next" if month[1] == "next" else "previous")
+    if on_cycle and CYCLE_GUIDE.search(words):
+        return (
+            act.OpenCycleView(type="open_cycle_view", panel=panel or "calendar")
+            if panel == "diary"
+            else act.OpenPeriodLog(type="open_period_log")
+        )
+    period_form = re.search(
+        r"\b(?:new|edit|add|open|show|start)(?: me)?(?: (?:a|an|the|my|this|new))* period(?: entry| log)?\b",
+        words,
+    )
+    if period_form:
+        date_text = re.search(r"\b(?:for|on|starting) (.+)$", words)
+        target = cycle_date(date_text[1], selected) if date_text else None
+        if not date_text or (target and target <= today()):
+            return act.OpenPeriodLog(type="open_period_log", day=target)
+    if on_cycle and (editing or re.search(r"\bperiod (?:entry|log)\b|\bedit (?:my|this|the|a) period\b", words)):
+        pain = re.search(
+            r"\bpain(?: (?:is|to|at|level|score|of))* (10|[0-9])(?:\s*(?:/|out of)\s*10)?(?:\s|$|,)", words
+        )
+        flow = re.search(r"\b(light|medium|heavy) flow\b|\bflow (?:to |is )?(light|medium|heavy)\b", words)
+        end = re.search(r"\b(?:end date|last day|ended)(?: (?:is|to|on))? (.+)$", words)
+        end_date = cycle_date(end[1], selected) if end else None
+        if CYCLE_EDIT.search(words) and (pain or flow or end_date or "edit" in words):
+            return act.OpenPeriodLog(
+                type="open_period_log",
+                end=end_date,
+                pain=int(pain[1]) if pain else None,
+                flow=(flow[1] or flow[2]) if flow else None,
+            )
+    if (
+        on_cycle
+        and (panel == "diary" or re.search(r"\b(?:diary|journal|symptoms?|cramps|mood|sleep)\b", words))
+        and CYCLE_EDIT.search(words)
+    ):
+        fields = {
+            "pain": r"\bpain(?: (?:is|to|at|level|of))* (10|[0-9])\b",
+            "sleep_hours": r"\b(\d{1,2}(?:\.\d+)?) (?:hours?|hrs?) (?:of )?sleep\b",
+            "energy": r"\benergy(?: (?:level|is|to))* ([1-5])\b",
+            "mood": r"\b(calm|low|anxious|irritable|happy)\b",
+            "flow": r"\b(light|medium|heavy|spotting) flow\b",
+        }
+        values = {key: match[1] for key, pattern in fields.items() if (match := re.search(pattern, words))}
+        if re.search(r"\b(?:cramps|cramping)\b", words):
+            values["symptoms"] = ["cramps"]
+        if values and float(values.get("sleep_hours", 0)) <= 24:
+            return act.OpenCycleView(
+                type="open_cycle_view", panel="diary", day=selected.isoformat(), draft=act.CycleDay(**values)
+            )
     if words in {"my period is late", "my period hasn't come", "मेरा पीरियड देर से है", "मेरा पीरियड नहीं आया"}:
         return act.OpenCycleView(type="open_cycle_view", panel="checkin", day=today().isoformat())
     if re.fullmatch(r"(?:open|show(?: me)?) (?:the |my )?(?:pregnancy (?:view|tracker|journey)|pregnancy)", words):
@@ -63,7 +202,7 @@ def cycle_action(text: str, on_cycle: bool) -> act.OpenCycleView | None:
         if words in {"today", "show today", "yesterday", "show yesterday", "आज", "बीता कल"}:
             day = today() - timedelta(days=int(words in {"yesterday", "show yesterday", "बीता कल"}))
             return act.OpenCycleView(type="open_cycle_view", day=day.isoformat())
-    if not VERB.search(text) or not (on_cycle or PERIOD.search(text)):
+    if not VERB.search(text) or not (on_cycle or PERIOD.search(text) or re.search(r"\bcalendar\b|कैलेंडर", words)):
         return None
     if re.search(r"\b(?:diary|journal|daily log)\b|डायरी", text, re.I):
         return act.OpenCycleView(type="open_cycle_view", panel="diary")

@@ -42,6 +42,7 @@ async def turn(
     anatomy_model: Annotated[AnatomyModel | None, Form()] = None,
     cycle_panel: Annotated[CyclePanel | None, Form()] = None,
     cycle_day: Annotated[date | None, Form()] = None,
+    cycle_editing: Annotated[bool, Form()] = False,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -64,6 +65,7 @@ async def turn(
         anatomy_model=anatomy_model,
         cycle_panel=cycle_panel,
         cycle_day=cycle_day.isoformat() if cycle_day else None,
+        cycle_editing=cycle_editing,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),
@@ -78,7 +80,7 @@ async def speak(body: SpeakRequest, _: VoiceUserDep, c: ContainerDep) -> Respons
         raise HTTPException(503, "Voice key not set (SARVAM_API_KEY)")
     audio = await c.tts.speak(body.text, resolve(body.language).code)
     if not audio:
-        raise HTTPException(503, "Voice is busy, please retry")
+        raise HTTPException(503, "Audio playback is unavailable. You can read the reply on screen.")
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 

@@ -148,7 +148,7 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
@@ -162,6 +162,7 @@ export async function* streamTurn(
   if (input.anatomyModel) form.append('anatomy_model', input.anatomyModel)
   if (input.cyclePanel) form.append('cycle_panel', input.cyclePanel)
   if (input.cycleDay) form.append('cycle_day', input.cycleDay)
+  if (input.cycleEditing) form.append('cycle_editing', 'true')
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })

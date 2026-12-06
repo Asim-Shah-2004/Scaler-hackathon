@@ -353,7 +353,7 @@ async def _reserve_provider_search(store: DocumentStore) -> None:
                 raise HTTPException(429, "Daily provider search limit reached")
             if await store.replace_if_current(collection, previous, {**previous, "count": previous["count"] + 1}):
                 return
-    raise HTTPException(503, "Provider search is busy. Please try again.")
+    raise HTTPException(503, "The provider search did not finish. Try the city and specialty again.")
 
 
 class SlotChange(BaseModel):

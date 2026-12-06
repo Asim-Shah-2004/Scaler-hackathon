@@ -194,6 +194,10 @@ class Navigate(_Action):
 
 class OpenPeriodLog(_Action):
     type: Literal["open_period_log"]
+    day: date | None = None
+    end: date | None = None
+    flow: Literal["light", "medium", "heavy"] | None = None
+    pain: int | None = Field(None, ge=0, le=10)
 
 
 CyclePanel = Literal["calendar", "diary", "patterns", "pregnancy", "checkin"]
@@ -205,6 +209,7 @@ class OpenCycleView(_Action):
     day: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     month: Literal["next", "previous"] | None = None
     draft: CycleDay | None = None
+    submit: bool = False
 
     @field_validator("day")
     @classmethod

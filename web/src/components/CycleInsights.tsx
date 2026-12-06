@@ -22,10 +22,10 @@ export function cyclePhase(day: string, period?: Period, fertile?: [string, stri
   return forecast === day ? 'forecast' : 'unknown'
 }
 
-export function CycleHighlights({ day, period, preceding, entry, phase, onCheckIn }: {
-  day: string; period?: Period; preceding?: Period; entry?: CycleDay; phase: Phase; onCheckIn: () => void
+export function CycleHighlights({ day, period, preceding, phase }: {
+  day: string; period?: Period; preceding?: Period; phase: Phase
 }) {
-  const { t, language, open } = useApp()
+  const { t, language } = useApp()
   const phaseLabel = { period: t.cycleBleedingLabel, fertile: t.cycleFertilityEstimate, ovulation: t.cycleOvulationEstimate, forecast: t.cycleEstimate, unknown: t.cycleSelectedDate }
   const icons = { period: Droplet, fertile: Sparkles, ovulation: Sparkles, forecast: Moon, unknown: Sun }
   const Icon = icons[phase]
@@ -44,10 +44,6 @@ export function CycleHighlights({ day, period, preceding, entry, phase, onCheckI
         <a href={cycleSource} target="_blank" rel="noreferrer">{t.cycleLearnMore}</a>
       </div>
     </div>
-    <button type="button" className="cycle-insight-link" onClick={onCheckIn}><HeartPulse size={19} />
-      <span>{t.cycleCheckIn}</span><small>{entry?.symptoms.length ? fmt(t.cycleRecordedCount, { n: entry.symptoms.length }) : t.cycleReviewDay}</small>
-    </button>
-    <button type="button" className="btn sm ghost" onClick={() => open({ kind: 'voice', seed: t.cycleDiscussTip })}>{t.askSakhi}</button>
   </section>
 }
 
@@ -67,7 +63,7 @@ export function CyclePeriodChart({ periods, onDay }: { periods: Period[]; onDay:
   </div>
 }
 
-const moodColors = ['#8db9a3','#a4abd5','#e2ad77','#db91a2','#6da8b4']
+const moodColors = ['#365333', '#52734d', '#86a17b', '#afc1a4', '#d2dfca']
 
 export function CycleMoodChart({ entries }: { entries: CycleDay[] }) {
   const { t } = useApp()
@@ -115,7 +111,7 @@ export function CycleTrend({ points, max, label, onDay }: {
         x: width * (index + .5) / points.length,
         y: baseline - point.value / max * plotHeight,
       }))
-      context.strokeStyle = '#e4dced'
+      context.strokeStyle = '#dfe8d9'
       for (let line = 0; line < 4; line++) {
         const y = gutter + line * plotHeight / 3
         const grid = new Path2D()
@@ -130,18 +126,18 @@ export function CycleTrend({ points, max, label, onDay }: {
       area.lineTo(coordinates[0].x, baseline)
       area.closePath()
       const gradient = context.createLinearGradient(0, 0, 0, height)
-      gradient.addColorStop(0, '#a895dbb0')
-      gradient.addColorStop(1, '#b6a1dd0a')
+      gradient.addColorStop(0, '#86a17b85')
+      gradient.addColorStop(1, '#86a17b0a')
       context.fillStyle = gradient
       context.fill(area)
-      context.strokeStyle = '#765aa8'
+      context.strokeStyle = '#52734d'
       context.lineWidth = 2.5
       context.lineJoin = 'round'
       context.stroke(path)
       for (const { x, y } of coordinates) {
         const marker = new Path2D()
         marker.arc(x, y, 4, 0, Math.PI * 2)
-        context.fillStyle = '#765aa8'
+        context.fillStyle = '#52734d'
         context.fill(marker)
       }
     }

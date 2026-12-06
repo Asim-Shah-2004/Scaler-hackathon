@@ -169,7 +169,7 @@ export const en = {
   cycleFertilityEstimate: 'Estimated fertile days',
   cycleShowFertility: 'Show fertility estimates',
   cycleFertilityCaution: 'Timing can vary. Do not use these estimates for birth control.',
-  cycleVoiceDraft: 'Review Sakhi’s draft and tap Save.',
+  cycleVoiceDraft: 'Review the draft, then tap Save or say ‘save this entry’.',
   cycleStartMonday: 'Start the week on Monday',
   cycleCalendarOptions: 'Calendar settings',
   cycleNoMetric: 'No entries for this measure yet.',
@@ -456,7 +456,7 @@ export const en = {
   micMissing: 'Microphone not available. Please type.',
   errStt: 'I could not hear clearly. Please speak again.',
   errEmpty: 'I did not hear anything.',
-  errLlm: 'Sakhi is busy. Please try again.',
+  errLlm: 'I couldn’t finish that request. Try one step at a time.',
   errKey: 'AI key not set',
   keyNotSet: 'key not set',
 

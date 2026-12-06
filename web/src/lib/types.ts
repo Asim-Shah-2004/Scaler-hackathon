@@ -239,8 +239,8 @@ export type ProviderDetails = { phone: string | null; website: string | null; ho
 
 export type UiAction =
   | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' }
-  | { type: 'open_period_log' }
-  | { type: 'open_cycle_view'; panel: CyclePanel; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
+  | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
+  | { type: 'open_cycle_view'; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }
   | { type: 'edit_body_map'; operation: BodyEdit }
   | { type: 'open_document_review' }

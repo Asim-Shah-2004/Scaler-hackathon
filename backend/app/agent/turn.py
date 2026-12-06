@@ -35,6 +35,7 @@ class TurnInput:
     anatomy_model: act.AnatomyModel | None = None
     cycle_panel: act.CyclePanel | None = None
     cycle_day: str | None = None
+    cycle_editing: bool = False
     external_chat: bool = False
 
 
@@ -105,8 +106,43 @@ class Turn:
     async def _respond(self, text: str) -> AsyncIterator[Event]:
         flag = safety.detect(text)
         history = None
+        visible_screen = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
         if not self.data.external_chat and not flag:
-            visible_screen = self.underlying_screen if self.screen == "chat" else self.screen
+            if self.language.code == "en-IN" and commands.VISIBLE_SCREEN.fullmatch(text.lower().strip(" .?!")):
+                label = {
+                    "cycle": "cycle tracker",
+                    "care": "care team screen",
+                    "workspace": "care workspace",
+                    "voice": "live voice screen",
+                }.get(self.screen, self.screen)
+                async for event in self._acknowledge_ui(text, f"You're on the {label}."):
+                    yield event
+                return
+            cycle_action = commands.cycle_action(
+                text, visible_screen == "cycle", self.data.cycle_day, self.data.cycle_panel, self.data.cycle_editing
+            )
+            if cycle_action:
+                async for event in self._ui(cycle_action):
+                    yield event
+                spoken = (
+                    fastpath.PERIOD_GUIDE[self.language.code]
+                    if isinstance(cycle_action, act.OpenPeriodLog)
+                    and not any((cycle_action.flow, cycle_action.end, cycle_action.pain is not None))
+                    else None
+                )
+                if self.language.code == "en-IN":
+                    if isinstance(cycle_action, act.OpenCycleView):
+                        if cycle_action.submit:
+                            spoken = "I'll submit the open form. Check the result on screen."
+                        elif cycle_action.draft:
+                            spoken = "Review the entry on screen. You can say Save this entry when it's ready."
+                        elif cycle_action.day and cycle_action.panel == "calendar":
+                            spoken = "I selected that date on the calendar."
+                    elif spoken is None:
+                        spoken = "I updated the form. Review it before saving."
+                async for event in self._acknowledge_ui(text, spoken):
+                    yield event
+                return
             open_log = commands.period_log_request(text, visible_screen or "home")
             if (
                 not open_log
@@ -126,11 +162,12 @@ class Turn:
                     yield event
                 await self._remember(text, spoken)
                 return
-        edit = commands.workspace_action(text, self.data.workspace_panel) if self.screen == "workspace" else None
-        current_screen = self.underlying_screen if self.screen == "chat" else self.screen
-        cycle_action = commands.cycle_action(text, current_screen == "cycle") if not flag else None
-        immediate_action = edit or cycle_action
-        for action in [immediate_action] if immediate_action else commands.detect(text):
+        edit = (
+            commands.workspace_action(text, self.data.workspace_panel)
+            if visible_screen == "workspace" and not flag
+            else None
+        )
+        for action in [edit] if edit else commands.detect(text):
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
                 continue
             events = self._undo() if isinstance(action, act.UndoLast) else self._ui(action)
@@ -210,7 +247,11 @@ class Turn:
                 async for event in self._acknowledge_ui(text):
                     yield event
             else:
-                yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
+                yield {
+                    "type": "error",
+                    "code": "llm_unavailable",
+                    "message": "I couldn't finish that request. Try one step at a time.",
+                }
             return
         self.clock.mark("llm_done")
         async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
@@ -223,7 +264,11 @@ class Turn:
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
         if not self.audio_tasks:
             if not (self.saved_now or self.ui_done):
-                yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
+                yield {
+                    "type": "error",
+                    "code": "llm_unavailable",
+                    "message": "I couldn't finish that request. Try one step at a time.",
+                }
                 return
             spoken = fastpath.reply("yes", self.language.code)
             async for event in self._say([spoken]):
@@ -232,8 +277,8 @@ class Turn:
             yield event
         await self._remember(text, spoken)
 
-    async def _acknowledge_ui(self, text: str) -> AsyncIterator[Event]:
-        spoken = fastpath.reply("yes", self.language.code)
+    async def _acknowledge_ui(self, text: str, spoken: str | None = None) -> AsyncIterator[Event]:
+        spoken = spoken or fastpath.reply("yes", self.language.code)
         async for event in self._say([spoken]):
             yield event
         async for event in self._drain():
@@ -271,7 +316,7 @@ class Turn:
             "current_screen": self.screen,
             "done_just_now_because_she_asked": self.ui_done,
         }
-        if self.screen == "chat" and self.underlying_screen:
+        if self.screen in {"chat", "voice"} and self.underlying_screen:
             context["underlying_screen"] = self.underlying_screen
         if self.screen == "workspace" and self.data.body_region:
             context["body_map_selection"] = self.data.body_region
@@ -363,6 +408,8 @@ class Turn:
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
         for action in actions:
+            if isinstance(action, act.OpenCycleView) and action.submit:
+                continue
             if isinstance(action, act.UI_TYPES):
                 async for event in self._ui(action):
                     yield event

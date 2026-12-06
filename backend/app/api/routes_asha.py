@@ -34,7 +34,7 @@ async def record(
             raise HTTPException(422, "Describe the visit")
         return await asha.record_visit(c.groq, c.settings.llm_model, c.store, worker, said, lang)
     except ProviderUnavailable as error:
-        raise HTTPException(503, "Assistant is busy. Please try again.") from error
+        raise HTTPException(503, "The visit could not be processed. Review your draft and try again.") from error
 
 
 @router.get("/visits")
