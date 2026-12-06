@@ -363,6 +363,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
 
   const speakText = useCallback(
     async (text: string) => {
+      window.clearTimeout(resumeTimer.current)
       const run = ++greetingRun.current
       player.current.reset()
       setPhase('speaking')

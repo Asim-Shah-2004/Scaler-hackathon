@@ -39,7 +39,12 @@ export function Chat({ seed, tour, tourId, onFeature }: {
   )
   const convo = useConversation({ language, t, speak: false, realtime: config?.voice.realtime, onProfile, onUi: session.onUi, getView })
   useEffect(() => {
-    if (!tour || tourId === appliedTour.current) return
+    if (!tour) {
+      setTourIndex(null)
+      setMoreOpen(false)
+      return
+    }
+    if (tourId === appliedTour.current) return
     appliedTour.current = tourId
     setShowHub(true)
     setMoreOpen(false)
@@ -52,8 +57,8 @@ export function Chat({ seed, tour, tourId, onFeature }: {
     if (!session.active || !config?.voice.tts || session.convo.phase !== 'idle' || narrated.current === tourIndex) return
     narrated.current = tourIndex
     const step = steps[tourIndex]
-    void convo.speakText(`${step.title}. ${step.body}`)
-  }, [config?.voice.tts, convo.speakText, session.active, session.convo.phase, steps, tourIndex])
+    void session.convo.speakText(`${step.title}. ${step.body}`)
+  }, [config?.voice.tts, session.active, session.convo.phase, session.convo.speakText, steps, tourIndex])
 
   const voiceFrom = useRef(session.convo.items.length)
   const wasActive = useRef(session.active)
