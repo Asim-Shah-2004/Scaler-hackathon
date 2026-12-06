@@ -49,14 +49,19 @@ BODY_MAP = re.compile(r"\bbody map\b|बॉडी मैप|शरीर का 
 UPLOAD = re.compile(
     r"\b(upload|attach|scan)\b.*\b(prescription|report|bill|document|photo)\b|(?:रिपोर्ट|पर्ची|बिल).*अपलोड", re.I
 )
-RESEARCH = re.compile(r"\b(open|show|start|teach me)\b.*\b(research|sources|lessons?)\b|स्रोत दिखाओ", re.I)
+RESEARCH = re.compile(r"\b(open|show|start|teach me)\b.*\b(research|sources|lessons?|anatomy)\b|स्रोत दिखाओ", re.I)
 LESSON_TOPICS: tuple[tuple[act.LessonTopic, str], ...] = (
     ("fibroids", r"fibroids?|फाइब्रॉइड"),
     ("pcos", r"pcos|pcod|पीसीओएस"),
-    ("anaemia", r"an[ae]emia|एनीमिया"),
+    ("anaemia", r"an[ae]emia|ha?emoglobin|एनीमिया"),
     ("endometriosis", r"endometriosis|एंडोमेट्रियोसिस"),
     ("menopause", r"menopause|रजोनिवृत्ति"),
     ("cycle", r"menstrual cycle|मासिक चक्र"),
+    ("pelvis", r"pelvi[sc]|श्रोणि"),
+    ("urinary", r"urinary tract|मूत्र मार्ग"),
+    ("pregnancy", r"placenta|प्लेसेंटा"),
+    ("breast", r"breast ducts|mammary|स्तन नली"),
+    ("screening", r"cervix|cervical screening|गर्भाशय ग्रीवा"),
 )
 PROVIDER_REQUEST = re.compile(
     r"\b(find(?! out\b)|look up|search for|show me|locate|need|recommend|research)\b|ढूंढो|ढूँढो|खोजो|दिखाओ|चाहिए", re.I
@@ -146,9 +151,25 @@ def workspace_action(text: str, panel: act.WorkspacePanel | None) -> act.Action 
         return body_edit(text)
     words = text.strip().rstrip(".!?।").lower()
     if panel == "research":
-        if words in {"next", "next step", "आगे", "अगला"}:
+        controls: dict[str, act.OpenResearch] = {
+            phrase: act.OpenResearch(type="open_research", step=step)
+            for phrases, step in (
+                (("open the model", "open the 3d model", "explore in 3d", "मॉडल खोलो"), "open"),
+                (("rotate", "rotate the model", "turn it", "मॉडल घुमाओ"), "rotate"),
+                (("zoom in", "बड़ा करो"), "zoom_in"),
+                (("zoom out", "छोटा करो"), "zoom_out"),
+                (("show me on the model", "mark it", "मॉडल पर दिखाओ"), "mark"),
+                (("show me the bladder", "circle the bladder", "मूत्राशय दिखाओ"), "mark_bladder"),
+                (("show me the uterus", "circle the uterus", "गर्भाशय दिखाओ"), "mark_uterus"),
+                (("show me the ovaries", "circle the ovaries", "अंडाशय दिखाओ"), "mark_ovaries"),
+            )
+            for phrase in phrases
+        }
+        if control := controls.get(words):
+            return control
+        if words in {"next", "next step", "next model", "next view", "आगे", "अगला"}:
             return act.OpenResearch(type="open_research", step="next")
-        if words in {"previous", "previous step", "पीछे", "पिछला"}:
+        if words in {"previous", "previous step", "previous model", "previous view", "पीछे", "पिछला"}:
             return act.OpenResearch(type="open_research", step="previous")
         if words in {"read this", "read it", "read aloud", "पढ़कर सुनाओ"}:
             return act.OpenResearch(type="open_research", step="read")

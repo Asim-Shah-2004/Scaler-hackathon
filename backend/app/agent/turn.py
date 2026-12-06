@@ -31,6 +31,8 @@ class TurnInput:
     underlying_screen: str | None = None
     body_region: act.BodyRegion | None = None
     workspace_panel: act.WorkspacePanel | None = None
+    anatomy_topic: act.LessonTopic | None = None
+    anatomy_model: act.AnatomyModel | None = None
     external_chat: bool = False
 
 
@@ -197,6 +199,9 @@ class Turn:
             context["body_map_selection"] = self.data.body_region
         if self.screen == "workspace" and self.data.workspace_panel:
             context["workspace_panel"] = self.data.workspace_panel
+            if self.data.workspace_panel == "research":
+                context["anatomy_topic"] = self.data.anatomy_topic
+                context["anatomy_model"] = self.data.anatomy_model
         if self.data.external_chat:
             context = {"channel": "WhatsApp", "current_screen": "chat", "emergency": self.flagged}
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]

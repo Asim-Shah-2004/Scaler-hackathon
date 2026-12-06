@@ -179,9 +179,9 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         <button className="icon-btn" onClick={() => mode ? showPanel(null) : go('home')} aria-label={t.back}><ArrowLeft size={22} /></button>
         <h1>{panels.find(([name]) => name === mode)?.[1] ?? t.careWorkspace}</h1>
       </header>
-      <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>
+      {mode !== 'research' && <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>}
       {!mode && <nav className="workspace-directory" aria-label={t.careWorkspace}>
-        {panels.filter(([next]) => next !== 'research').map(([next, name, Icon]) => (
+        {panels.map(([next, name, Icon]) => (
           <button key={next} type="button" onClick={() => showPanel(next)}><Icon size={21} /><span>{name}</span><ArrowUpRight size={18} /></button>
         ))}
       </nav>}

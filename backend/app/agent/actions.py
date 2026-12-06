@@ -101,7 +101,33 @@ class CancelCard(_Action):
 Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace"]
 BodyRegion = Literal["head", "left_side", "right_side", "lower_abdomen", "lower_back", "chest", "other"]
 WorkspacePanel = Literal["body", "documents", "research", "providers", "summary"]
-LessonTopic = Literal["fibroids", "pcos", "anaemia", "endometriosis", "menopause", "cycle"]
+LessonTopic = Literal[
+    "fibroids",
+    "pcos",
+    "anaemia",
+    "endometriosis",
+    "menopause",
+    "cycle",
+    "pelvis",
+    "urinary",
+    "pregnancy",
+    "breast",
+    "screening",
+]
+AnatomyModel = Literal[
+    "overview",
+    "pelvis",
+    "uterus",
+    "cervix",
+    "ovaries",
+    "tubes",
+    "bladder",
+    "urinary",
+    "placenta",
+    "breast",
+    "heart",
+    "blood",
+]
 
 
 class ShowBodyMap(_Action):
@@ -121,7 +147,22 @@ class OpenDocumentReview(_Action):
 class OpenResearch(_Action):
     type: Literal["open_research"]
     topic: LessonTopic | None = None
-    step: Literal["previous", "next", "read"] | None = None
+    step: (
+        Literal[
+            "previous",
+            "next",
+            "read",
+            "open",
+            "rotate",
+            "zoom_in",
+            "zoom_out",
+            "mark",
+            "mark_bladder",
+            "mark_uterus",
+            "mark_ovaries",
+        ]
+        | None
+    ) = None
 
 
 class OpenCareSummary(_Action):

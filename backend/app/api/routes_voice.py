@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent import prompt
-from app.agent.actions import BodyRegion, WorkspacePanel
+from app.agent.actions import AnatomyModel, BodyRegion, LessonTopic, WorkspacePanel
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
@@ -37,6 +37,8 @@ async def turn(
     underlying_screen: Annotated[str | None, Form(max_length=20)] = None,
     body_region: Annotated[BodyRegion | None, Form()] = None,
     workspace_panel: Annotated[WorkspacePanel | None, Form()] = None,
+    anatomy_topic: Annotated[LessonTopic | None, Form()] = None,
+    anatomy_model: Annotated[AnatomyModel | None, Form()] = None,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -55,6 +57,8 @@ async def turn(
         underlying_screen=underlying_screen,
         body_region=body_region,
         workspace_panel=workspace_panel,
+        anatomy_topic=anatomy_topic,
+        anatomy_model=anatomy_model,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),

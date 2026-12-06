@@ -1,6 +1,7 @@
 import { read, write } from './storage'
 import { RealtimeSpeech } from './realtimeSpeech'
-import type { AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderDetails, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
+import type { AnatomyModel } from './anatomy'
+import type { LessonTopic, AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderDetails, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const TOKEN_KEY = 'cr.token'
@@ -144,7 +145,7 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
@@ -154,6 +155,8 @@ export async function* streamTurn(
   if (input.underlyingScreen && input.underlyingScreen !== input.screen) form.append('underlying_screen', input.underlyingScreen)
   if (input.bodyRegion) form.append('body_region', input.bodyRegion)
   if (input.workspacePanel) form.append('workspace_panel', input.workspacePanel)
+  if (input.anatomyTopic) form.append('anatomy_topic', input.anatomyTopic)
+  if (input.anatomyModel) form.append('anatomy_model', input.anatomyModel)
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })

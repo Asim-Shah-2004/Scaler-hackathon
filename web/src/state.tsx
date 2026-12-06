@@ -4,11 +4,12 @@ import { strings, type Strings } from './lib/i18n'
 import { syncReminders } from './lib/notify'
 import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
-import type { AppConfig, BodyRegion, Home, Profile, WorkspacePanel } from './lib/types'
+import type { AnatomyModel } from './lib/anatomy'
+import type { AppConfig, BodyRegion, Home, LessonTopic, Profile, WorkspacePanel } from './lib/types'
 
 export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
-export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel }
+export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel }
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
@@ -32,6 +33,7 @@ interface AppState {
   getView: () => AppView
   selectBodyRegion: (region?: BodyRegion) => void
   selectWorkspacePanel: (panel?: WorkspacePanel) => void
+  setAnatomyView: (topic?: LessonTopic, model?: AnatomyModel) => void
   toastText: string | null
   setLanguage: (code: string) => void
   setProfile: (profile: Profile) => void
@@ -64,6 +66,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
   const selectWorkspacePanel = useCallback((workspacePanel?: WorkspacePanel) => {
     view.current = { ...view.current, workspacePanel, revision: view.current.revision + 1 }
+  }, [])
+  const setAnatomyView = useCallback((anatomyTopic?: LessonTopic, anatomyModel?: AnatomyModel) => {
+    if (view.current.anatomyTopic === anatomyTopic && view.current.anatomyModel === anatomyModel) return
+    view.current = { ...view.current, anatomyTopic, anatomyModel, revision: view.current.revision + 1 }
   }, [])
   const go = useCallback((next: Route) => {
     if (view.current.route !== next) {
@@ -139,6 +145,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getView,
       selectBodyRegion,
       selectWorkspacePanel,
+      setAnatomyView,
       toastText,
       setLanguage: (code) => {
         setLanguageState(code)
@@ -177,7 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast(strings(language).signedOut)
       },
     }),
-    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, go, open, toastText, setProfile, refresh, toast, clearSession],
+    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, setAnatomyView, go, open, toastText, setProfile, refresh, toast, clearSession],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

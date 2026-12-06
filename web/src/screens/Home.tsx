@@ -2,6 +2,7 @@ import {
   AlarmClock,
   ArrowRight,
   AudioLines,
+  BookOpen,
   CalendarCheck2,
   CalendarHeart,
   ChevronRight,
@@ -27,10 +28,10 @@ import { reminderTitle, specialty } from '../lib/labels'
 import type { Card } from '../lib/types'
 import { useApp, type Route } from '../state'
 
-function Tool({ icon: Icon, title, route }: { icon: LucideIcon; title: string; route: Route }) {
+function Tool({ icon: Icon, title, route, onClick }: { icon: LucideIcon; title: string; route: Route; onClick?: () => void }) {
   const { go } = useApp()
   return (
-    <button className="tool" onClick={() => go(route)}>
+    <button className="tool" onClick={onClick ?? (() => go(route))}>
       <span className="glyph">
         <Icon size={19} />
       </span>
@@ -51,7 +52,7 @@ function DayRow({ icon: Icon, children, route }: { icon: LucideIcon; children: R
   )
 }
 
-export function Home() {
+export function Home({ onExplore }: { onExplore: () => void }) {
   const { t, home, profile, language, open, go, refresh, toast, toggleDiscreet } = useApp()
   const [reviewing, setReviewing] = useState(false)
   const firstName = profile?.name?.split(' ')[0]
@@ -187,6 +188,7 @@ export function Home() {
           <Tool icon={CalendarHeart} title={t.toolCycle} route="cycle" />
           <Tool icon={HeartHandshake} title={t.toolCareTeam} route="care" />
           <Tool icon={MapPinned} title={t.toolClinics} route="clinics" />
+          <Tool icon={BookOpen} title={t.careResearch} route="workspace" onClick={onExplore} />
           <Tool icon={Scan} title={t.careWorkspace} route="workspace" />
           <Tool icon={UserRound} title={t.toolProfile} route="profile" />
         </div>

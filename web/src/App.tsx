@@ -156,7 +156,11 @@ function PatientApp() {
     <div className={`frame ${profile?.discreet ? 'discreet' : ''}`}>
       <Sidebar />
       <main className="content">
-      {route === 'home' && <Home />}
+      {route === 'home' && <Home onExplore={() => {
+        setWorkspaceRequest({ mode: 'research' })
+        selectWorkspacePanel('research')
+        go('workspace')
+      }} />}
       {route === 'visits' && <Visits />}
       {route === 'reminders' && <Reminders />}
       {route === 'cycle' && <Cycle />}

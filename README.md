@@ -79,7 +79,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Photo reading** | Photograph a prescription or report in chat; Sakhi explains it in her language in about a second and offers medicine reminders from the dose codes |
 | **Care canvas** | Open independent tools for symptom mapping, provider search, document review, and care summaries while voice stays available |
 | **3D symptom map** | Mark an area by touch or start with a region Sakhi highlights. Rotate or zoom on the full-page model. Undo or redo a draft marker, then confirm it to add it to your history |
-| **Guided lessons** | Six source-linked lessons cover fibroids, PCOS, anaemia, endometriosis, menopause, and the menstrual cycle, with region highlights, narration and a quick check |
+| **Understand your body** | Source-linked answers explain common anatomy and health questions before opening the 3D viewer. Explore twelve reference models with Sakhi, live captions, surface marks and voice navigation |
 | **Document review** | Follow photo preparation and extraction, zoom the source photo, confirm extracted values, attach the source photo, compare reports with matching test names and units, and set a follow-up reminder |
 | **Care summary** | Review and edit a dated summary of confirmed body marks and care notes before copying it to share |
 | **WhatsApp** | With a configured sender, link your sign-in number and ask questions. Sakhi sends links to the app for reviews and account changes |

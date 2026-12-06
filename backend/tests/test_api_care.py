@@ -74,6 +74,31 @@ def test_voice_opens_a_named_lesson_and_a_provider_result(api):
     ]
 
 
+def test_anatomy_voice_passes_the_active_model_and_marks_a_structure(api):
+    api.c.groq.replies.append(reply("The bladder is in front of the uterus."))
+    response = api.client.post(
+        "/v1/voice/turn",
+        data={
+            "language": "en-IN",
+            "text": "Show me the bladder",
+            "screen": "workspace",
+            "workspace_panel": "research",
+            "anatomy_topic": "pelvis",
+            "anatomy_model": "overview",
+        },
+        headers=api.login(),
+    )
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert [event["action"] for event in events if event["type"] == "ui"] == [
+        {"type": "open_research", "topic": None, "step": "mark_bladder"}
+    ]
+    prompt = api.c.groq.payloads[-1]["messages"][0]["content"]
+    context = json.loads(prompt.rsplit("\n", 1)[-1])
+    assert context["anatomy_topic"] == "pelvis"
+    assert context["anatomy_model"] == "overview"
+
+
 def test_provider_search_uses_public_listings_and_excludes_closed_places(api, mock_http):
     headers = api.login()
     api.c.settings.google_places_api_key = "test-key"

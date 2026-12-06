@@ -1,0 +1,112 @@
+.anatomy-studio {
+  width: min(100%, 43rem);
+  display: grid;
+  gap: 1rem;
+  margin: 0 auto;
+}
+.anatomy-studio :is(h2, p) { margin: 0; }
+.anatomy-studio h2 { line-height: 1.2; }
+.anatomy-studio > .btn { justify-self: start; }
+.anatomy-questions { border-top: 1px solid var(--line); }
+.anatomy-question {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  padding: .85rem .2rem;
+  min-height: 3rem;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  color: var(--forest);
+}
+.anatomy-question:hover { background: var(--mist); }
+.anatomy-answer {
+  display: grid;
+  gap: .85rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: clamp(.9rem, 4vw, 1.35rem);
+}
+.anatomy-answer > p { font-size: 1.08rem; }
+.anatomy-answer-row {
+  display: grid;
+  gap: .25rem;
+  border-top: 1px solid var(--line);
+  padding-top: .65rem;
+}
+.anatomy-answer-row p { color: var(--muted); }
+.anatomy-source {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  width: fit-content;
+  color: var(--forest);
+  font-size: .83rem;
+}
+.anatomy-live { gap: .65rem; }
+.anatomy-live-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .35rem;
+  align-items: center;
+}
+.anatomy-live-header h2 { font-size: clamp(1.1rem, 4.3vw, 1.6rem); overflow-wrap: anywhere; }
+.anatomy-live-header small { color: var(--muted); }
+.anatomy-model-wrap {
+  border: 1px solid var(--forest);
+  border-radius: .85rem;
+  overflow: hidden;
+}
+.anatomy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .12rem;
+  padding: .2rem;
+  background: var(--surface);
+}
+.anatomy-tools .icon-btn {
+  width: 2.45rem;
+  height: 2.45rem;
+  flex-shrink: 0;
+  color: var(--forest);
+  display: grid;
+  place-items: center;
+}
+.anatomy-tools .icon-btn[aria-pressed=true] { background: var(--forest); color: white; }
+.anatomy-viewport {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(250px, 47dvh, 470px);
+  display: grid;
+  place-items: center;
+  color: #f7f8eb;
+  background: radial-gradient(ellipse at 47% 41%, #466d5f, #183128 76%);
+}
+.anatomy-viewport > p { z-index: 1; padding: 1rem; text-align: center; pointer-events: none; }
+.anatomy-canvas { position: absolute; inset: 0; }
+.anatomy-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.anatomy-reference {
+  position: absolute;
+  top: .55rem;
+  left: .55rem;
+  max-width: calc(100% - 1.1rem);
+  border-radius: 1rem;
+  color: #f7f8eb;
+  background: #172e26;
+  padding: .23rem .56rem;
+  font-size: .73rem;
+  pointer-events: none;
+}
+.anatomy-transcript {
+  display: grid;
+  gap: .42rem;
+  text-align: center;
+}
+.anatomy-transcript small { color: var(--muted); }
+.anatomy-transcript .live-dot { margin-inline-end: .25rem; }
+.anatomy-transcript strong { color: var(--forest); font-size: .74rem; }
+.anatomy-actions { display: flex; align-items: center; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+.anatomy-actions .round { width: 44px; height: 44px; flex-shrink: 0; }
+.anatomy-live-links { margin-top: .15rem; justify-content: space-between; }

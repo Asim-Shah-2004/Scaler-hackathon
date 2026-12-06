@@ -1,0 +1,11 @@
+Human Reference Atlas / HuBMAP, 3D Reference Object Library
+https://humanatlas.io/3d-reference-library?version=1.4.
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Adult female reference anatomy. The Care Relay viewer selects, assembles, simplifies, quantizes, and recolors the source meshes for display.
+
+Red Blood Cell by Landon Baker (sporegod)
+https://archive.org/details/thingiverse-1193065
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Mesh simplified, quantized, scaled, and recolored for display.

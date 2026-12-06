@@ -174,6 +174,8 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
             underlyingScreen: view?.route,
             bodyRegion: view?.route === 'workspace' ? view.bodyRegion : undefined,
             workspacePanel: view?.route === 'workspace' ? view.workspacePanel : undefined,
+            anatomyTopic: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyTopic : undefined,
+            anatomyModel: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyModel : undefined,
           },
           controller.signal,
         )) {
