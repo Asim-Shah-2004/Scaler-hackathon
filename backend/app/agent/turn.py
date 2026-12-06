@@ -28,6 +28,10 @@ class TurnInput:
     mime: str = "audio/webm"
     speak: bool = True
     screen: str = "home"
+    underlying_screen: str | None = None
+    body_region: act.BodyRegion | None = None
+    workspace_panel: act.WorkspacePanel | None = None
+    external_chat: bool = False
 
 
 @dataclass
@@ -56,6 +60,7 @@ class Turn:
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
         self.screen = data.screen
+        self.underlying_screen = data.underlying_screen
 
     async def run(self) -> AsyncIterator[Event]:
         self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
@@ -84,7 +89,10 @@ class Turn:
         return result.text
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
-        for action in commands.detect(text):
+        edit = commands.body_edit(text) if self.screen == "workspace" and self.data.workspace_panel == "body" else None
+        for action in [edit] if edit else commands.detect(text):
+            if self.data.external_chat and not isinstance(action, act.UI_TYPES):
+                continue
             events = self._undo() if isinstance(action, act.UndoLast) else self._ui(action)
             async for event in events:
                 yield event
@@ -92,11 +100,16 @@ class Turn:
         flag = safety.detect(text)
         self.flagged = flag is not None
         if flag:
-            card = await cards.raise_emergency(self.c.store, self.user, flag.reason, flag.helplines)
-            yield {"type": "card", "card": card}
+            card = (
+                None
+                if self.data.external_chat
+                else await cards.raise_emergency(self.c.store, self.user, flag.reason, flag.helplines)
+            )
+            if card:
+                yield {"type": "card", "card": card}
         snapshot = await home.snapshot(self.c.store, self.user) if flag else await self.snapshot_task
         quick = fastpath.intent(text, self.language.code) if snapshot["pending_cards"] and not flag else None
-        if quick:
+        if quick and not self.data.external_chat:
             async for event in self._fast(text, quick, snapshot["pending_cards"][0]):
                 yield event
             return
@@ -122,7 +135,9 @@ class Turn:
         if not self.c.groq.configured:
             yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
-        history = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
+        history = (
+            [] if self.data.external_chat else await self.c.store.find("messages", user_id=self.user["id"], limit=10)
+        )
         recent = [m["text"] for m in sorted(history, key=lambda m: m.get("ts", 0)) if m["role"] == "user"][-1:]
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
         payload = self._payload(text, snapshot, history, await self.memory_task)
@@ -161,6 +176,8 @@ class Turn:
         await self._remember(text, spoken)
 
     async def _memory(self) -> Doc:
+        if self.data.external_chat:
+            return {}
         snapshot = await self.snapshot_task
         found, notes = await asyncio.gather(
             memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
@@ -174,6 +191,14 @@ class Turn:
             "current_screen": self.screen,
             "done_just_now_because_she_asked": self.ui_done,
         }
+        if self.screen == "chat" and self.underlying_screen:
+            context["underlying_screen"] = self.underlying_screen
+        if self.screen == "workspace" and self.data.body_region:
+            context["body_map_selection"] = self.data.body_region
+        if self.screen == "workspace" and self.data.workspace_panel:
+            context["workspace_panel"] = self.data.workspace_panel
+        if self.data.external_chat:
+            context = {"channel": "WhatsApp", "current_screen": "chat", "emergency": self.flagged}
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
         messages += prompt.history(history) + [{"role": "user", "content": text}]
         model = self.c.settings.llm_model
@@ -209,7 +234,22 @@ class Turn:
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
         if any(done["type"] == action.type for done in self.ui_done):
             return
-        payload, self.user = await ui.apply(self.c.store, self.user, action)
+        if self.data.external_chat:
+            if not isinstance(
+                action,
+                (
+                    act.Navigate,
+                    act.OpenCareSummary,
+                    act.FindProviders,
+                    act.ShowBodyMap,
+                    act.OpenDocumentReview,
+                    act.OpenResearch,
+                ),
+            ):
+                return
+            payload = action.model_dump()
+        else:
+            payload, self.user = await ui.apply(self.c.store, self.user, action)
         if payload is None:
             return
         self.ui_done.append(payload)
@@ -217,7 +257,13 @@ class Turn:
         if isinstance(action, act.SetLanguage):
             self.language = resolve(action.language)
         if isinstance(action, act.Navigate):
+            if action.screen == "chat" and self.screen != "chat":
+                self.underlying_screen = self.screen
             self.screen = action.screen
+        if isinstance(
+            action, (act.ShowBodyMap, act.OpenDocumentReview, act.OpenResearch, act.FindProviders, act.OpenCareSummary)
+        ):
+            self.screen = "workspace"
         yield {"type": "ui", "action": payload}
 
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
@@ -226,6 +272,8 @@ class Turn:
             if isinstance(action, act.UI_TYPES):
                 async for event in self._ui(action):
                     yield event
+                continue
+            if self.data.external_chat:
                 continue
             if isinstance(action, act.UndoLast):
                 async for event in self._undo():
@@ -271,6 +319,8 @@ class Turn:
                 yield {"type": "card", "card": card}
 
     async def _remember(self, text: str, reply: str) -> None:
+        if self.data.external_chat:
+            return
         uid = self.user["id"]
         await self.c.store.put(
             "messages", {"id": new_id("msg"), "user_id": uid, "role": "user", "text": text, "ts": time.time()}

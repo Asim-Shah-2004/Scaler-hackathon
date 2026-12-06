@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, streamTurn } from './api'
+import type { AppView } from '../state'
+import { api, liveSpeech, streamTurn } from './api'
 import type { Strings } from './i18n'
 import { errorText } from './labels'
 import { SpeechPlayer } from './player'
 import { VoiceRecorder } from './recorder'
+import type { RealtimeSpeech } from './realtimeSpeech'
 import type { Card, Profile, TurnEvent, UiAction } from './types'
 
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -18,9 +20,10 @@ interface Options {
   language: string
   t: Strings
   speak: boolean
+  realtime?: boolean
   onProfile: (profile: Partial<Profile>) => void
   onUi?: (action: UiAction) => void
-  screen?: string
+  getView?: () => AppView
 }
 
 type Input = { audio?: Blob; text?: string }
@@ -28,7 +31,7 @@ type Input = { audio?: Blob; text?: string }
 let counter = 0
 const key = () => `i${(counter += 1)}`
 
-export function useConversation({ language, t, speak, onProfile, onUi, screen }: Options) {
+export function useConversation({ language, t, speak, realtime, onProfile, onUi, getView }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
@@ -40,19 +43,30 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   const abort = useRef<AbortController | null>(null)
   const lastInput = useRef<Input | null>(null)
   const handsFreeRef = useRef(handsFree)
-  const listenRef = useRef<() => void>(() => undefined)
+  const listenRef = useRef<(duringPlayback?: boolean) => void>(() => undefined)
+  const capture = useRef<'normal' | 'passive' | null>(null)
+  const captureRun = useRef(0)
+  const streaming = useRef<RealtimeSpeech | null>(null)
+  const resumeTimer = useRef(0)
   const greetingRun = useRef(0)
   handsFreeRef.current = handsFree
   player.current.language = language
-  const context = useRef({ language, screen, onUi })
-  context.current = { language, screen, onUi }
+  const context = useRef({ language, getView, onUi })
+  context.current = { language, getView, onUi }
 
   useEffect(() => {
     if (!speak) return
     const lines = [t.fillerA, t.fillerB]
-    Promise.all(lines.map((line) => api.speakUrl(line, language)))
-      .then((urls) => player.current.loadFillers(language, urls))
-      .catch(() => undefined)
+    let current = true
+    void Promise.allSettled(lines.map((line) => api.speakUrl(line, language))).then(async (results) => {
+      const urls = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
+      try {
+        if (current) await player.current.loadFillers(language, urls)
+      } finally {
+        urls.forEach((url) => URL.revokeObjectURL(url))
+      }
+    }).catch(() => undefined)
+    return () => { current = false }
   }, [speak, language, t.fillerA, t.fillerB])
 
   const notice = useCallback((text: string, retry = false) => {
@@ -62,14 +76,26 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
   useEffect(() => {
     const current = player.current
     const rec = recorder.current
-    current.onStart = () => setPhase('speaking')
+    current.onStart = () => {
+      setPhase('speaking')
+      if (handsFreeRef.current) listenRef.current(true)
+    }
     current.onIdle = () => {
+      if (capture.current) {
+        capture.current = 'normal'
+        setPhase('listening')
+        return
+      }
       setPhase('idle')
-      if (handsFreeRef.current) window.setTimeout(() => listenRef.current(), 300)
+      if (handsFreeRef.current) resumeTimer.current = window.setTimeout(() => listenRef.current(), 300)
     }
     return () => {
+      window.clearTimeout(resumeTimer.current)
+      captureRun.current += 1
+      capture.current = null
       current.reset()
       rec.close()
+      streaming.current?.close()
       abort.current?.abort()
     }
   }, [])
@@ -113,7 +139,6 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
           context.current.language = event.action.language
           player.current.language = event.action.language
         }
-        if (event.action.type === 'navigate') context.current.screen = event.action.screen
         context.current.onUi?.(event.action)
       }
     },
@@ -135,15 +160,33 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
       const assistantId = key()
       const started = performance.now()
       let spoke = false
+      const getCurrentView = context.current.getView
+      const view = getCurrentView?.()
+      let viewRevision = view?.revision
       const filler = speak && input.audio ? window.setTimeout(() => player.current.playFiller(), 380) : 0
       try {
         for await (const event of streamTurn(
-          { ...input, language: context.current.language, speak, screen: context.current.screen },
+          {
+            ...input,
+            language: context.current.language,
+            speak,
+            screen: view?.overlay?.kind === 'chat' ? 'chat' : view?.route,
+            underlyingScreen: view?.route,
+            bodyRegion: view?.route === 'workspace' ? view.bodyRegion : undefined,
+            workspacePanel: view?.route === 'workspace' ? view.workspacePanel : undefined,
+          },
           controller.signal,
         )) {
+          if (controller.signal.aborted) break
           if (input.text && event.type === 'transcript') continue
           if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
           if (event.type === 'text') spoke = true
+          if (event.type === 'ui' && ['navigate', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers'].includes(event.action.type)) {
+            if (getCurrentView?.().revision !== viewRevision) continue
+            handle(event, assistantId, started)
+            viewRevision = getCurrentView?.().revision
+            continue
+          }
           handle(event, assistantId, started)
         }
       } catch (error) {
@@ -152,52 +195,119 @@ export function useConversation({ language, t, speak, onProfile, onUi, screen }:
         notice(t.networkProblem, true)
       }
       window.clearTimeout(filler)
+      if (controller.signal.aborted) return
       if (spoke && speak) player.current.finish()
       else setPhase('idle')
     },
     [handle, notice, speak, t.networkProblem],
   )
 
-  const listen = useCallback(async () => {
-    if (!recorder.current.supported) return notice(t.micMissing)
-    player.current.unlock()
-    player.current.reset()
+  const interruptReply = useCallback(() => {
+    greetingRun.current += 1
     abort.current?.abort()
-    setHeard('')
-    setPhase('listening')
+    player.current.reset()
+  }, [])
+
+  const listen = useCallback(async (duringPlayback = false) => {
+    window.clearTimeout(resumeTimer.current)
+    if (capture.current) return
+    if (!recorder.current.supported) {
+      if (!duringPlayback) notice(t.micMissing)
+      return
+    }
+    const run = ++captureRun.current
+    capture.current = duringPlayback ? 'passive' : 'normal'
+    player.current.unlock()
+    if (!duringPlayback) {
+      interruptReply()
+      setHeard('')
+      setPhase('listening')
+    }
+    streaming.current?.close()
+    const live = realtime && typeof AudioWorkletNode !== 'undefined'
+      ? liveSpeech(context.current.language, text => {
+        if (run === captureRun.current && capture.current === 'normal') setHeard(text)
+      })
+      : null
+    streaming.current = live
     try {
-      const { blob, end, spoke } = await recorder.current.record({ onLevel: setLevel })
+      const { blob, end, spoke } = await recorder.current.record({
+        onAudio: live ? chunk => live.audio(chunk) : undefined,
+        onLevel: (value) => {
+          if (capture.current === 'normal') setLevel(value)
+        },
+        onSpeechStart: () => {
+          live?.start()
+          if (capture.current !== 'passive') return
+          capture.current = 'normal'
+          interruptReply()
+          setHeard('')
+          setPhase('listening')
+        },
+        ...(duringPlayback ? { noSpeechMs: 18000, speechFrames: 3 } : {}),
+      })
+      if (run !== captureRun.current) return
+      const passive = capture.current === 'passive'
+      capture.current = null
+      if (passive) {
+        if (handsFreeRef.current && player.current.busy) listenRef.current(true)
+        return
+      }
       setLevel(0)
       if (end === 'cancel') return setPhase('idle')
       if (!spoke || blob.size < 1200) {
-        if (end === 'silence') setHandsFree(false)
+        if (end === 'silence') {
+          setHandsFree(false)
+          recorder.current.close()
+        }
         return setPhase('idle')
       }
-      await send({ audio: blob })
+      const finalText = live ? await live.finish() : ''
+      if (run === captureRun.current) await send(finalText ? { text: finalText } : { audio: blob })
     } catch {
+      if (run !== captureRun.current) return
+      const passive = capture.current === 'passive'
+      capture.current = null
+      if (passive) return
       setPhase('idle')
       notice(t.micBlocked)
+    } finally {
+      live?.close()
+      if (streaming.current === live) streaming.current = null
     }
-  }, [notice, send, t.micBlocked, t.micMissing])
-  listenRef.current = () => void listen()
+  }, [interruptReply, notice, realtime, send, t.micBlocked, t.micMissing])
+  listenRef.current = (duringPlayback) => void listen(duringPlayback)
 
   const tap = useCallback(() => {
     greetingRun.current += 1
     if (phase === 'listening') return recorder.current.stop('speech')
+    if (capture.current === 'passive') {
+      capture.current = 'normal'
+      interruptReply()
+      setHeard('')
+      setPhase('listening')
+      return
+    }
     if (phase === 'speaking' || phase === 'thinking') {
       abort.current?.abort()
       player.current.reset()
     }
     if (speak) setHandsFree(true)
     void listen()
-  }, [listen, phase, speak])
+  }, [interruptReply, listen, phase, speak])
 
   const stopAll = useCallback(() => {
     greetingRun.current += 1
+    window.clearTimeout(resumeTimer.current)
+    captureRun.current += 1
+    capture.current = null
+    handsFreeRef.current = false
     setHandsFree(false)
     abort.current?.abort()
     player.current.reset()
-    recorder.current.stop('cancel')
+    streaming.current?.close()
+    recorder.current.close()
+    setLevel(0)
     setPhase('idle')
   }, [])
 

@@ -4,10 +4,22 @@ import { strings, type Strings } from './lib/i18n'
 import { syncReminders } from './lib/notify'
 import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
-import type { AppConfig, Home, Profile } from './lib/types'
+import type { AppConfig, BodyRegion, Home, Profile, WorkspacePanel } from './lib/types'
 
-export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile'
+export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
+export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel }
+
+function linkedRoute(): Route {
+  const requested = new URLSearchParams(window.location.search).get('open')
+  if (requested === 'visits' || requested === 'reminders' || requested === 'profile') return requested
+  return linkedWorkspacePanel() ? 'workspace' : 'home'
+}
+
+export function linkedWorkspacePanel(): WorkspacePanel | undefined {
+  const view = new URLSearchParams(window.location.search).get('open')
+  if (view === 'body' || view === 'documents' || view === 'summary' || view === 'research' || view === 'providers') return view
+}
 
 interface AppState {
   config: AppConfig | null
@@ -17,6 +29,9 @@ interface AppState {
   t: Strings
   route: Route
   overlay: Overlay
+  getView: () => AppView
+  selectBodyRegion: (region?: BodyRegion) => void
+  selectWorkspacePanel: (panel?: WorkspacePanel) => void
   toastText: string | null
   setLanguage: (code: string) => void
   setProfile: (profile: Profile) => void
@@ -37,10 +52,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(read<Profile | null>('cr.profile', null))
   const [home, setHome] = useState<Home | null>(null)
   const [language, setLanguageState] = useState(read('cr.language', 'en-IN'))
-  const [route, setRoute] = useState<Route>('home')
-  const [overlay, setOverlay] = useState<Overlay>(null)
+  const [route, setRoute] = useState<Route>(linkedRoute)
+  const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(window.location.search).get('open') === 'chat' ? { kind: 'chat' } : null)
+  const view = useRef<AppView>({ route, overlay: null, revision: 0 })
   const [toastText, setToastText] = useState<string | null>(null)
   const toastTimer = useRef(0)
+
+  const getView = useCallback(() => view.current, [])
+  const selectBodyRegion = useCallback((bodyRegion?: BodyRegion) => {
+    view.current = { ...view.current, bodyRegion, revision: view.current.revision + 1 }
+  }, [])
+  const selectWorkspacePanel = useCallback((workspacePanel?: WorkspacePanel) => {
+    view.current = { ...view.current, workspacePanel, revision: view.current.revision + 1 }
+  }, [])
+  const go = useCallback((next: Route) => {
+    if (view.current.route !== next) {
+      view.current = { ...view.current, route: next, revision: view.current.revision + 1 }
+    }
+    setRoute(next)
+    window.scrollTo(0, 0)
+  }, [])
+  const open = useCallback((next: Overlay) => {
+    if (view.current.overlay?.kind !== next?.kind || view.current.overlay?.seed !== next?.seed) {
+      view.current = { ...view.current, overlay: next, revision: view.current.revision + 1 }
+    }
+    setOverlay(next)
+  }, [])
 
   const setProfile = useCallback((next: Profile) => {
     setProfileState(next)
@@ -61,10 +98,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSession(null)
     setProfileState(null)
     setHome(null)
-    setRoute('home')
-    setOverlay(null)
+    go('home')
+    open(null)
+    selectBodyRegion()
+    selectWorkspacePanel()
     write('cr.profile', null)
-  }, [])
+  }, [go, open, selectBodyRegion, selectWorkspacePanel])
 
   const refresh = useCallback(async () => {
     if (!hasSession()) return
@@ -97,6 +136,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       t: strings(language),
       route,
       overlay,
+      getView,
+      selectBodyRegion,
+      selectWorkspacePanel,
       toastText,
       setLanguage: (code) => {
         setLanguageState(code)
@@ -105,13 +147,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       setProfile,
       refresh,
-      go: (next) => {
-        setRoute(next)
-        window.scrollTo(0, 0)
-      },
-      open: setOverlay,
+      go,
+      open,
       close: () => {
-        setOverlay(null)
+        open(null)
         refresh().catch(() => undefined)
       },
       toast,
@@ -138,7 +177,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast(strings(language).signedOut)
       },
     }),
-    [config, profile, home, language, route, overlay, toastText, setProfile, refresh, toast, clearSession],
+    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, go, open, toastText, setProfile, refresh, toast, clearSession],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

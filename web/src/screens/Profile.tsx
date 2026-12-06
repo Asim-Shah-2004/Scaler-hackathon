@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Orb } from '../components/Orb'
 import { Sheet } from '../components/Sheet'
 import { PageHead, TopBar } from '../components/TopBar'
+import { WhatsappConnection } from '../components/WhatsappConnection'
 import { api } from '../lib/api'
 import { fmt } from '../lib/i18n'
 import { APP_VERSION } from '../lib/version'
@@ -79,6 +80,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
         <Row icon={<Compass size={18} />} title={t.takeTour} onClick={onTour} />
       </div>
       <div className="section">
+        <WhatsappConnection />
         <div className="eyebrow" style={{ marginBottom: 10 }}>{t.voiceStatus}</div>
         <div className="card" style={{ padding: '4px 18px' }}>
           {(['stt', 'assistant', 'tts'] as const).map((key) => (

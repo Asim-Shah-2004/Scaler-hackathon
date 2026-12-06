@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     llm_fallback_model: str = "openai/gpt-oss-120b"
     vision_model: str = "qwen/qwen3.8-27b"
     stt_model: str = "saaras:v3"
+    speech_realtime: bool = False
     whisper_model: str = "whisper-large-v3-turbo"
     tts_model: str = "bulbul:v3"
     tts_speaker: str = ""
@@ -32,6 +33,10 @@ class Settings(BaseSettings):
     static_dir: str = "static"
     site_dir: str = "site"
     apk_manifest_url: str = ""
+    google_places_api_key: str = ""
+    whatsapp_number: str = ""
+    whatsapp_webhook_url: str = ""
+    twilio_auth_token: str = ""
 
     @property
     def groq_keys(self) -> list[str]:

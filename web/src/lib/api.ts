@@ -1,5 +1,6 @@
 import { read, write } from './storage'
-import type { AppConfig, AshaVisit, Card, CycleSummary, Facility, Home, Profile, Task, TurnEvent } from './types'
+import { RealtimeSpeech } from './realtimeSpeech'
+import type { AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const TOKEN_KEY = 'cr.token'
@@ -23,6 +24,13 @@ export function setSession(value: string | null): void {
 
 export function hasSession(): boolean {
   return Boolean(token)
+}
+
+export function liveSpeech(language: string, partial: (text: string) => void): RealtimeSpeech | null {
+  if (!token || typeof WebSocket === 'undefined') return null
+  const endpoint = new URL(`${BASE}/v1/voice/realtime`, window.location.origin)
+  endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:'
+  return new RealtimeSpeech(new WebSocket(endpoint), JSON.stringify({ token, language }), partial)
 }
 
 export function onSessionExpired(handler: () => void): void {
@@ -61,6 +69,28 @@ export const api = {
   forget: () => request<{ removed: number }>('/v1/me/data', json('DELETE')),
   home: () => request<Home>('/v1/home'),
   history: () => request<{ role: 'user' | 'assistant'; text: string }[]>('/v1/history'),
+  bodyMarks: () => request<BodyMark[]>('/v1/me/body-marks'),
+  whatsappStatus: () => request<{ configured: boolean; connected: boolean }>('/v1/whatsapp'),
+  linkWhatsapp: () => request<{ url: string }>('/v1/whatsapp/link', json('POST')),
+  unlinkWhatsapp: () => request<{ connected: boolean }>('/v1/whatsapp/link', json('DELETE')),
+  saveBodyMark: (body: BodyPoint & { id: string }) => request<BodyMark>('/v1/me/body-marks', json('POST', body)),
+  careNotes: () => request<CareNote[]>('/v1/me/care-notes'),
+  saveCareNote: (body: Omit<CareNote, 'created_at' | 'has_source'>) => request<CareNote>('/v1/me/care-notes', json('POST', body)),
+  attachCareSource: (id: string, image: Blob) => {
+    const form = new FormData()
+    form.append('image', image, 'report.jpg')
+    return request<CareNote>(`/v1/me/care-notes/${encodeURIComponent(id.split(':').at(-1) ?? id)}/source`, { method: 'PUT', body: form })
+  },
+  careFollowUp: (id: string, when: { title: string; day: string; time: string }) =>
+    request<unknown>(`/v1/me/care-notes/${encodeURIComponent(id.split(':').at(-1) ?? id)}/follow-up`, json('POST', when)),
+  careSource: async (id: string, signal?: AbortSignal) => {
+    const result = await fetch(`${BASE}/v1/me/care-notes/${encodeURIComponent(id.split(':').at(-1) ?? id)}/source`, { headers: headers(), signal })
+    if (result.status === 401 && token) onUnauthorized()
+    if (!result.ok) throw new ApiError(result.status, 'Could not load original image')
+    return result.blob()
+  },
+  searchProviders: (location: { city: string } | { lat: number; lon: number }, specialty: ProviderSpecialty, signal: AbortSignal) =>
+    request<ProviderListing[]>('/v1/providers/search', { ...json('POST', { ...location, specialty }), signal }),
   decide: (id: string, decision: 'confirm' | 'dismiss' | 'undo') =>
     request<Card>(`/v1/cards/${id}/${decision}`, json('POST')),
   changeSlot: (id: string, slot: string) => request<Card>(`/v1/cards/${id}/slot`, json('POST', { slot })),
@@ -100,11 +130,12 @@ export const api = {
     form.append('language', language)
     return request<AshaVisit>('/v1/asha/visits', { method: 'POST', body: form })
   },
-  photo: (image: Blob, language: string) => {
+  photo: (image: Blob, language: string, preview = false) => {
     const form = new FormData()
     form.append('image', image, 'photo.jpg')
     form.append('language', language)
-    return request<{ kind: string; text: string; cards: Card[] }>('/v1/voice/photo', { method: 'POST', body: form })
+    if (preview) form.append('preview', 'true')
+    return request<{ kind: string; text: string; cards: Card[]; measurements?: Measurement[] }>('/v1/voice/photo', { method: 'POST', body: form })
   },
   opener: (language: string) => request<{ text: string | null }>(`/v1/voice/opener?language=${language}`),
   greetingText: (language: string, first = false) =>
@@ -112,13 +143,16 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
   form.append('language', input.language)
   form.append('speak', String(input.speak ?? true))
   if (input.screen) form.append('screen', input.screen)
+  if (input.underlyingScreen && input.underlyingScreen !== input.screen) form.append('underlying_screen', input.underlyingScreen)
+  if (input.bodyRegion) form.append('body_region', input.bodyRegion)
+  if (input.workspacePanel) form.append('workspace_panel', input.workspacePanel)
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })

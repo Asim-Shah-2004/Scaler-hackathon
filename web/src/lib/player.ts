@@ -19,7 +19,6 @@ export class SpeechPlayer {
   private fillers: AudioBuffer[] = []
   private fillerLanguage = ''
   private filler: AudioBufferSourceNode | null = null
-  private fillerDone: Promise<void> = Promise.resolve()
   onIdle: () => void = () => undefined
   onStart: () => void = () => undefined
   language = 'en-IN'
@@ -49,19 +48,15 @@ export class SpeechPlayer {
     source.buffer = this.fillers[Math.floor(Math.random() * this.fillers.length)]
     source.connect(this.context.destination)
     this.filler = source
-    this.fillerDone = new Promise((resolve) => {
-      source.onended = () => {
-        if (this.filler === source) this.filler = null
-        resolve()
-      }
-    })
+    source.onended = () => {
+      if (this.filler === source) this.filler = null
+    }
     source.start()
   }
 
   private stopFiller(): void {
     this.filler?.stop()
     this.filler = null
-    this.fillerDone = Promise.resolve()
   }
 
   reset(): void {
@@ -93,10 +88,11 @@ export class SpeechPlayer {
 
   async playUrl(url: string): Promise<void> {
     this.unlock()
+    const generation = this.generation
     const response = await fetch(url)
     if (!response.ok) throw new Error('no audio')
     const buffer = await this.context!.decodeAudioData(await response.arrayBuffer())
-    await this.playBuffer(buffer, this.generation)
+    await this.playBuffer(buffer, generation)
   }
 
   private async pump(): Promise<void> {
@@ -106,10 +102,11 @@ export class SpeechPlayer {
       const segment = this.segments.get(this.next)!
       this.playing = true
       if (this.next === 0) {
+        this.stopFiller()
         this.onStart()
-        await this.fillerDone
       }
       await this.playSegment(segment, generation)
+      if (generation !== this.generation) return
       this.next += 1
     }
     if (generation !== this.generation) return
@@ -124,7 +121,7 @@ export class SpeechPlayer {
       const buffer = await this.context!.decodeAudioData(decodeBase64(segment.audio))
       await this.playBuffer(buffer, generation)
     } catch {
-      await this.speakFallback(segment.text)
+      if (generation === this.generation) await this.speakFallback(segment.text)
     }
   }
 

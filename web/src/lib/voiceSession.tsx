@@ -17,7 +17,7 @@ interface Session {
 const Context = createContext<Session | null>(null)
 
 export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void }) {
-  const { t, language, profile, setProfile, route, refresh } = useApp()
+  const { t, language, profile, setProfile, getView, refresh, config } = useApp()
   const [active, setActive] = useState(false)
   const endAfterReply = useRef(false)
   const onProfile = useCallback(
@@ -32,7 +32,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     },
     [onUi],
   )
-  const convo = useConversation({ language, t, speak: true, onProfile, onUi: handleUi, screen: route })
+  const convo = useConversation({ language, t, speak: true, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView })
   const clear = convo.reset
 
   const end = useCallback(() => {

@@ -25,7 +25,8 @@ function idFor(reminder: Reminder, index: number): number {
 export async function syncReminders(reminders: Reminder[], discreet: boolean, labels: ReminderLabels): Promise<void> {
   if (!native()) return
   const { LocalNotifications } = await import('@capacitor/local-notifications')
-  const permission = await LocalNotifications.requestPermissions()
+  const current = await LocalNotifications.checkPermissions()
+  const permission = current.display === 'prompt' && reminders.length ? await LocalNotifications.requestPermissions() : current
   if (permission.display !== 'granted') return
   await LocalNotifications.registerActionTypes({
     types: [

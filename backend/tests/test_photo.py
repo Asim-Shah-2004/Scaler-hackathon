@@ -30,6 +30,22 @@ def test_non_image_upload_is_rejected(api):
     assert api.client.post("/v1/voice/photo", files=files, headers=api.login()).status_code == 415
 
 
+def test_document_preview_does_not_populate_history_or_create_reminders(api):
+    api.c.groq.replies.append(READ)
+    headers = api.login()
+    result = api.client.post(
+        "/v1/voice/photo",
+        files={"image": ("rx.jpg", b"\xff\xd8fakejpeg", "image/jpeg")},
+        data={"preview": True},
+        headers=headers,
+    )
+    assert result.status_code == 200
+    assert "Ferrous sulphate" in result.json()["text"]
+    assert result.json()["cards"] == []
+    assert api.client.get("/v1/history", headers=headers).json() == []
+    assert api.client.get("/v1/me/care-notes", headers=headers).json() == []
+
+
 def test_dose_code_sets_reminder_times():
     from app.services.vision import _times
 

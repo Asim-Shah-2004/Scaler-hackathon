@@ -37,6 +37,16 @@ Image build and deploy:
 
 The APK loads the deployed web app at `/app/` (`CAP_SERVER_URL`, default the Cloud Run URL plus `/app/`), so web releases reach the app without reinstalling. Microphone and notification permissions are requested on first use.
 
+The body mesh is bundled into the Android package and made available to the hosted interface through the `BodyMesh` Capacitor plugin. Web clients and older APKs use the web asset. The mesh uses CC0 MakeHuman Community core assets and contains the external body surface.
+
+Provider search uses the optional `GOOGLE_PLACES_API_KEY` server setting. Enable Places API (New) for that key and configure it through Secret Manager in Cloud Run. The app reports an unavailable directory when the setting is absent.
+The backend allows up to 100 directory requests across all users per IST calendar day.
+
+`SPEECH_REALTIME=true` enables live in-app transcription with Sarvam and falls back to clip-based transcription when the stream is unavailable.
+
+WhatsApp linking requires a dedicated Twilio WhatsApp sender in `WHATSAPP_NUMBER`, a public HTTPS `WHATSAPP_WEBHOOK_URL` ending in `/v1/whatsapp/inbound`, and `TWILIO_AUTH_TOKEN` from Secret Manager. Set the sender's incoming message webhook to the configured URL with POST. The app opens a prefilled message for the user to send and only links after a signed webhook from the same phone number. The link code expires after ten minutes. Profile supports disconnecting the channel.
+Linked WhatsApp messages can ask for help and receive links to relevant app views. Care record changes require confirmation in the app.
+
 ## Releasing an APK update
 
 1. Bump `version` in `web/package.json` and `versionCode`/`versionName` in `web/android/app/build.gradle`.

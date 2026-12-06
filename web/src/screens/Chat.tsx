@@ -14,7 +14,7 @@ import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 
 export function Chat({ seed }: { seed?: string }) {
-  const { t, language, profile, config, setProfile, close, open, toast, route } = useApp()
+  const { t, language, profile, config, setProfile, close, open, toast, getView } = useApp()
   const session = useVoiceSession()
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
@@ -23,7 +23,7 @@ export function Chat({ seed }: { seed?: string }) {
     (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
     [profile, setProfile],
   )
-  const convo = useConversation({ language, t, speak: false, onProfile, onUi: session.onUi, screen: route })
+  const convo = useConversation({ language, t, speak: false, realtime: config?.voice.realtime, onProfile, onUi: session.onUi, getView })
   const voiceFrom = useRef(session.convo.items.length)
   const wasActive = useRef(session.active)
   if (session.active && !wasActive.current) voiceFrom.current = session.convo.items.length

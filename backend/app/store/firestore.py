@@ -35,6 +35,32 @@ class FirestoreStore:
     async def delete(self, collection: str, doc_id: str) -> None:
         await self._col(collection).document(doc_id).delete()
 
+    async def replace_if_current(self, collection: str, previous: Doc, doc: Doc) -> bool:
+        from google.cloud.firestore import async_transactional
+
+        reference = self._col(collection).document(previous["id"])
+
+        @async_transactional
+        async def replace(transaction: Any) -> bool:
+            snapshot = await reference.get(transaction=transaction)
+            if not snapshot.exists or snapshot.to_dict() != previous:
+                return False
+            transaction.set(reference, {**doc, "updated_at": iso_now()})
+            return True
+
+        return await replace(self._client.transaction())
+
+    async def create_if_missing(self, collection: str, doc: Doc) -> bool:
+        from google.api_core.exceptions import AlreadyExists
+
+        doc = {**doc, "updated_at": iso_now()}
+        doc.setdefault("created_at", doc["updated_at"])
+        try:
+            await self._col(collection).document(doc["id"]).create(doc)
+        except AlreadyExists:
+            return False
+        return True
+
     async def find(
         self, collection: str, *, user_id: str | None = None, status: str | None = None, limit: int = 100
     ) -> list[Doc]:

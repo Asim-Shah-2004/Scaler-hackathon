@@ -67,6 +67,35 @@ class SqliteStore:
         await self.db.execute("DELETE FROM docs WHERE collection = ? AND id = ?", (collection, doc_id))
         await self.db.commit()
 
+    async def replace_if_current(self, collection: str, previous: Doc, doc: Doc) -> bool:
+        doc = {**doc, "updated_at": iso_now()}
+        async with self.db.execute(
+            "UPDATE docs SET user_id=?, status=?, updated_at=?, body=? WHERE collection=? AND id=? AND body=?",
+            (
+                doc.get("user_id"),
+                doc.get("status"),
+                doc["updated_at"],
+                orjson.dumps(doc),
+                collection,
+                previous["id"],
+                orjson.dumps(previous),
+            ),
+        ) as cursor:
+            changed = cursor.rowcount == 1
+        await self.db.commit()
+        return changed
+
+    async def create_if_missing(self, collection: str, doc: Doc) -> bool:
+        doc = {**doc, "updated_at": iso_now()}
+        doc.setdefault("created_at", doc["updated_at"])
+        async with self.db.execute(
+            "INSERT OR IGNORE INTO docs VALUES (?, ?, ?, ?, ?, ?)",
+            (collection, doc["id"], doc.get("user_id"), doc.get("status"), doc["updated_at"], orjson.dumps(doc)),
+        ) as cursor:
+            created = cursor.rowcount == 1
+        await self.db.commit()
+        return created
+
     async def find(
         self, collection: str, *, user_id: str | None = None, status: str | None = None, limit: int = 100
     ) -> list[Doc]:

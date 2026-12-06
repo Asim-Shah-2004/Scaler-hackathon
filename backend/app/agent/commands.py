@@ -18,6 +18,7 @@ SCREENS: dict[str, str] = {
     "clinics": r"clinics?|hospitals? near|nearby hospital|क्लिनिक|पास के अस्पताल|नज़दीकी अस्पताल",
     "profile": r"profile|settings|प्रोफ़ाइल|प्रोफाइल|सेटिंग",
     "chat": r"\bchat\b|typing|चैट",
+    "workspace": r"care canvas|care workspace|केयर कैनवस",
     "home": r"\bhome\b|main screen|होम|मुख्य",
 }
 SCREEN_PATTERNS = {screen: re.compile(pattern, re.IGNORECASE) for screen, pattern in SCREENS.items()}
@@ -44,6 +45,28 @@ DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्र
 OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
 TOUR = re.compile(r"\btour\b|guide me|टूर|गाइड", re.IGNORECASE)
 END = re.compile(r"\b(bye|goodbye|end (the )?(call|conversation)|stop listening)\b|बाय|अलविदा|बात खत्म", re.IGNORECASE)
+BODY_MAP = re.compile(r"\bbody map\b|बॉडी मैप|शरीर का नक्शा", re.IGNORECASE)
+UPLOAD = re.compile(
+    r"\b(upload|attach|scan)\b.*\b(prescription|report|bill|document|photo)\b|(?:रिपोर्ट|पर्ची|बिल).*अपलोड", re.I
+)
+RESEARCH = re.compile(r"\b(open|show)\b.*\b(research|sources)\b|स्रोत दिखाओ", re.I)
+SUMMARY = re.compile(r"\b(open|show)\b.*\b(care|health|visit|doctor) summary\b|स्वास्थ्य सारांश दिखाओ", re.I)
+BODY_EDIT: dict[str, str] = {
+    "up": r"(?:a little )?(?:higher|up)|थोड़ा ऊपर",
+    "down": r"(?:a little )?(?:lower|down)|थोड़ा नीचे",
+    "left": r"(?:a little )?(?:to the )?left|थोड़ा बाएँ",
+    "right": r"(?:a little )?(?:to the )?right|थोड़ा दाएँ",
+    "undo": r"undo(?: that| marker)?|वापस लो",
+    "redo": r"redo(?: that| marker)?|फिर से करो",
+}
+
+
+def body_edit(text: str) -> act.EditBodyMap | None:
+    words = text.strip().rstrip(".!?।")
+    for operation, pattern in BODY_EDIT.items():
+        if re.fullmatch(pattern, words, re.I):
+            return act.EditBodyMap(type="edit_body_map", operation=operation)  # type: ignore[arg-type]
+    return None
 
 
 UNDO = re.compile(
@@ -85,6 +108,14 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.StartTour(type="start_tour"))
     elif END.search(text):
         found.append(act.EndConversation(type="end_conversation"))
+    elif BODY_MAP.search(text) and VERB.search(text):
+        found.append(act.ShowBodyMap(type="show_body_map"))
+    elif UPLOAD.search(text):
+        found.append(act.OpenDocumentReview(type="open_document_review"))
+    elif RESEARCH.search(text):
+        found.append(act.OpenResearch(type="open_research"))
+    elif SUMMARY.search(text):
+        found.append(act.OpenCareSummary(type="open_care_summary"))
     elif not language:
         screen = _screen(text)
         if screen:

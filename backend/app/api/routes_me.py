@@ -1,18 +1,84 @@
 import asyncio
-from typing import Literal
+import base64
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+import httpx
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field, model_validator
 
+from app.agent.actions import BodyRegion, Specialty
 from app.api.deps import ContainerDep, UserDep
-from app.core.clock import today
+from app.core import http
+from app.core.clock import IST, iso_now, now, today
+from app.core.ids import stable_hash
+from app.core.ratelimit import TokenBucket
 from app.domain import facilities
 from app.services import cards, home, timeline, users
+from app.store import DocumentStore
 from app.voice.languages import LANGUAGES
 
 router = APIRouter(prefix="/v1", tags=["me"])
+PROVIDER_LIMIT = TokenBucket(capacity=8, refill_per_second=0.12)
+PROVIDER_DAILY_LIMIT = 100
 
-PERSONAL = ("cards", "appointments", "reminders", "periods", "events", "messages", "referrals")
+PERSONAL = (
+    "cards",
+    "appointments",
+    "reminders",
+    "periods",
+    "events",
+    "messages",
+    "referrals",
+    "body_marks",
+    "care_notes",
+    "care_note_sources",
+    "whatsapp_links",
+    "whatsapp_receipts",
+)
+
+
+class BodyMark(BaseModel):
+    id: UUID
+    region: BodyRegion
+    x: float = Field(ge=-1, le=1)
+    y: float = Field(ge=-1, le=1)
+    z: float = Field(ge=-1, le=1)
+
+
+class Measurement(BaseModel):
+    name: str = Field(min_length=1, max_length=90, pattern=r"\S")
+    value: str = Field(min_length=1, max_length=32, pattern=r"\S")
+    unit: str = Field("", max_length=24)
+    source: str = Field("", max_length=160)
+
+
+class CareNote(BaseModel):
+    id: UUID
+    kind: Literal["prescription", "report", "bill", "question"]
+    text: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    visit_id: str | None = Field(None, max_length=120)
+    measurements: list[Measurement] = Field(default_factory=list, max_length=12)
+
+
+class FollowUp(BaseModel):
+    title: str = Field(min_length=1, max_length=120, pattern=r"\S")
+    day: date
+    time: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
+class ProviderSearch(BaseModel):
+    city: str | None = Field(None, min_length=2, max_length=75, pattern=r"\S")
+    specialty: Specialty = "gynaecology"
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def validate_search_location(self):
+        if (self.lat is None) != (self.lon is None) or (self.lat is None and self.city is None):
+            raise ValueError("Enter a locality or provide a location")
+        return self
 
 
 class ProfilePatch(BaseModel):
@@ -66,6 +132,166 @@ async def home_view(user: UserDep, c: ContainerDep) -> dict[str, object]:
 async def history(user: UserDep, c: ContainerDep) -> list[dict[str, object]]:
     messages = await c.store.find("messages", user_id=user["id"], limit=60)
     return sorted(messages, key=lambda m: m.get("ts", 0))
+
+
+@router.get("/me/body-marks")
+async def body_marks(user: UserDep, c: ContainerDep) -> list[dict]:
+    return await c.store.find("body_marks", user_id=user["id"], limit=40)
+
+
+@router.post("/me/body-marks", status_code=201)
+async def add_body_mark(body: BodyMark, user: UserDep, c: ContainerDep) -> dict:
+    entry = body.model_dump(mode="json")
+    entry["id"] = f"{user['id']}:{body.id}"
+    previous = await c.store.get("body_marks", entry["id"])
+    if previous:
+        return previous
+    return await c.store.put("body_marks", {**entry, "user_id": user["id"], "created_at": iso_now()})
+
+
+@router.get("/me/care-notes")
+async def care_notes(user: UserDep, c: ContainerDep) -> list[dict]:
+    return await c.store.find("care_notes", user_id=user["id"], limit=40)
+
+
+@router.post("/me/care-notes", status_code=201)
+async def save_care_note(body: CareNote, user: UserDep, c: ContainerDep) -> dict:
+    entry = body.model_dump(mode="json")
+    entry["id"] = f"{user['id']}:{body.id}"
+    if body.visit_id:
+        visit = await c.store.get("appointments", body.visit_id)
+        if not visit or visit.get("user_id") != user["id"]:
+            raise HTTPException(404, "Visit not found")
+    if body.kind != "report":
+        entry["measurements"] = []
+    previous = await c.store.get("care_notes", entry["id"])
+    if previous:
+        return previous
+    return await c.store.put("care_notes", {**entry, "user_id": user["id"], "created_at": iso_now()})
+
+
+@router.put("/me/care-notes/{note_id}/source")
+async def put_care_source(note_id: UUID, user: UserDep, c: ContainerDep, image: Annotated[UploadFile, File()]) -> dict:
+    key = f"{user['id']}:{note_id}"
+    note = await c.store.get("care_notes", key)
+    if not note:
+        raise HTTPException(404, "Care note not found")
+    data = await image.read(600_001)
+    if len(data) > 600_000:
+        raise HTTPException(413, "Source image too large")
+    if data.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    else:
+        raise HTTPException(415, "Use a JPEG or PNG source image")
+    await c.store.put(
+        "care_note_sources", {"id": key, "user_id": user["id"], "mime": mime, "data": base64.b64encode(data).decode()}
+    )
+    return await c.store.put("care_notes", {**note, "has_source": True})
+
+
+@router.get("/me/care-notes/{note_id}/source")
+async def get_care_source(note_id: UUID, user: UserDep, c: ContainerDep) -> Response:
+    source = await c.store.get("care_note_sources", f"{user['id']}:{note_id}")
+    if not source:
+        raise HTTPException(404, "Source image not found")
+    return Response(
+        base64.b64decode(source["data"]),
+        media_type=source["mime"],
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/me/care-notes/{note_id}/follow-up", status_code=201)
+async def schedule_care_follow_up(note_id: UUID, body: FollowUp, user: UserDep, c: ContainerDep) -> dict:
+    note = await c.store.get("care_notes", f"{user['id']}:{note_id}")
+    if not note:
+        raise HTTPException(404, "Care note not found")
+    if datetime.fromisoformat(f"{body.day}T{body.time}").replace(tzinfo=IST) <= now():
+        raise HTTPException(422, "Pick a future date and time")
+    key = stable_hash(f"{note['id']}:{body.day}:{body.time}:{body.title.strip()}", 28)
+    reminder = {
+        "id": f"rem_follow_{key}",
+        "user_id": user["id"],
+        "kind": "other",
+        "status": "active",
+        "title": body.title.strip(),
+        "on": body.day.isoformat(),
+        "times": [body.time],
+        "care_note_id": note["id"],
+        "created_at": iso_now(),
+    }
+    await c.store.create_if_missing("reminders", reminder)
+    return await c.store.get("reminders", reminder["id"]) or reminder
+
+
+@router.post("/providers/search")
+async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep) -> list[dict]:
+    if not c.settings.google_places_api_key:
+        raise HTTPException(503, "Provider directory is not configured")
+    if not PROVIDER_LIMIT.allow(user["id"]):
+        raise HTTPException(429, "Please wait before starting another search")
+    await _reserve_provider_search(c.store)
+    specialty = facilities.SPECIALTIES[body.specialty]
+    search = {
+        "textQuery": f"{specialty} near {body.city.strip()}, India" if body.city else specialty,
+        "regionCode": "IN",
+        "pageSize": 10,
+    }
+    fields = "places.id,places.displayName,places.formattedAddress,places.businessStatus,places.googleMapsUri"
+    if body.lat is not None and body.lon is not None:
+        search["rankPreference"] = "DISTANCE"
+        search["locationBias"] = {
+            "circle": {
+                "center": {"latitude": round(body.lat, 3), "longitude": round(body.lon, 3)},
+                "radius": 15000.0,
+            }
+        }
+    try:
+        response = await http.client().post(
+            "https://places.googleapis.com/v1/places:searchText",
+            headers={
+                "X-Goog-Api-Key": c.settings.google_places_api_key,
+                "X-Goog-FieldMask": fields,
+            },
+            json=search,
+            timeout=6.0,
+        )
+        response.raise_for_status()
+        places = response.json().get("places", [])
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, "Provider directory unavailable") from error
+    return [
+        {
+            "id": place["id"],
+            "name": place["displayName"]["text"],
+            "address": place.get("formattedAddress"),
+            **(
+                {"maps_url": place["googleMapsUri"]}
+                if place.get("googleMapsUri", "").startswith("https://maps.google.com/")
+                else {}
+            ),
+        }
+        for place in places
+        if place.get("id") and place.get("displayName", {}).get("text") and place.get("businessStatus") == "OPERATIONAL"
+    ]
+
+
+async def _reserve_provider_search(store: DocumentStore) -> None:
+    day = today().isoformat()
+    collection = "provider_search_usage"
+    for _ in range(6):
+        previous = await store.get(collection, day)
+        if previous is None:
+            if await store.create_if_missing(collection, {"id": day, "count": 1}):
+                return
+        else:
+            if previous["count"] >= PROVIDER_DAILY_LIMIT:
+                raise HTTPException(429, "Daily provider search limit reached")
+            if await store.replace_if_current(collection, previous, {**previous, "count": previous["count"] + 1}):
+                return
+    raise HTTPException(503, "Provider search is busy. Please try again.")
 
 
 class SlotChange(BaseModel):

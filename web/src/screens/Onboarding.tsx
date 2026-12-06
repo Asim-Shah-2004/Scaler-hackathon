@@ -2,6 +2,7 @@ import { LocateFixed, Volume2 } from 'lucide-react'
 import { useState } from 'react'
 import { Orb } from '../components/Orb'
 import { VoiceField } from '../components/VoiceField'
+import { WhatsappConnection } from '../components/WhatsappConnection'
 import { api } from '../lib/api'
 import { SpeechPlayer } from '../lib/player'
 import { fmt, type StringKey } from '../lib/i18n'
@@ -125,10 +126,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </div>
           )}
           {step === 3 && (
-            <button className="card tap row" onClick={() => setDiscreet(!discreet)} aria-pressed={discreet}>
-              <span className="grow strong">{t.discreetOn}</span>
-              <span className={`toggle ${discreet ? 'on' : ''}`} />
-            </button>
+            <div className="stack">
+              <button className="card tap row" onClick={() => setDiscreet(!discreet)} aria-pressed={discreet}>
+                <span className="grow strong">{t.discreetOn}</span>
+                <span className={`toggle ${discreet ? 'on' : ''}`} />
+              </button>
+              <WhatsappConnection />
+            </div>
           )}
         </div>
       </div>

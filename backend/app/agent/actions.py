@@ -98,7 +98,37 @@ class CancelCard(_Action):
     card_id: str
 
 
-Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat"]
+Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace"]
+BodyRegion = Literal["head", "left_side", "right_side", "lower_abdomen", "lower_back", "chest", "other"]
+WorkspacePanel = Literal["body", "documents", "research", "providers", "summary"]
+
+
+class ShowBodyMap(_Action):
+    type: Literal["show_body_map"]
+    region: BodyRegion | None = None
+
+
+class EditBodyMap(_Action):
+    type: Literal["edit_body_map"]
+    operation: Literal["up", "down", "left", "right", "undo", "redo"]
+
+
+class OpenDocumentReview(_Action):
+    type: Literal["open_document_review"]
+
+
+class OpenResearch(_Action):
+    type: Literal["open_research"]
+
+
+class OpenCareSummary(_Action):
+    type: Literal["open_care_summary"]
+
+
+class FindProviders(_Action):
+    type: Literal["find_providers"]
+    specialty: Specialty = "gynaecology"
+    city: str | None = Field(None, max_length=75)
 
 
 class UndoLast(_Action):
@@ -128,7 +158,19 @@ class EndConversation(_Action):
     type: Literal["end_conversation"]
 
 
-UI_TYPES = (Navigate, SetLanguage, SetDiscreet, StartTour, EndConversation)
+UI_TYPES = (
+    Navigate,
+    SetLanguage,
+    SetDiscreet,
+    StartTour,
+    EndConversation,
+    ShowBodyMap,
+    EditBodyMap,
+    OpenDocumentReview,
+    OpenResearch,
+    OpenCareSummary,
+    FindProviders,
+)
 SAVING_TYPES = (LogConcern, BookAppointment, SetReminder, LogPeriod, RecordBarrier, RequestCallback, ReferNearer)
 
 
@@ -150,7 +192,13 @@ Action = Annotated[
     | SetLanguage
     | SetDiscreet
     | StartTour
-    | EndConversation,
+    | EndConversation
+    | ShowBodyMap
+    | EditBodyMap
+    | OpenDocumentReview
+    | OpenResearch
+    | OpenCareSummary
+    | FindProviders,
     Field(discriminator="type"),
 ]
 

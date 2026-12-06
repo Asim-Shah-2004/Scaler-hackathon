@@ -1,3 +1,4 @@
+import asyncio
 import time
 from datetime import datetime, timedelta
 
@@ -48,11 +49,25 @@ async def facts(store: DocumentStore, user: Doc, home: Doc) -> list[Doc]:
 
 
 async def recent_notes(store: DocumentStore, user: Doc) -> list[Doc]:
-    saved = await store.find("cards", user_id=user["id"], status="confirmed", limit=8)
-    return [
+    uid = user["id"]
+    saved, marks, notes = await asyncio.gather(
+        store.find("cards", user_id=uid, status="confirmed", limit=8),
+        store.find("body_marks", user_id=uid, limit=5),
+        store.find("care_notes", user_id=uid, limit=5),
+    )
+    facts = [
         {"what": c["title"], "details": [line["v"] for line in c["lines"][:2]], "on": c.get("created_at", "")[:10]}
         for c in saved
     ]
+    facts.extend(
+        {"what": "confirmed body-map location", "details": [mark["region"]], "on": mark["created_at"][:10]}
+        for mark in marks
+    )
+    facts.extend(
+        {"what": f"confirmed {note['kind']}", "details": [note["text"][:420]], "on": note["created_at"][:10]}
+        for note in notes
+    )
+    return facts
 
 
 OPENER = """You are Sakhi, a warm women's health companion. Write ONE short spoken greeting in {language}

@@ -4,14 +4,14 @@ import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 import { Orb } from './Orb'
 
-export function MiniVoice({ docked = false }: { docked?: boolean }) {
+export function MiniVoice({ docked = false, inline = false }: { docked?: boolean; inline?: boolean }) {
   const { t, open, overlay } = useApp()
   const { convo, active, begin, end } = useVoiceSession()
   if (docked ? !active : overlay) return null
   if (!active)
     return (
       <button
-        className="voice-fab"
+        className={`voice-fab${inline ? ' inline-voice' : ''}`}
         data-tour="voice-fab"
         onClick={() => {
           haptic.press()
@@ -38,7 +38,7 @@ export function MiniVoice({ docked = false }: { docked?: boolean }) {
   const last = [...convo.items].reverse().find((item) => item.kind === 'assistant' || item.kind === 'user')
   const caption = convo.phase === 'listening' ? convo.heard : last && 'text' in last ? last.text : ''
   return (
-    <div className={`mini-voice ${docked ? 'docked' : ''}`} role="region" aria-label={t.voiceEyebrow} aria-live="polite">
+    <div className={`mini-voice ${docked ? 'docked' : ''}${inline ? ' inline-voice' : ''}`} role="region" aria-label={t.voiceEyebrow} aria-live="polite">
       <button className="mini-orb" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
         <Orb size={46} level={convo.level} speaking={convo.phase === 'speaking'} />
       </button>

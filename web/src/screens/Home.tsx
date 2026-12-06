@@ -10,6 +10,7 @@ import {
   HeartHandshake,
   MapPinned,
   PencilLine,
+  Scan,
   Sprout,
   UserRound,
   type LucideIcon,
@@ -185,6 +186,7 @@ export function Home() {
           <Tool icon={CalendarHeart} title={t.toolCycle} route="cycle" />
           <Tool icon={HeartHandshake} title={t.toolCareTeam} route="care" />
           <Tool icon={MapPinned} title={t.toolClinics} route="clinics" />
+          <Tool icon={Scan} title={t.careWorkspace} route="workspace" />
           <Tool icon={UserRound} title={t.toolProfile} route="profile" />
         </div>
       </div>

@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent import prompt
+from app.agent.actions import BodyRegion, WorkspacePanel
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
@@ -33,6 +34,9 @@ async def turn(
     text: Annotated[str | None, Form()] = None,
     speak: Annotated[bool, Form()] = True,
     screen: Annotated[str, Form(max_length=20)] = "home",
+    underlying_screen: Annotated[str | None, Form(max_length=20)] = None,
+    body_region: Annotated[BodyRegion | None, Form()] = None,
+    workspace_panel: Annotated[WorkspacePanel | None, Form()] = None,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -48,6 +52,9 @@ async def turn(
         mime=(audio.content_type if audio else None) or "audio/webm",
         speak=speak,
         screen=screen,
+        underlying_screen=underlying_screen,
+        body_region=body_region,
+        workspace_panel=workspace_panel,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),
@@ -72,6 +79,7 @@ async def photo(
     c: ContainerDep,
     image: Annotated[UploadFile, File()],
     language: Annotated[str, Form()] = "",
+    preview: Annotated[bool, Form()] = False,
 ) -> dict:
     data = await image.read(MAX_IMAGE + 1)
     if len(data) > MAX_IMAGE:
@@ -83,7 +91,9 @@ async def photo(
         raise HTTPException(503, "AI key not set (GROQ_API_KEYS)")
     lang = resolve(language or user.get("language"))
     try:
-        return await vision.read_photo(c.groq, c.settings.vision_model, c.store, user, data, mime, lang)
+        return await vision.read_photo(
+            c.groq, c.settings.vision_model, c.store, user, data, mime, lang, preview=preview
+        )
     except ProviderUnavailable as error:
         raise HTTPException(503, "Could not read the photo, please retry") from error
 

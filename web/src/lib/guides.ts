@@ -40,7 +40,7 @@ const PAGES: Route[] = ['visits', 'reminders', 'cycle', 'care', 'clinics', 'prof
 const key = (route: Route) => `cr.guide.${route}`
 
 export const guides = {
-  seen: (route: Route) => route === 'home' || read(key(route), false),
+  seen: (route: Route) => !PAGES.includes(route) || read(key(route), false),
   done: (route: Route) => write(key(route), true),
   reset: () => PAGES.forEach((route) => write(key(route), false)),
 }

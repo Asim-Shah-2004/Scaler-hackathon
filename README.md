@@ -77,6 +77,12 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Sakhi remembers** | Opens with a follow-up: how the visit went, day 5 of iron tablets, a late period, an open concern |
 | **Undo** | Every saved card has Undo, or she can just say "undo that" |
 | **Photo reading** | Photograph a prescription or report in chat; Sakhi explains it in her language in about a second and offers medicine reminders from the dose codes |
+| **Care canvas** | Pan and zoom across the workspace. Open the 3D body map, review a document, read sourced information on fibroids, anaemia or PCOS, or look up clinic listings while voice stays available |
+| **3D symptom map** | Mark an area by touch or start with a region Sakhi highlights. Undo or redo the draft marker, then confirm it to add it to your history |
+| **Document review** | Confirm extracted values, attach the source photo, compare reports with matching test names and units, and set a follow-up reminder |
+| **Care summary** | Review and edit a dated summary of confirmed body marks and care notes before copying it to share |
+| **WhatsApp** | With a configured sender, link your sign-in number and ask questions. Sakhi sends links to the app for reviews and account changes |
+| **Provider search** | With a Places API key configured, find directory listings by area and specialty. Booking availability and fees require clinic confirmation |
 | **Pick another time** | Visit cards show the next free slots as chips; one tap moves the booking and its reminder |
 | **Instant acknowledgement** | A short spoken "hmm, okay" covers the wait while the answer is prepared |
 | **ASHA workers** | Community health workers dictate home visits; Sakhi files them to each woman, rates risk and alerts the coordinator |
@@ -108,6 +114,8 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | <img src="docs/screenshots/en-IN-06-onboarding-city.png" width="180"/> | <img src="docs/screenshots/en-IN-07-onboarding-topics.png" width="180"/> | <img src="docs/screenshots/en-IN-08-onboarding-privacy.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-1.png" width="180"/> |
 
 ### Home and voice
+
+<img src="docs/screenshots/en-IN-care-canvas.png" width="190" alt="Care canvas with a 3D symptom marker on Android" />
 
 | Home | Toolkit | Ask Sakhi anywhere | Health details hidden |
 | --- | --- | --- | --- |
@@ -159,11 +167,11 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 
 ## How the voice loop stays fast
 
-1. The browser records Opus audio with echo cancellation; voice activity detection ends the turn after 850 ms of silence.
+1. The browser records Opus audio with echo cancellation. Voice activity detection ends the turn after 850 ms of silence and can interrupt reply playback when new speech is detected.
 2. `POST /v1/voice/turn` streams NDJSON events back on the same response.
 3. Speech-to-text runs on Sarvam `saaras:v3` (about 250 ms) with Groq Whisper as fallback, while her context loads in parallel.
 4. Groq `gpt-oss-20b` streams the actions JSON first, then the reply. Cards render before speech begins.
-5. The reply is cut into sentence chunks as it streams; each chunk goes to Sarvam `bulbul:v3` in parallel and plays gaplessly through Web Audio.
+5. The reply is cut into sentence chunks as it streams. Each chunk goes to Sarvam `bulbul:v3` in parallel. Playback cancels queued audio when interrupted.
 6. "Haan" or "nahi" with a pending card skips the model entirely and answers in about 0.3 s, in all 11 languages.
 
 Groq keys are pooled: requests rotate across every key in `GROQ_API_KEYS`, rate-limited keys rest for their `retry-after`, and a larger fallback model takes over if the primary is unavailable.

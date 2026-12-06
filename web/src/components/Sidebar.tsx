@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarCheck2, CalendarHeart, HeartHandshake, House, MapPinned, PencilLine, UserRound, type LucideIcon } from 'lucide-react'
+import { AlarmClock, CalendarCheck2, CalendarHeart, HeartHandshake, House, MapPinned, PencilLine, Scan, UserRound, type LucideIcon } from 'lucide-react'
 import { Wordmark } from './Brand'
 import { Orb } from './Orb'
 import { useApp, type Route } from '../state'
@@ -12,6 +12,7 @@ export function Sidebar() {
     ['cycle', CalendarHeart, t.toolCycle],
     ['care', HeartHandshake, t.toolCareTeam],
     ['clinics', MapPinned, t.toolClinics],
+    ['workspace', Scan, t.careWorkspace],
     ['profile', UserRound, t.toolProfile],
   ]
   return (

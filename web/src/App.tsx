@@ -1,5 +1,5 @@
 import { Download, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AuthFrame } from './components/AuthFrame'
 import { Sheet } from './components/Sheet'
 import { MiniVoice } from './components/MiniVoice'
@@ -28,7 +28,11 @@ import { Reminders } from './screens/Reminders'
 import { Splash } from './screens/Splash'
 import { Visits } from './screens/Visits'
 import { Voice } from './screens/Voice'
-import { useApp, type Route } from './state'
+import type { WorkspaceRequest } from './screens/Workspace'
+import { linkedWorkspacePanel, useApp, type Route } from './state'
+
+const loadWorkspace = () => import('./screens/Workspace')
+const Workspace = lazy(() => loadWorkspace().then((module) => ({ default: module.Workspace })))
 
 function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void }) {
   const { t, route, overlay } = useApp()
@@ -59,9 +63,27 @@ function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void })
 }
 
 function PatientApp() {
-  const { profile, route, overlay, go, open, setLanguage, refresh } = useApp()
+  const { profile, route, overlay, go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel } = useApp()
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
+  const [workspaceRequest, setWorkspaceRequest] = useState<WorkspaceRequest | null>(() => {
+    const mode = linkedWorkspacePanel()
+    return mode ? { mode } : null
+  })
+  const [workspaceOpened, setWorkspaceOpened] = useState(false)
+
+  useEffect(() => {
+    if (route === 'workspace') {
+      setWorkspaceOpened(true)
+      if (!getView().workspacePanel) selectWorkspacePanel(workspaceRequest?.mode ?? 'body')
+    }
+  }, [getView, route, selectWorkspacePanel, workspaceRequest?.mode])
+
+  useEffect(() => {
+    if (onboarding) return
+    const timer = window.setTimeout(() => { void loadWorkspace().catch(() => undefined) }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [onboarding])
 
   useEffect(() => {
     if (profile && !profile.onboarded) setOnboarding(true)
@@ -80,6 +102,19 @@ function PatientApp() {
 
   const onUi = useCallback(
     (action: UiAction) => {
+      if (action.type === 'show_body_map' || action.type === 'open_document_review' || action.type === 'open_research' || action.type === 'open_care_summary' || action.type === 'find_providers') {
+        const request: WorkspaceRequest = action.type === 'show_body_map' ? { mode: 'body', region: action.region }
+          : action.type === 'find_providers' ? { mode: 'providers', city: action.city, specialty: action.specialty }
+            : { mode: action.type === 'open_document_review' ? 'documents' : action.type === 'open_care_summary' ? 'summary' : 'research' }
+        setWorkspaceRequest(request)
+        selectWorkspacePanel(request.mode)
+        selectBodyRegion(action.type === 'show_body_map' ? action.region ?? undefined : undefined)
+        go('workspace')
+        open(null)
+      }
+      if (action.type === 'edit_body_map' && getView().route === 'workspace' && getView().workspacePanel === 'body') {
+        setWorkspaceRequest({ mode: 'body', edit: action.operation })
+      }
       if (action.type === 'navigate') {
         if (action.screen === 'chat') open({ kind: 'chat' })
         else {
@@ -97,7 +132,7 @@ function PatientApp() {
         window.setTimeout(() => setTour(true), 450)
       }
     },
-    [go, open, setLanguage, refresh],
+    [go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel],
   )
 
   if (onboarding)
@@ -123,11 +158,16 @@ function PatientApp() {
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics />}
       {route === 'profile' && <Profile onTour={startTour} />}
+      {(route === 'workspace' || workspaceOpened) && (
+        <div hidden={route !== 'workspace'}>
+          <Suspense fallback={null}><Workspace requested={workspaceRequest} /></Suspense>
+        </div>
+      )}
       </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
       <Guides tour={tour} onTourDone={endTour} />
-      <MiniVoice />
+      {route !== 'workspace' && <MiniVoice />}
     </div>
     </VoiceSessionProvider>
   )

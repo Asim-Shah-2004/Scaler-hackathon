@@ -149,7 +149,7 @@ export interface AppConfig {
   firebase: { apiKey: string; authDomain: string; projectId: string; appId: string } | null
   demo_login: boolean
   demo_phones: string[]
-  voice: { stt: boolean; tts: boolean; assistant: boolean }
+  voice: { stt: boolean; tts: boolean; assistant: boolean; realtime?: boolean }
   languages: Language[]
 }
 
@@ -185,8 +185,32 @@ export interface Task {
   notes: { by: string; text: string }[]
 }
 
+export type BodyRegion = 'head' | 'left_side' | 'right_side' | 'lower_abdomen' | 'lower_back' | 'chest' | 'other'
+export type BodyPoint = { region: BodyRegion; x: number; y: number; z: number }
+export type BodyEdit = 'up' | 'down' | 'left' | 'right' | 'undo' | 'redo'
+export type WorkspacePanel = 'body' | 'documents' | 'research' | 'providers' | 'summary'
+export type BodyMark = BodyPoint & { id: string; created_at: string }
+export type Measurement = { name: string; value: string; unit: string; source: string }
+export type CareNote = {
+  id: string
+  kind: 'prescription' | 'report' | 'bill' | 'question'
+  text: string
+  created_at: string
+  measurements?: Measurement[]
+  has_source?: boolean
+  visit_id?: string | null
+}
+export type ProviderSpecialty = 'gynaecology' | 'obstetrics' | 'endocrinology' | 'fertility' | 'mental_health' | 'nutrition' | 'general'
+export type ProviderListing = { id: string; name: string; address: string | null; maps_url?: string }
+
 export type UiAction =
-  | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' }
+  | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' }
+  | { type: 'show_body_map'; region?: BodyRegion | null }
+  | { type: 'edit_body_map'; operation: BodyEdit }
+  | { type: 'open_document_review' }
+  | { type: 'open_research' }
+  | { type: 'open_care_summary' }
+  | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }
   | { type: 'set_language'; language: string }
   | { type: 'set_discreet'; on: boolean }
   | { type: 'start_tour' }

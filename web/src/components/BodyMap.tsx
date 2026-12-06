@@ -1,0 +1,132 @@
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Canvas, type ThreeEvent, useLoader, useThree } from '@react-three/fiber'
+import { Suspense, use, useEffect, useMemo, useState } from 'react'
+import { Mesh, Raycaster, Vector3 } from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import asset from '../assets/body.glb?url'
+import type { BodyPoint, BodyRegion } from '../lib/types'
+import type { Strings } from '../lib/i18n'
+
+const bodyMesh = registerPlugin<{ getModel(): Promise<{ data: string }> }>('BodyMesh')
+const source = Capacitor.isPluginAvailable('BodyMesh')
+  ? bodyMesh.getModel().then(({ data }) => 'data:model/gltf-binary;base64,' + data).catch(() => asset)
+  : Promise.resolve(asset)
+void source.then((url) => useLoader.preload(GLTFLoader, url))
+
+const anchors = {
+  head: [0, 0.89, 0.09],
+  chest: [0, 0.53, 0.16],
+  lower_abdomen: [0, 0.15, 0.15],
+  left_side: [0.15, 0.13, 0.07],
+  right_side: [-0.15, 0.13, 0.07],
+  lower_back: [0, 0.2, -0.14],
+  other: [0, 0, 0],
+} satisfies Record<BodyRegion, [number, number, number]>
+
+export function regionPoint(region: BodyRegion): BodyPoint {
+  const [x, y, z] = anchors[region]
+  return { region, x, y, z }
+}
+
+export function regionLabel(t: Strings, region: BodyRegion) {
+  return {
+    head: t.bodyHead,
+    chest: t.bodyChest,
+    lower_abdomen: t.bodyAbdomen,
+    left_side: t.bodyLeft,
+    right_side: t.bodyRight,
+    lower_back: t.bodyBack,
+    other: t.bodyMarked,
+  }[region]
+}
+
+function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => void; point: BodyPoint | null; onReady: (ready: boolean) => void }) {
+  const model = useLoader(GLTFLoader, use(source))
+  const geometry = useMemo(() => {
+    const first = model.scene.children[0] as Mesh
+    first.geometry.computeVertexNormals()
+    return first.geometry
+  }, [model])
+  useEffect(() => {
+    onReady(true)
+    return () => onReady(false)
+  }, [onReady])
+  const mark = useMemo(() => {
+    if (!point) return null
+    const side = point.z < 0 ? -1 : 1
+    const origin = new Vector3(point.x, point.y, 2 * side)
+    const ray = new Raycaster(origin, new Vector3(0, 0, -side))
+    const hit = ray.intersectObject(model.scene.children[0])[0]
+    return hit ? hit.point.addScaledVector(hit.face?.normal ?? new Vector3(0, 0, side), 0.02) : new Vector3(point.x, point.y, point.z)
+  }, [model, point])
+  const select = (event: ThreeEvent<MouseEvent>) => {
+    if (!onSelect || event.delta > 5) return
+    event.stopPropagation()
+    const { x, y, z } = event.point
+    let region: BodyRegion = 'other'
+    if (y > 0.75) region = 'head'
+    else if (Math.abs(x) < 0.25 && y > 0.35 && y < 0.68 && z > 0) region = 'chest'
+    else if (Math.abs(x) < 0.23 && y > 0.02 && y < 0.35) {
+      if (z < 0) region = 'lower_back'
+      else if (x > 0.09) region = 'left_side'
+      else if (x < -0.09) region = 'right_side'
+      else region = 'lower_abdomen'
+    }
+    const location = event.point.clone().addScaledVector(event.face?.normal ?? new Vector3(), 0.016)
+    onSelect({ region, x: location.x, y: Math.max(-1, Math.min(1, location.y)), z: location.z })
+  }
+  return (
+    <>
+      <mesh geometry={geometry} dispose={null} onClick={select}>
+        <meshStandardMaterial color="#8aa58a" roughness={0.85} />
+      </mesh>
+      {mark && (
+        <mesh position={mark}>
+          <sphereGeometry args={[0.048, 16, 12]} />
+          <meshStandardMaterial color="#a94a32" emissive="#a94a32" emissiveIntensity={0.24} />
+        </mesh>
+      )}
+    </>
+  )
+}
+
+function Rotate({ back }: { back: boolean }) {
+  const { camera, gl, invalidate } = useThree()
+  useEffect(() => {
+    camera.position.set(0, 0, back ? -3.2 : 3.2)
+    const controls = new OrbitControls(camera, gl.domElement)
+    controls.enablePan = false
+    controls.minDistance = 2.35
+    controls.maxDistance = 4.5
+    controls.minPolarAngle = Math.PI * 0.32
+    controls.maxPolarAngle = Math.PI * 0.69
+    controls.addEventListener('change', () => invalidate())
+    controls.update()
+    invalidate()
+    return () => { controls.dispose() }
+  }, [back, camera, gl, invalidate])
+  return null
+}
+
+export function BodyMap({ point, back, t, onSelect }: {
+  point: BodyPoint | null
+  back: boolean
+  t: Strings
+  onSelect?: (point: BodyPoint) => void
+}) {
+  const [ready, setReady] = useState(false)
+  return (
+    <div className="body-stage nodrag nopan nowheel" role="group" aria-label={t.bodyMap} data-model-ready={ready}>
+      <Canvas camera={{ position: [0, 0, 3.2], fov: 42 }} dpr={[1, 1.5]} frameloop="demand" fallback={<span>{t.bodyChoose}</span>}>
+        <ambientLight intensity={1.8} />
+        <directionalLight position={[2, 4, 4]} intensity={2.15} />
+        <directionalLight position={[-3, 0, -4]} intensity={1.4} />
+        <Rotate back={back} />
+        <Suspense fallback={null}>
+          <Body onSelect={onSelect} point={point} onReady={setReady} />
+        </Suspense>
+      </Canvas>
+    </div>
+  )
+}

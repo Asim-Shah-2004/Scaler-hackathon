@@ -36,7 +36,12 @@ async def config(c: ContainerDep) -> dict[str, object]:
         "firebase": firebase,
         "demo_login": s.demo_login,
         "demo_phones": sorted(s.demo_numbers),
-        "voice": {"stt": c.stt.configured, "tts": c.tts.configured, "assistant": c.groq.configured},
+        "voice": {
+            "stt": c.stt.configured,
+            "tts": c.tts.configured,
+            "assistant": c.groq.configured,
+            **({"realtime": True} if c.settings.speech_realtime and c.settings.sarvam_api_key else {}),
+        },
         "languages": [{"code": lang.code, "name": lang.name, "native": lang.native} for lang in LANGUAGES.values()],
     }
 

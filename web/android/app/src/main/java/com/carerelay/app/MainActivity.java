@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SmsCodePlugin.class);
+        registerPlugin(BodyMeshPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

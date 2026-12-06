@@ -1,5 +1,110 @@
+import json
+from datetime import timedelta
+
+import httpx
+
+from app.core.clock import today
 from app.domain import slots
 from tests.fakes import reply
+
+
+def test_confirmed_canvas_data_is_private_retryable_and_forgettable(api):
+    owner = api.login("9876543210")
+    other = api.login("9876500000")
+    client_id = "4287630c-d13b-4f94-93f1-2e5cf6c3ab50"
+    mark = {"id": client_id, "region": "lower_back", "x": 0, "y": 0.2, "z": -0.15}
+    note = {"id": client_id, "kind": "question", "text": "When should I bring my report?"}
+    for path, draft in (("/v1/me/body-marks", mark), ("/v1/me/care-notes", note)):
+        saved = api.client.post(path, json=draft, headers=owner)
+        assert saved.status_code == 201
+        assert api.client.post(path, json=draft, headers=owner).json() == saved.json()
+        assert api.client.get(path, headers=owner).json() == [saved.json()]
+        assert api.client.get(path, headers=other).json() == []
+    assert api.client.delete("/v1/me/data", headers=owner).json()["removed"] == 2
+    assert api.client.get("/v1/me/body-marks", headers=owner).json() == []
+    assert api.client.get("/v1/me/care-notes", headers=owner).json() == []
+
+
+def test_voice_body_map_opens_as_preview(api):
+    headers = api.login()
+    api.c.groq.replies.append(reply("Is this the area?", {"type": "show_body_map", "region": "left_side"}))
+    events = api.turn(headers, text="Show where it hurts on my left side")
+    assert {"type": "ui", "action": {"type": "show_body_map", "region": "left_side"}} in events
+    assert api.client.get("/v1/me/body-marks", headers=headers).json() == []
+
+
+def test_provider_search_uses_public_listings_and_excludes_closed_places(api, mock_http):
+    headers = api.login()
+    api.c.settings.google_places_api_key = "test-key"
+    seen = mock_http(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "places": [
+                    {
+                        "id": "active",
+                        "displayName": {"text": "Fixture clinic"},
+                        "formattedAddress": "Bengaluru",
+                        "businessStatus": "OPERATIONAL",
+                    },
+                    {"id": "closed", "displayName": {"text": "Closed clinic"}, "businessStatus": "CLOSED_PERMANENTLY"},
+                ]
+            },
+        )
+    )
+    result = api.client.post("/v1/providers/search", json={"city": "Bengaluru"}, headers=headers)
+    assert result.status_code == 200
+    assert result.json() == [{"id": "active", "name": "Fixture clinic", "address": "Bengaluru"}]
+    (google_request,) = [request for request in seen if request.url.host == "places.googleapis.com"]
+    body = json.loads(google_request.content)
+    assert body == {"textQuery": "Gynaecologist near Bengaluru, India", "regionCode": "IN", "pageSize": 10}
+    assert "Authorization" not in google_request.headers
+
+
+def test_provider_search_caps_google_requests_across_users(api, mock_http, monkeypatch):
+    from app.api import routes_me
+
+    monkeypatch.setattr(routes_me, "PROVIDER_DAILY_LIMIT", 1)
+    api.c.settings.google_places_api_key = "test-key"
+    seen = mock_http(lambda request: httpx.Response(200, json={"places": []}))
+    path = "/v1/providers/search"
+    data = {"city": "Bengaluru"}
+    assert api.client.post(path, json=data, headers=api.login("9876543210")).status_code == 200
+    assert api.client.post(path, json=data, headers=api.login("9876500000")).status_code == 429
+    assert sum(request.url.host == "places.googleapis.com" for request in seen) == 1
+
+
+def test_care_note_source_and_follow_up_are_private_and_retryable(api):
+    owner = api.login("9876543210")
+    other = api.login("9876500000")
+    note_id = "992b7efb-1ca4-4c68-9e0b-96e91d5f9e9b"
+    note = api.client.post(
+        "/v1/me/care-notes",
+        headers=owner,
+        json={
+            "id": note_id,
+            "kind": "report",
+            "text": "Reviewed report",
+            "measurements": [{"name": "Result", "value": "0", "unit": "U", "source": "Result 0 U"}],
+        },
+    )
+    assert note.status_code == 201
+    assert note.json()["measurements"][0]["value"] == "0"
+    source = f"/v1/me/care-notes/{note_id}/source"
+    jpeg = b"\xff\xd8\xfftest"
+    assert api.client.put(source, headers=other, files={"image": ("test.jpg", jpeg, "image/jpeg")}).status_code == 404
+    saved = api.client.put(source, headers=owner, files={"image": ("test.jpg", jpeg, "image/jpeg")})
+    assert saved.json()["has_source"] is True
+    assert api.client.get(source, headers=owner).content == jpeg
+    assert api.client.get(source, headers=other).status_code == 404
+    endpoint = f"/v1/me/care-notes/{note_id}/follow-up"
+    follow_up = {"title": "Bring my report", "day": (today() + timedelta(days=2)).isoformat(), "time": "08:00"}
+    assert api.client.post(endpoint, headers=other, json=follow_up).status_code == 404
+    planned = api.client.post(endpoint, headers=owner, json=follow_up)
+    retry = api.client.post(endpoint, headers=owner, json=follow_up)
+    assert planned.status_code == 201
+    assert retry.json()["id"] == planned.json()["id"]
+    assert len(api.client.get("/v1/home", headers=owner).json()["reminders"]) == 1
 
 
 def book(api, headers):

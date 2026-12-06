@@ -31,4 +31,18 @@ describe('streamTurn', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 503 })))
     await expect(streamTurn({ text: 'x', language: 'hi-IN' }).next()).rejects.toThrow('Could not reach Sakhi')
   })
+
+  it('sends the active canvas and user-selected region with a turn', async () => {
+    const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+      const fields = options.body as FormData
+      expect(fields.get('screen')).toBe('chat')
+      expect(fields.get('underlying_screen')).toBe('workspace')
+      expect(fields.get('body_region')).toBe('left_side')
+      return ndjsonResponse(['{"type":"done","timings":{}}'])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const events = streamTurn({ text: 'Here?', language: 'en-IN', screen: 'chat', underlyingScreen: 'workspace', bodyRegion: 'left_side' })
+    await expect(events.next()).resolves.toMatchObject({ value: { type: 'done' } })
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
 })
