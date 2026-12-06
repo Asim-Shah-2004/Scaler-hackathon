@@ -392,10 +392,10 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
             if words in phrases:
                 return act.Navigate(type="navigate", screen="chat", tour=command)
     if screen == "nutrition" or re.search(r"\b(?:meal|diet) plans?\b", words):
-        meal = re.search(r"\b(breakfast|lunch|snack|dinner)\b", words)
+        meal = re.search(r"\b(breakfast|lunch|launch|snack|dinner)\b", words)
         diet = re.search(r"\b(vegetarian|vegan|eggs)\b", words)
         target = re.search(r"\b(?:protein target|protein goal)(?: to| of| at)? (\d{1,3})\b", words)
-        scale = re.search(r"\b(?:to|use) (\d(?:\.\d)?) (?:servings?|portions?)\b", words)
+        scale = re.search(r"\b(?:to|use) (\d(?:\.\d)?|one|two|three|four|half) (?:servings?|portions?)\b", words)
         option = re.search(r"\b(?:choose|use|pick|save) (?:option )?([1-5]|one|two|three|four|five)\b", words)
         date_text = re.search(r"\b(?:for|on) (.+)$", words)
         plan_day = (
@@ -428,17 +428,19 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
         if option:
             action = "pick"
         if action or target or scale or plan_day or (VERB.search(words) and (meal or diet or goal)):
-            values = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+            values = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "half": 0.5}
+            portion_count = (values.get(scale[1]) or float(scale[1])) if scale else None
+            meal_slot = "lunch" if meal and meal[1] == "launch" else meal[1] if meal else None
             return act.Navigate(
                 type="navigate",
                 screen="nutrition",
-                meal=meal[1] if meal else None,
+                meal=meal_slot,
                 diet=diet[1] if diet else None,
                 nutrition_goal=goal,
                 plan_day=plan_day,
                 plan_action=action,
                 plan_option=(values.get(option[1]) or int(option[1])) if option else None,
-                portions=float(scale[1]) if scale and 0.25 <= float(scale[1]) <= 4 else None,
+                portions=portion_count if portion_count is not None and 0.25 <= portion_count <= 4 else None,
                 protein_target=int(target[1]) if target and int(target[1]) <= 300 else None,
             )
     direct = re.fullmatch(

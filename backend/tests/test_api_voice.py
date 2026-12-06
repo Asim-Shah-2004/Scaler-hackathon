@@ -256,4 +256,7 @@ def test_feature_tour_and_meals_work_from_the_voice_screen(api):
     assert command("Show vegan lunch", underlying_screen="nutrition") == [
         {"type": "navigate", "screen": "nutrition", "meal": "lunch", "diet": "vegan"}
     ]
+    assert command("Set launch to two portions", underlying_screen="nutrition") == [
+        {"type": "navigate", "screen": "nutrition", "meal": "lunch", "portions": 2.0}
+    ]
     assert len(api.c.groq.payloads) == 1
