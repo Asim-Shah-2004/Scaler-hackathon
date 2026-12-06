@@ -8,18 +8,18 @@ export const WHATSAPP_JOIN = 'https://wa.me/14155238886?text=join%20chemical-ple
 
 export function WhatsappConnection() {
   const { t } = useApp()
-  const [status, setStatus] = useState<{ configured: boolean; connected: boolean } | null>(null)
+  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; pending?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [pending, setPending] = useState(false)
+  const [joined, setJoined] = useState(false)
   const [failed, setFailed] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
       const next = await api.whatsappStatus()
       setStatus(next)
-      if (next.connected) setPending(false)
+      setFailed(false)
     } catch {
-      setStatus(null)
+      setFailed(true)
     }
   }, [])
 
@@ -27,18 +27,17 @@ export function WhatsappConnection() {
     void refresh()
     const visible = () => { if (!document.hidden) void refresh() }
     document.addEventListener('visibilitychange', visible)
-    return () => document.removeEventListener('visibilitychange', visible)
+    window.addEventListener('focus', visible)
+    return () => { document.removeEventListener('visibilitychange', visible); window.removeEventListener('focus', visible) }
   }, [refresh])
 
   useEffect(() => {
-    if (!pending) return
-    const timeout = window.setTimeout(() => setPending(false), 600_000)
+    if (!status?.pending) return
     const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 3500)
     return () => {
-      window.clearTimeout(timeout)
       window.clearInterval(timer)
     }
-  }, [pending, refresh])
+  }, [status?.pending, refresh])
 
   const connect = async () => {
     setBusy(true)
@@ -49,12 +48,16 @@ export function WhatsappConnection() {
         await refresh()
       } else {
         const { url } = await api.linkWhatsapp()
-        setPending(true)
+        setStatus(current => current ? { ...current, pending: true } : current)
         if (isNative()) {
           const { Browser } = await import('@capacitor/browser')
           await Browser.open({ url })
         } else {
-          window.location.assign(url)
+          const link = document.createElement('a')
+          link.href = url
+          link.target = '_blank'
+          link.rel = 'noreferrer'
+          link.click()
         }
       }
     } catch {
@@ -66,12 +69,13 @@ export function WhatsappConnection() {
 
   return (
     <div className="stack">
-      {!status?.connected && <a href={WHATSAPP_JOIN} className="btn block ghost" target="_blank" rel="noreferrer"><MessageCircle size={18} />{t.whatsappConnect}</a>}
+      {!status?.connected && <a href={WHATSAPP_JOIN} onClick={() => setJoined(true)} className="btn block ghost" target="_blank" rel="noreferrer"><MessageCircle size={18} />{t.whatsappConnect}</a>}
       {status?.configured && <button type="button" className="btn block ghost" disabled={busy} onClick={() => void connect()}>
         {status.connected ? t.whatsappDisconnect : t.whatsappLinkAccount}
       </button>}
+      {(status?.pending || failed) && <button className="link" type="button" onClick={() => void refresh()}>{t.whatsappCheckStatus}</button>}
       <div role="status">
-        {failed ? t.networkProblem : status?.connected ? t.whatsappConnected : pending ? t.whatsappSendLink : status?.configured ? t.whatsappSandboxHint : t.whatsappSandboxOnly}
+        {failed ? t.networkProblem : status?.connected ? t.whatsappConnected : status?.pending ? t.whatsappWaiting : status?.configured ? t.whatsappSandboxHint : joined ? t.whatsappJoinCheck : t.whatsappSandboxOnly}
       </div>
     </div>
   )

@@ -1,7 +1,6 @@
 import { CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRight, Droplet, HeartPulse, MessageCircle, NotebookPen, Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CycleCheckIn, CycleHighlights, CycleMoodChart, CyclePeriodChart, CyclePregnancy, CycleTrend, cyclePhase } from '../components/CycleInsights'
-import { MiniVoice } from '../components/MiniVoice'
 import { TopBar } from '../components/TopBar'
 import { Tour } from '../components/Tour'
 import { api } from '../lib/api'
@@ -148,7 +147,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
     setCycleView(next, day)
     setEditing(false)
     setPanel(next)
-    window.scrollTo(0, 0)
+    if (screen.current && screen.current.getBoundingClientRect().top < 0) screen.current.scrollIntoView({ block: 'start' })
   }
 
   function pick(date: string) {
@@ -193,6 +192,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
 
   return (
     <div className="page cycle-page" data-panel={panel} ref={screen}>
+      <header className="cycle-fixed-head">
       <TopBar right={<button type="button" className="icon-btn cycle-help" aria-label={t.openChat} onClick={() => open({ kind: 'chat' })}><MessageCircle size={20} /></button>} />
       <h1 className="display cycle-title" data-tour="page">{t.cycleTitle}</h1>
       <nav className="cycle-tabs" data-tour="cycle-tabs" aria-label={t.toolCycle}>
@@ -201,7 +201,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
           return <button type="button" key={item} aria-pressed={panel === item} onClick={() => switchView(item)}><Icon size={17} />{labels[item]}</button>
         })}
       </nav>
-      <MiniVoice inline />
+      </header>
       {panel === 'calendar' && <>
         <section className="cycle-calendar private" aria-label={t.cycleCalendar} data-tour="cycle-calendar">
           <div className="row cycle-month">

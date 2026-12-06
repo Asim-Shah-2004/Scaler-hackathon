@@ -35,6 +35,8 @@ def test_whatsapp_requires_signed_confirmation_from_same_phone(api):
     parts = urlsplit(url)
     assert parts.netloc == "wa.me"
     body = parse_qs(parts.query)["text"][0]
+    assert api.client.get("/v1/whatsapp", headers=headers).json()["pending"]
+    assert deliver(api, settings, owner, "join chemical-plenty").text == "<Response></Response>"
     assert deliver(api, settings, owner, body, "invalid").status_code == 403
     assert deliver(api, settings, "+919876543211", body).text == "<Response></Response>"
     assert not api.client.get("/v1/whatsapp", headers=headers).json()["connected"]

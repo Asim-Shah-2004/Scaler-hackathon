@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, Crosshair, ExternalLink, MapPin, Phone, Search, X } from 'lucide-react'
+import { ArrowRight, Bookmark, Crosshair, ExternalLink, MapPin, Phone, Search, Star, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from '../lib/api'
 import { fmt } from '../lib/i18n'
@@ -11,15 +11,10 @@ import { ProviderMap } from './ProviderMap'
 
 const specialties: ProviderSpecialty[] = ['gynaecology', 'obstetrics', 'endocrinology', 'fertility', 'mental_health', 'nutrition', 'general']
 
-function directoryArtwork(entries: ProviderListing[], directory: 'doctor' | 'clinic') {
-  const used = new Set<number>()
-  return entries.map(entry => {
-    const hash = Array.from(entry.id).reduce((value, character) => Math.imul(value, 31) + character.charCodeAt(0), 0)
-    let slot = (hash >>> 0) % 12
-    while (used.has(slot) && used.size < 12) slot = (slot + 1) % 12
-    used.add(slot)
-    return `${import.meta.env.BASE_URL}discover/${directory}-${slot + 1}.webp`
-  })
+const priceLevels = ['PRICE_LEVEL_FREE', 'PRICE_LEVEL_INEXPENSIVE', 'PRICE_LEVEL_MODERATE', 'PRICE_LEVEL_EXPENSIVE', 'PRICE_LEVEL_VERY_EXPENSIVE']
+
+function creditUrl(url?: string) {
+  return url?.startsWith('https://') ? url : undefined
 }
 
 export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 'doctor' | 'clinic'; request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number } | null }) {
@@ -32,6 +27,10 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
   const [shortlist, setShortlist] = useState<string[]>([])
   const [index, setIndex] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [filters, setFilters] = useState(false)
+  const [minRating, setMinRating] = useState(0)
+  const [maxPrice, setMaxPrice] = useState(-1)
+  const [photo, setPhoto] = useState<{ name: string; url: string }>()
   const [lookup, setLookup] = useState<{ id: string; details?: ProviderDetails; failed?: boolean }>()
   const [status, setStatus] = useState<'idle' | 'locating' | 'location-denied' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
   const cityField = useRef<HTMLInputElement>(null)
@@ -42,7 +41,25 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
   const current = results[index]
   const details = current && lookup?.id === current.id ? lookup.details : undefined
   const detailsFailed = current && lookup?.id === current.id && lookup.failed
-  const artwork = useMemo(() => directoryArtwork(results, directory), [directory, results])
+  const visible = useMemo(() => results.filter(entry => {
+    const price = priceLevels.indexOf(entry.price_level ?? '')
+    return (!minRating || (entry.rating ?? 0) >= minRating) && (maxPrice < 0 || (price >= 0 && price <= maxPrice))
+  }), [results, minRating, maxPrice])
+  const photoName = details?.photo?.name
+  useEffect(() => {
+    if (!expanded || !photoName) return
+    const controller = new AbortController()
+    void api.providerPhoto(photoName, controller.signal).then(({ url }) => {
+      if (!controller.signal.aborted) setPhoto({ name: photoName, url })
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [expanded, photoName])
+  const money = (price?: NonNullable<ProviderDetails['price_range']>['startPrice']) => {
+    if (!price?.currencyCode || !/^[A-Z]{3}$/.test(price.currencyCode)) return ''
+    const amount = Number(price.units ?? 0) + (price.nanos ?? 0) / 1e9
+    return Number.isFinite(amount) ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: price.currencyCode, maximumFractionDigits: 0 }).format(amount) : ''
+  }
+  const range = [money(details?.price_range?.startPrice), money(details?.price_range?.endPrice)].filter(Boolean).join(' – ')
 
   const search = useCallback(async (location: string | { lat: number; lon: number }, kind: ProviderSpecialty) => {
     if (typeof location === 'string' && location.trim().length < 2) return
@@ -162,14 +179,27 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
       {(status === 'searching' || status === 'locating') && <div className="provider-radar" aria-hidden><span /><i /><i /><i /></div>}
       {results.length > 0 && <div className="provider-results">
         <div className="provider-map-top">
-          <ProviderMap entries={results} current={current} onSelect={selectPin} />
+          <ProviderMap entries={visible} current={current} onSelect={selectPin} />
         </div>
         <div className="provider-directory-list">
-          <p className="provider-directory-credit">{t.clinicIllustration} · <span translate="no">Google Maps</span></p>
-          {results.map((entry, position) => <button type="button" className="provider-directory-row" key={entry.id}
-            aria-haspopup="dialog" aria-expanded={expanded && position === index} onClick={() => selectPin(entry.id)}>
-            <img src={artwork[position]} width="112" height="84" alt="" loading={position > 2 ? 'lazy' : 'eager'} />
-            <strong>{entry.name}</strong>
+          <div className="provider-filter-bar">
+            <span translate="no">Google Maps</span>
+            <button type="button" className="btn ghost sm" aria-expanded={filters} onClick={() => setFilters(!filters)}><SlidersHorizontal size={16} />{t.directoryFilters}</button>
+          </div>
+          {filters && <div className="provider-filters">
+            <label className="workspace-field">{t.directoryRating}<select value={minRating} onChange={event => setMinRating(Number(event.target.value))}>
+              <option value={0}>{t.directoryAny}</option><option value={3}>3+</option><option value={4}>4+</option><option value={4.5}>4.5+</option>
+            </select></label>
+            <label className="workspace-field">{t.directoryBudget}<select value={maxPrice} onChange={event => setMaxPrice(Number(event.target.value))}>
+              <option value={-1}>{t.directoryAny}</option><option value={1}>{t.directoryLow}</option><option value={2}>{t.directoryModerate}</option>
+            </select></label>
+            <button className="link" type="button" onClick={() => { setMinRating(0); setMaxPrice(-1) }}>{t.directoryReset}</button>
+          </div>}
+          {!visible.length && <p role="status">{t.directoryNoMatches}</p>}
+          {visible.map((entry, position) => <button type="button" className="provider-directory-row" key={entry.id}
+            aria-haspopup="dialog" aria-expanded={expanded && entry.id === current?.id} onClick={() => selectPin(entry.id)}>
+            <span className={`provider-monogram shade-${position % 4}`} aria-hidden>{entry.name.trim().charAt(0).toUpperCase()}</span>
+            <span><strong>{entry.name}</strong>{entry.rating != null && <small><Star size={13} /> {entry.rating} {entry.rating_count != null && `(${entry.rating_count})`}</small>}</span>
             {shortlist.includes(entry.id) && <Bookmark size={15} fill="currentColor" aria-label={t.providerShortlist} />}
             <ArrowRight size={17} aria-hidden />
           </button>)}
@@ -177,12 +207,15 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
       </div>}
       <Sheet open={Boolean(expanded && current)} onClose={() => setExpanded(false)} label={current?.name}>
         {current && <article className="provider-listing-sheet">
-          <div className="provider-sheet-image">
-            <img src={artwork[index]} width="480" height="220" alt="" />
-            <small>{t.clinicIllustration}</small>
-            <button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label={t.back}><X size={20} /></button>
+          <div className="provider-sheet-title">
+            <h2>{current.name}</h2><button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label={t.back}><X size={20} /></button>
           </div>
-          <h2>{current.name}</h2>
+          {expanded && photo && photo.name === photoName && <figure className="provider-sheet-image">
+            <img src={photo.url} width="480" height="220" alt={current.name} />
+            <figcaption>{details?.photo?.authorAttributions?.map((author, i) => creditUrl(author.uri)
+              ? <a key={i} href={author.uri} target="_blank" rel="noreferrer">{author.displayName}</a>
+              : <span key={i}>{author.displayName}</span>)}</figcaption>
+          </figure>}
           {current.address && <p className="provider-sheet-address"><MapPin size={16} />{current.address}</p>}
           <div className="provider-sheet-actions">
             {details?.phone && <a className="btn sm" href={`tel:${details.phone.replace(/[^+\d]/g, '')}`}><Phone size={15} />{t.call}</a>}
@@ -198,6 +231,17 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
             {details?.website && <a href={details.website} target="_blank" rel="noreferrer">{t.providerWebsite} <ExternalLink size={14} /></a>}
             {!!details?.hours?.length && <details><summary>{t.providerHours}</summary><ul>{details.hours.map(day => <li key={day}>{day}</li>)}</ul></details>}
             {details?.wheelchair_entrance && <p>{t.providerAccessible}</p>}
+            {details && <p>{range ? `${t.directoryBudget} · ${range}` : t.directoryAskFee}</p>}
+            {!!details?.reviews?.length && <section className="provider-reviews">
+              <h3>{t.directoryReviews} <small translate="no">Google Maps</small></h3>
+              {details.reviews.map(review => <article key={review.name}>
+                <strong>{creditUrl(review.authorAttribution?.uri)
+                  ? <a href={review.authorAttribution.uri} target="_blank" rel="noreferrer">{review.authorAttribution.displayName}</a>
+                  : review.authorAttribution?.displayName}</strong>
+                <small><Star size={13} /> {review.rating} {review.relativePublishTimeDescription}</small>
+                {review.text?.text && <p>{review.text.text}</p>}
+              </article>)}
+            </section>}
             <small>{t.providerListingOnly}</small>
           </div>
         </article>}

@@ -1,3 +1,4 @@
+import type { CustomRecipe, DayPlan, MealSlot } from './mealPlan'
 import { read, write } from './storage'
 import { RealtimeSpeech } from './realtimeSpeech'
 import type { AnatomyModel } from './anatomy'
@@ -70,8 +71,11 @@ export const api = {
   forget: () => request<{ removed: number }>('/v1/me/data', json('DELETE')),
   home: () => request<Home>('/v1/home'),
   history: () => request<{ role: 'user' | 'assistant'; text: string }[]>('/v1/history'),
+  draftMealPlan: (body: { brief: string; diet: DayPlan['diet']; focus: DayPlan['goal']; current: Partial<Record<MealSlot, CustomRecipe['ingredients']>>; language: string; slot?: MealSlot }, signal: AbortSignal) =>
+    request<{ meals: Partial<Record<MealSlot, CustomRecipe>> }>('/v1/nutrition/plan', { ...json('POST', body), signal }),
   bodyMarks: () => request<BodyMark[]>('/v1/me/body-marks'),
-  whatsappStatus: () => request<{ configured: boolean; connected: boolean }>('/v1/whatsapp'),
+  providerPhoto: (name: string, signal?: AbortSignal) => request<{ url: string }>('/v1/provider-photo', { ...json('POST', { name }), signal }),
+  whatsappStatus: () => request<{ configured: boolean; connected: boolean; pending?: boolean }>('/v1/whatsapp'),
   linkWhatsapp: () => request<{ url: string }>('/v1/whatsapp/link', json('POST')),
   unlinkWhatsapp: () => request<{ connected: boolean }>('/v1/whatsapp/link', json('DELETE')),
   saveBodyMark: (body: BodyPoint & { id: string }) => request<BodyMark>('/v1/me/body-marks', json('POST', body)),

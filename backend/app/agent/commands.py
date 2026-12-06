@@ -391,7 +391,10 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
         ):
             if words in phrases:
                 return act.Navigate(type="navigate", screen="chat", tour=command)
-    if screen == "nutrition" or re.search(r"\b(?:meal|diet) plans?\b", words):
+    if screen == "nutrition" or re.search(
+        r"\b(?:meal|diet) plans?\b|\b(?:make|create|plan|swap|replace)\b.*\b(?:breakfast|lunch|snack|dinner)\b",
+        words,
+    ):
         meal = re.search(r"\b(breakfast|lunch|launch|snack|dinner)\b", words)
         diet = re.search(r"\b(vegetarian|vegan|eggs)\b", words)
         target = re.search(r"\b(?:protein target|protein goal)(?: to| of| at)? (\d{1,3})\b", words)
@@ -425,6 +428,23 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
             ),
             None,
         )
+        custom = re.search(
+            r"\b(?:create|build|make|design|generate|customize|customise|plan)\b.*\b(?:meal|diet|breakfast|lunch|snack|dinner)\b"
+            r"|\b(?:swap|replace)\b.*\b(?:breakfast|lunch|snack|dinner)\b"
+            r"|\b(?:meal|diet) plans?\b.*\b(?:without|with|using|avoid|allergy|allergic|budget)\b",
+            words,
+        )
+        if custom:
+            single = meal and not re.search(r"\b(?:meal|diet) plans?\b", words)
+            return act.Navigate(
+                type="navigate",
+                screen="nutrition",
+                meal=("lunch" if meal[1] == "launch" else meal[1]) if single else None,
+                diet=diet[1] if diet else None,
+                nutrition_goal=goal,
+                plan_day=plan_day or (today() + timedelta(days=1) if "tomorrow" in words.split() else None),
+                meal_brief=text[:420],
+            )
         if option:
             action = "pick"
         if action or target or scale or plan_day or (VERB.search(words) and (meal or diet or goal)):

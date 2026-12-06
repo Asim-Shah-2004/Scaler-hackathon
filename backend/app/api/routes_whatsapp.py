@@ -105,6 +105,8 @@ async def status(user: UserDep, c: ContainerDep) -> dict:
     if not _configured(c.settings):
         return {"configured": False, "connected": False}
     link = await c.store.get(COLLECTION, user["id"])
+    if link and link.get("status") == "pending" and link.get("expires_at", 0) > time.time():
+        return {"configured": True, "connected": False, "pending": True}
     return {"configured": True, "connected": bool(link and link.get("status") == "connected")}
 
 

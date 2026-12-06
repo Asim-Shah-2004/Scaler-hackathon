@@ -122,3 +122,14 @@
 .cycle-pregnancy-hero p { margin: 0; font-size: 13px; }
 .cycle-gestation { display: grid; gap: 3px; }
 .cycle-gestation strong { font-size: clamp(20px,6vw,26px); }
+
+.cycle-fixed-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 12px;
+  padding: 0 0 12px;
+  background: var(--bg);
+}
+.cycle-fixed-head .cycle-title { margin: 0; }

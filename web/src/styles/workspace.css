@@ -590,3 +590,23 @@
   .provider-radar i, .provider-map-pin, .document-scan, .document-skeleton span,
   .document-ready :is(textarea, .workspace-measurements), .lesson-step { animation: none; }
 }
+
+.document-studio { display: grid; gap: 16px; padding-bottom: 105px; }
+.document-upload {
+  min-height: 230px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #edf1e5;
+  border: 1px dashed #76916f;
+  border-radius: 26px;
+  cursor: pointer;
+}
+.document-upload:focus-within { outline: 2px solid var(--forest); outline-offset: 4px; }
+.document-upload-icon { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 22px; background: #fff; color: var(--forest); }
+.document-upload-caption { max-width: 32ch; color: var(--forest); }
+.document-replace { width: max-content; cursor: pointer; }
+.document-status:empty { display: none; }

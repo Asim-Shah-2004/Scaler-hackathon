@@ -195,6 +195,7 @@ class Navigate(_Action):
     meal: Literal["breakfast", "lunch", "snack", "dinner"] | None = None
     diet: Literal["vegetarian", "vegan", "eggs"] | None = None
 
+    meal_brief: str | None = Field(None, max_length=420)
     nutrition_goal: Literal["balanced", "cycle", "pregnancy", "protein"] | None = None
     plan_day: date | None = None
     plan_action: Literal["next", "previous", "edit", "pick"] | None = None

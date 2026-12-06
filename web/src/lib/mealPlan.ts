@@ -46,7 +46,8 @@ export const recipes = {
 } satisfies Record<string, Meal>
 
 export type RecipeId = keyof typeof recipes
-export type PlannedMeal = { id: RecipeId; ingredients: Ingredients }
+export type CustomRecipe = { title: string; preparation: string; ingredients: Ingredients }
+export type PlannedMeal = { id: RecipeId; ingredients: Ingredients; custom?: CustomRecipe }
 export type DayPlan = { diet: Diet; goal: MealGoal; target: number; meals: Record<MealSlot, PlannedMeal> }
 export type Plans = Record<string, DayPlan>
 
@@ -84,7 +85,9 @@ export function chooseDiet(plan: DayPlan, diet: Diet): DayPlan {
   const fallback = makePlan(diet, plan.goal)
   const meals = { ...plan.meals }
   for (const slot of slots) {
-    if (!mealOptions(slot, diet, plan.goal).includes(meals[slot].id)) meals[slot] = fallback.meals[slot]
+    const item = meals[slot]
+    if (item.custom ? (diet !== 'eggs' && !!item.ingredients.egg) || (diet === 'vegan' && !!item.ingredients.curd)
+      : !mealOptions(slot, diet, plan.goal).includes(item.id)) meals[slot] = fallback.meals[slot]
   }
   return { ...plan, diet, meals }
 }

@@ -174,13 +174,14 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     </section>
   )
   return (
+    <>
     <div className={`page workspace-page${mode === 'body' ? ' workspace-full-body' : ''}`}>
       <header className="topbar workspace-topbar">
         <button className="icon-btn" onClick={() => trail.current.length ? showPanel(trail.current.pop() ?? null, false) : goBack()} aria-label={t.back}><ArrowLeft size={22} /></button>
         <h1>{panels.find(([name]) => name === mode)?.[1] ?? t.careWorkspace}</h1>
         <button className="icon-btn" type="button" onClick={() => go('home')} aria-label={t.navHome}><House size={19} /></button>
       </header>
-      {mode !== 'research' && <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>}
+      {mode !== 'documents' && mode !== 'research' && <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>}
       {!mode && <nav className="workspace-directory" aria-label={t.careWorkspace}>
         {panels.map(([next, name, Icon]) => (
           <button key={next} type="button" onClick={() => showPanel(next)}><Icon size={21} /><span>{name}</span><ArrowUpRight size={18} /></button>
@@ -220,5 +221,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         </section>
       )}
     </div>
+    {mode === 'documents' && <MiniVoice />}
+    </>
   )
 }

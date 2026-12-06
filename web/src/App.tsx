@@ -207,7 +207,7 @@ function PatientApp() {
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} tour={overlay?.tour} tourId={overlay?.tourId} onFeature={openFeature} /></div>}
       <Guides tour={tour} onTourDone={endTour} />
-      {route !== 'workspace' && route !== 'cycle' && route !== 'home' && route !== 'clinics' && <MiniVoice />}
+      {route !== 'workspace' && route !== 'home' && route !== 'clinics' && <MiniVoice />}
     </div>
     </VoiceSessionProvider>
   )

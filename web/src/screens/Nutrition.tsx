@@ -1,5 +1,7 @@
-import { CalendarDays, ChevronLeft, ChevronRight, AudioLines, Leaf } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Leaf, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { api, ApiError } from '../lib/api'
+import { MealPhoto } from '../components/MealPhoto'
 import { Sheet } from '../components/Sheet'
 import { TopBar } from '../components/TopBar'
 import { todayIso, when } from '../lib/format'
@@ -9,7 +11,7 @@ import type { UiAction } from '../lib/types'
 import { useApp } from '../state'
 
 type Navigation = Extract<UiAction, { type: 'navigate' }>
-export type NutritionRequest = Pick<Navigation, 'meal' | 'diet' | 'nutrition_goal' | 'plan_day' | 'plan_action' | 'plan_option' | 'portions' | 'protein_target'> | null
+export type NutritionRequest = Pick<Navigation, 'meal' | 'diet' | 'nutrition_goal' | 'plan_day' | 'plan_action' | 'plan_option' | 'portions' | 'protein_target' | 'meal_brief'> | null
 
 const images = { breakfast: 'meal-breakfast', lunch: 'meal-lunch', snack: 'meal-plant-snack', dinner: 'meal-dinner' } as const
 const source = 'https://fdc.nal.usda.gov/'
@@ -18,7 +20,7 @@ const guidance = 'https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI24thJ
 const inRange = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(new Date(day).getTime())
 
 export function Nutrition({ request }: { request: NutritionRequest }) {
-  const { t, profile, home, language, open } = useApp()
+  const { t, profile, home, language } = useApp()
   const storage = `cr.nutrition.plans.${profile?.id ?? 'guest'}`
   const preferred = `cr.nutrition.diet.${profile?.id ?? 'guest'}`
   const today = todayIso()
@@ -27,6 +29,11 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
   const [meal, setMeal] = useState<MealSlot>('breakfast')
   const [cursor, setCursor] = useState(0)
   const [edit, setEdit] = useState(false)
+  const [brief, setBrief] = useState('')
+  const [drafting, setDrafting] = useState<'idle' | 'loading' | 'ready' | 'error' | 'noMatch'>('idle')
+  const [proposal, setProposal] = useState<{ date: string; plan: DayPlan; slots: MealSlot[] }>()
+  const job = useRef<AbortController | null>(null)
+  useEffect(() => () => job.current?.abort(), [])
   const swipe = useRef<number | null>(null)
   const applied = useRef<NutritionRequest>(null)
   const mealLabels = { breakfast: t.mealBreakfast, lunch: t.mealLunch, snack: t.mealSnack, dinner: t.mealDinner }
@@ -54,11 +61,40 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
     write(storage, updated)
   }
 
+  async function draftPlan(date: string, base: DayPlan, text: string, slot?: MealSlot) {
+    job.current?.abort()
+    const controller = new AbortController()
+    job.current = controller
+    setProposal(undefined)
+    setBrief(text)
+    setDrafting('loading')
+    try {
+      const { meals } = await api.draftMealPlan({
+        brief: text.trim(), diet: base.diet, focus: base.goal, slot, language,
+        current: Object.fromEntries(slots.map(key => [key, base.meals[key].ingredients])),
+      }, controller.signal)
+      if (controller.signal.aborted) return
+      const updated = { ...base.meals }
+      const changed = slots.filter(key => meals[key])
+      for (const key of changed) {
+        const custom = meals[key]!
+        updated[key] = { ...updated[key], ingredients: custom.ingredients, custom }
+      }
+      setProposal({ date, plan: { ...base, meals: updated }, slots: changed })
+      setDrafting('ready')
+    } catch (error) {
+      if (!controller.signal.aborted) setDrafting(error instanceof ApiError && error.status === 422 ? 'noMatch' : 'error')
+    }
+  }
+
   function selectDate(date: string) {
     if (!inRange(date)) return
     setDay(date)
     setCursor(0)
     setEdit(false)
+    setProposal(undefined)
+    job.current?.abort()
+    setDrafting('idle')
   }
 
   function chooseSlot(slot: MealSlot) {
@@ -75,6 +111,12 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
     const original = plans[date] ?? defaultPlan(date)
     const next = request.diet ? chooseDiet(original, request.diet) : { ...original }
     if (request.nutrition_goal) next.goal = request.nutrition_goal
+    if (request.meal_brief) {
+      setDay(date)
+      setMeal(slot)
+      void draftPlan(date, next, request.meal_brief, request.meal)
+      return
+    }
     if (request.protein_target != null) next.target = request.protein_target
     const list = mealOptions(slot, next.diet, next.goal)
     const previous = date === day && slot === meal ? cursor % list.length : 0
@@ -84,7 +126,7 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
     if (request.plan_action === 'pick' && option) next.meals = { ...next.meals, [slot]: plannedRecipe(option) }
     if (request.portions != null) {
       const value = next.meals[slot]
-      const scaled = Object.fromEntries(Object.entries(recipes[value.id].ingredients).map(([key, amount]) => [key, Math.round(amount * request.portions!)]))
+      const scaled = Object.fromEntries(Object.entries(value.custom?.ingredients ?? recipes[value.id].ingredients).map(([key, amount]) => [key, Math.round(amount * request.portions!)]))
       next.meals = { ...next.meals, [slot]: { ...value, ingredients: scaled } }
     }
     if (request.diet || request.nutrition_goal || request.protein_target != null || request.portions != null || request.plan_action === 'pick') store(date, next)
@@ -96,7 +138,7 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
   })
 
   return <div className="page nutrition-page meal-planner">
-    <TopBar right={<button className="icon-btn" type="button" onClick={() => open({ kind: 'voice' })} aria-label={t.askSakhi}><AudioLines size={19} /></button>} />
+    <TopBar />
     <h1 className="display">{t.nutritionTitle}</h1>
     <section className="meal-week">
       <div className="meal-week-nav">
@@ -109,6 +151,28 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
           type="button" key={date} data-day={date} aria-pressed={date === day} onClick={() => selectDate(date)}
         ><small>{new Date(date + 'T12:00:00Z').toLocaleDateString(language === 'od-IN' ? 'or-IN' : language, { weekday: 'short' })}</small><strong>{Number(date.slice(8))}</strong>{plans[date] && <span />}</button>)}
       </div>
+    </section>
+
+    <section className="meal-custom">
+      <form onSubmit={event => { event.preventDefault(); void draftPlan(day, plan, brief) }}>
+        <label className="workspace-field">{t.mealCustomTitle}
+          <textarea value={brief} onChange={event => setBrief(event.target.value)} placeholder={t.mealCustomExample} rows={2} maxLength={420} />
+        </label>
+        <button className="btn" type="submit" disabled={brief.trim().length < 3 || drafting === 'loading'}><Sparkles size={16} />{t.mealCreateDraft}</button>
+      </form>
+      <div role="status">{drafting === 'loading' ? t.mealDraftLoading : drafting === 'error' ? t.mealDraftError : drafting === 'noMatch' ? t.mealDraftNoMatch : ''}</div>
+      {proposal && <div className="meal-draft private">
+        <h2>{t.mealReviewDraft} · {when(proposal.date, language)}</h2>
+        {proposal.slots.map((key, index) => {
+          const item = proposal.plan.meals[key]
+          return <article key={key} style={{ animationDelay: `${index * 110}ms` }}>
+            <MealPhoto ingredients={item.ingredients} />
+            <div><small>{mealLabels[key]} · {fmtProtein(protein(item.ingredients))} g</small><strong>{item.custom?.title}</strong><p>{item.custom?.preparation}</p></div>
+          </article>
+        })}
+        <div className="row"><button className="btn" onClick={() => { store(proposal.date, proposal.plan); setProposal(undefined); setDrafting('idle') }}>{t.save}</button>
+          <button className="btn ghost" onClick={() => { setProposal(undefined); setDrafting('idle') }}>{t.mealDiscardDraft}</button></div>
+      </div>}
     </section>
 
     <section className="meal-protein private">
@@ -141,8 +205,9 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
       </button>)}
     </nav>
     <section className="meal-selected private">
-      <div><small>{when(day, language)} · {mealLabels[meal]}</small><strong>{t[recipes[selected.id].name]}</strong></div>
+      <div><small>{when(day, language)} · {mealLabels[meal]}</small><strong>{selected.custom?.title ?? t[recipes[selected.id].name]}</strong></div>
       <button className="btn ghost sm" type="button" onClick={() => setEdit(true)}>{t.edit}</button>
+      {selected.custom && <p>{selected.custom.preparation}</p>}
     </section>
     <article className="meal-swipe" key={previewId}
       onTouchStart={event => { swipe.current = event.touches[0]?.clientX ?? null }}
@@ -152,7 +217,7 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
           setCursor(current => (current + (end < swipe.current! ? 1 : -1) + options.length) % options.length)
         swipe.current = null
       }}>
-      <img src={`${import.meta.env.BASE_URL}discover/${images[meal]}.webp`} alt="" width="620" height="350" />
+      <MealPhoto ingredients={preview.ingredients} fallback={`${import.meta.env.BASE_URL}discover/${images[meal]}.webp`} />
       <div className="meal-swipe-content">
         <small>{cursor % options.length + 1} / {options.length} · {fmtProtein(protein(preview.ingredients))} g</small>
         <h2>{t[preview.name]}</h2><p>{t[preview.prep]}</p>
@@ -167,7 +232,7 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
     <p className="meal-context">{t.mealEstimate}<br /><a href={source} target="_blank" rel="noreferrer">USDA FoodData Central</a> · <a href={guidance} target="_blank" rel="noreferrer">ICMR–NIN</a></p>
     <Sheet open={edit} onClose={() => setEdit(false)} label={t.mealIngredients}>
       <section className="stack meal-portions">
-        <h2>{t.mealIngredients}</h2><strong>{t[recipes[selected.id].name]} · {fmtProtein(protein(selected.ingredients))} g</strong>
+        <h2>{t.mealIngredients}</h2><strong>{selected.custom?.title ?? t[recipes[selected.id].name]} · {fmtProtein(protein(selected.ingredients))} g</strong>
         {Object.keys(selected.ingredients).map(key => {
           const food = key as keyof typeof foods
           return <label key={key}>{t[foods[food].name]} (g)

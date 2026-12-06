@@ -233,12 +233,25 @@ export type ProviderListing = {
   name: string
   address: string | null
   maps_url?: string
+  rating?: number
+  rating_count?: number
+  price_level?: string
   location?: { latitude: number; longitude: number }
 }
-export type ProviderDetails = { phone: string | null; website: string | null; hours: string[]; wheelchair_entrance: boolean | null }
+type PlaceAuthor = { displayName: string; uri?: string }
+type PlaceMoney = { currencyCode?: string; units?: string; nanos?: number }
+export type ProviderDetails = {
+  phone: string | null
+  website: string | null
+  hours: string[]
+  wheelchair_entrance: boolean | null
+  photo?: { name: string; authorAttributions?: PlaceAuthor[] }
+  price_range?: { startPrice?: PlaceMoney; endPrice?: PlaceMoney }
+  reviews?: { name: string; rating: number; text?: { text: string }; authorAttribution: PlaceAuthor; relativePublishTimeDescription?: string }[]
+}
 
 export type UiAction =
-  | { type: 'navigate'; city?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' }
+  | { type: 'navigate'; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' }
   | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
   | { type: 'open_cycle_view'; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }

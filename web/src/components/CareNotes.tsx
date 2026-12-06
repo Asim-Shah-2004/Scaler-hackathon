@@ -1,4 +1,4 @@
-import { Camera, ZoomIn, ZoomOut } from 'lucide-react'
+import { FileUp, ScanLine, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { locale, time, when } from '../lib/format'
@@ -91,14 +91,11 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
 
   return (
     <section className="document-studio">
-      <ol className="document-steps" aria-label={t.documentStepsTitle}>
-        <li aria-current={!photo ? 'step' : undefined}>{t.documentStepPhoto}</li>
-        <li aria-current={photo && draft.status !== 'saved' ? 'step' : undefined}>{t.documentStepReview}</li>
-        <li aria-current={draft.status === 'saved' ? 'step' : undefined}>{t.documentStepSave}</li>
-      </ol>
       <div className="document-source">
-      <label className="btn block nodrag">
-        <Camera size={18} /> {t.photoButton}
+      <label className={photo ? 'btn ghost document-replace' : 'document-upload'}>
+        {!photo && <span className="document-upload-icon"><ScanLine size={32} /></span>}
+        {!photo && <span className="document-upload-caption">{t.reportUploadHint}</span>}
+        <span className={photo ? 'row' : 'btn'}><FileUp size={18} />{photo ? t.reportReplacePhoto : t.reportChoosePhoto}</span>
         <input className="workspace-file" type="file" accept="image/*" disabled={reading || draft.busy}
           onChange={(event) => {
             const file = event.target.files?.[0]
@@ -118,12 +115,12 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
         {reading && <span className="document-scan" aria-hidden />}
       </figure>}
       <div className="document-status" role="status">
-        {stage === 'preparing' ? t.documentPreparing : stage === 'reading' ? t.documentReading : stage === 'review' ? t.documentReady : failed ? t.photoFailed : ''}
+        {stage === 'preparing' ? t.documentPreparing : stage === 'reading' ? t.documentReading : stage === 'review' && photo ? t.documentReady : failed ? t.photoFailed : ''}
       </div>
       </div>
-      <div className={`document-draft${stage === 'review' ? ' document-ready' : ''}`} aria-busy={reading}>
+      {!photo && <button className="btn ghost" onClick={() => setStage('review')}>{t.reportWriteNote}</button>}
+      {(stage === 'review' || failed) && <div className={`document-draft${stage === 'review' ? ' document-ready' : ''}`} aria-busy={reading}>
       <h2 ref={reviewHeading} tabIndex={-1}>{t.careReviewText}</h2>
-      {reading && <div className="document-skeleton" aria-hidden><span /><span /><span /></div>}
       <label className="workspace-field nodrag">
         {t.careDocumentType}
         <select value={kind} disabled={draft.busy} onChange={(event) => {
@@ -175,7 +172,7 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
         {draft.status === 'saved' ? t.saved : draft.status === 'error' ? t.networkProblem : ''}
       </div>
       {topic && draft.status === 'saved' && <button className="btn ghost" type="button" onClick={() => openLesson(topic)}>{t.careResearch}</button>}
-      </div>
+      </div>}
     </section>
   )
 }

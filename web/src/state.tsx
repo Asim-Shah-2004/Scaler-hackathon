@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, hasSession, onSessionExpired, setSession } from './lib/api'
 import { strings, type Strings } from './lib/i18n'
@@ -59,7 +60,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState<Route>(linkedRoute)
   const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(window.location.search).get('open') === 'chat' ? { kind: 'chat' } : null)
   const view = useRef<AppView>({ route, overlay, revision: 0 })
-  const trail = useRef<{ route: Route; scroll: number }[]>([])
+  const trail = useRef<{ route: Route; overlay: Overlay; scroll: number }[]>([])
   const [toastText, setToastText] = useState<string | null>(null)
   const toastTimer = useRef(0)
 
@@ -80,15 +81,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
   const go = useCallback((next: Route) => {
     if (view.current.route === next) return
-    trail.current = [...trail.current.slice(-19), { route: view.current.route, scroll: window.scrollY }]
+    trail.current = [...trail.current.slice(-19), { route: view.current.route, overlay: view.current.overlay ? { kind: view.current.overlay.kind } : null, scroll: window.scrollY }]
     view.current = { ...view.current, route: next, revision: view.current.revision + 1 }
     setRoute(next)
     window.scrollTo(0, 0)
   }, [])
   const back = useCallback(() => {
-    const previous = trail.current.pop() ?? { route: 'home' as const, scroll: 0 }
-    view.current = { ...view.current, route: previous.route, revision: view.current.revision + 1 }
+    const previous = trail.current.pop() ?? { route: 'home' as const, overlay: null, scroll: 0 }
+    view.current = { ...view.current, route: previous.route, overlay: previous.overlay, revision: view.current.revision + 1 }
     setRoute(previous.route)
+    setOverlay(previous.overlay)
     requestAnimationFrame(() => {
       if (view.current.route === previous.route) window.scrollTo(0, previous.scroll)
     })
@@ -99,6 +101,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     setOverlay(next)
   }, [])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const handle = import('@capacitor/app').then(({ App }) => App.addListener('backButton', () => {
+      if (view.current.overlay) open(null)
+      else if (trail.current.length || view.current.route !== 'home') {
+        const button = document.querySelector<HTMLButtonElement>('.page:not([hidden] *) .topbar .icon-btn:first-child')
+        if (button) button.click()
+        else back()
+      } else void App.exitApp()
+    }))
+    return () => { void handle.then(listener => listener.remove()).catch(() => undefined) }
+  }, [back, open])
 
   const setProfile = useCallback((next: Profile) => {
     setProfileState(next)

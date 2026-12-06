@@ -2,6 +2,7 @@ import asyncio
 import base64
 from datetime import date, datetime
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -269,7 +270,7 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
     }
     fields = (
         "places.id,places.displayName,places.formattedAddress,places.businessStatus,"
-        "places.googleMapsUri,places.location"
+        "places.googleMapsUri,places.location,places.rating,places.userRatingCount,places.priceLevel"
     )
     if body.lat is not None and body.lon is not None:
         search["rankPreference"] = "DISTANCE"
@@ -298,6 +299,9 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
             "id": place["id"],
             "name": place["displayName"]["text"],
             "address": place.get("formattedAddress"),
+            **({"rating": place["rating"]} if place.get("rating") is not None else {}),
+            **({"rating_count": place["userRatingCount"]} if place.get("userRatingCount") is not None else {}),
+            **({"price_level": place["priceLevel"]} if place.get("priceLevel") else {}),
             **({"location": place["location"]} if place.get("location") else {}),
             **(
                 {"maps_url": place["googleMapsUri"]}
@@ -325,7 +329,8 @@ async def provider_details(
             headers={
                 "X-Goog-Api-Key": c.settings.google_places_api_key,
                 "X-Goog-FieldMask": (
-                    "nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,accessibilityOptions"
+                    "nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,accessibilityOptions,"
+                    "reviews,photos,priceRange"
                 ),
             },
             timeout=6.0,
@@ -340,7 +345,38 @@ async def provider_details(
         "website": website if website.startswith(("https://", "http://")) else None,
         "hours": place.get("regularOpeningHours", {}).get("weekdayDescriptions", []),
         "wheelchair_entrance": place.get("accessibilityOptions", {}).get("wheelchairAccessibleEntrance"),
+        **({"reviews": place["reviews"]} if place.get("reviews") else {}),
+        **({"photo": place["photos"][0]} if place.get("photos") else {}),
+        **({"price_range": place["priceRange"]} if place.get("priceRange") else {}),
     }
+
+
+class ProviderPhoto(BaseModel):
+    name: str = Field(pattern=r"^places/[A-Za-z0-9_-]{1,200}/photos/[A-Za-z0-9_-]{1,2000}$")
+
+
+@router.post("/provider-photo")
+async def provider_photo(body: ProviderPhoto, user: UserDep, c: ContainerDep) -> dict:
+    if not c.settings.google_places_api_key:
+        raise HTTPException(503, "Provider directory is not configured")
+    if not PROVIDER_LIMIT.allow(user["id"]):
+        raise HTTPException(429, "Please wait before opening another listing")
+    await _reserve_provider_search(c.store)
+    try:
+        response = await http.client().get(
+            f"https://places.googleapis.com/v1/{body.name}/media",
+            params={"maxWidthPx": 640, "skipHttpRedirect": "true"},
+            headers={"X-Goog-Api-Key": c.settings.google_places_api_key},
+            timeout=6.0,
+        )
+        response.raise_for_status()
+        uri = response.json().get("photoUri", "")
+        url = urlsplit(uri)
+        if url.scheme != "https" or not (url.hostname or "").endswith(".googleusercontent.com"):
+            raise ValueError("Invalid photo host")
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, "Provider photo unavailable") from error
+    return {"url": uri}
 
 
 async def _reserve_provider_search(store: DocumentStore) -> None:
