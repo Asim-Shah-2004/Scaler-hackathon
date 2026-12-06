@@ -34,8 +34,12 @@ function shiftMonth(day: string, direction: number) {
 
 function monthDays(month: string, startsMonday: boolean) {
   const first = dayDate(shiftMonth(month, 0))
-  first.setUTCDate(1 - ((first.getUTCDay() + (startsMonday ? 6 : 0)) % 7))
-  return Array.from({ length: 42 }, (_, index) => {
+  const offset = (first.getUTCDay() + (startsMonday ? 6 : 0)) % 7
+  const end = dayDate(shiftMonth(month, 1))
+  end.setUTCDate(0)
+  const count = Math.ceil((end.getUTCDate() + offset) / 7) * 7
+  first.setUTCDate(1 - offset)
+  return Array.from({ length: count }, (_, index) => {
     const day = new Date(first)
     day.setUTCDate(day.getUTCDate() + index)
     return iso(day)
@@ -190,15 +194,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
             <span><i data-key="diary" />{t.cycleDiary}</span>
             {fertility && <span><i data-key="fertility" />{t.cycleFertilityEstimate}</span>}
           </div>
-          <label className="cycle-toggle"><input type="checkbox" checked={showFertility} onChange={event => {
-            setShowFertility(event.target.checked)
-            write('cr.cycle.fertility', event.target.checked)
-          }} /> {t.cycleShowFertility}</label>
           {fertility && <p className="tiny">{t.cycleFertilityCaution}</p>}
-          <label className="cycle-toggle"><input type="checkbox" checked={startsMonday} onChange={event => {
-            setStartsMonday(event.target.checked)
-            write('cr.cycle.monday', event.target.checked)
-          }} /> {t.cycleStartMonday}</label>
         </section>
         <section className="cycle-selected private">
           <div className="row">
@@ -223,6 +219,17 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
           <label>{t.pain}<input type="number" min="0" max="10" value={periodPain ?? ''} onChange={event => setPeriodPain(event.target.value === '' ? null : Number(event.target.value))} /></label>
           <button type="button" className="btn" disabled={saving || !periodStart || Boolean(periodEnd && periodEnd < periodStart)} onClick={() => void savePeriod()}>{t.save}</button>
         </section>}
+        <details className="cycle-options">
+          <summary>{t.cycleCalendarOptions}</summary>
+          <label className="cycle-toggle"><input type="checkbox" checked={showFertility} onChange={event => {
+            setShowFertility(event.target.checked)
+            write('cr.cycle.fertility', event.target.checked)
+          }} /> {t.cycleShowFertility}</label>
+          <label className="cycle-toggle"><input type="checkbox" checked={startsMonday} onChange={event => {
+            setStartsMonday(event.target.checked)
+            write('cr.cycle.monday', event.target.checked)
+          }} /> {t.cycleStartMonday}</label>
+        </details>
       </>}
       {panel === 'diary' && <section className="cycle-selected private" aria-label={t.cycleDiary}>
         <label>{t.cycleDiary}<input type="date" value={day} max={today} onChange={event => { if (event.target.value) pick(event.target.value) }} /></label>

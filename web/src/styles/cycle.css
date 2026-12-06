@@ -27,6 +27,9 @@
 .cycle-legend i[data-key="fertility"] { background: #d9e0fb; }
 .cycle-toggle { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .cycle-calendar p { margin: 0; }
+.cycle-options { padding: 8px 12px; font-size: 12px; }
+.cycle-options summary { cursor: pointer; color: var(--forest); }
+.cycle-options label { margin-top: 8px; }
 .cycle-actions { justify-content: space-between; }
 .cycle-actions button { min-width: 0; white-space: normal; }
 .cycle-selected h2 { font-size: 19px; scroll-margin-top: 18px; }

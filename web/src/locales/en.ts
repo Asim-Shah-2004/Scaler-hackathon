@@ -95,6 +95,7 @@ export const en = {
   cycleFertilityCaution: 'Timing can vary. Do not use these estimates for birth control.',
   cycleVoiceDraft: 'Review Sakhi’s draft and tap Save.',
   cycleStartMonday: 'Start the week on Monday',
+  cycleCalendarOptions: 'Calendar settings',
   cycleNoMetric: 'No entries for this measure yet.',
   cycleActivity: 'Activity',
   cycleMedicationTaken: 'Medication taken',

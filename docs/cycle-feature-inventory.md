@@ -13,7 +13,20 @@
 | Fitness | Strength, yoga, home workouts, trimester plans and phase-adjusted intensity | Activity logging |
 | Notifications | Period, fertility, pregnancy/ovulation tests, medication, water | Period, ovulation, fertile days, medication and contraception with supported breaks, possible pregnancy |
 | Reports and learning | Phase tips, articles, personalized insights, voice and text assistant | In-app advice content, selectable cycle report, PDF preview and sharing |
+| Partner view | — | Pair with a partner and share cycle information, shown in the Play screenshots |
 | App controls | Account deletion and optional premium | PIN, themes, dark mode, units, locale, widget, ad-free and premium gifting |
+
+## Care Relay coverage
+
+| Area | Available | Outstanding |
+| --- | --- | --- |
+| Calendar | Month and day selection, recorded period start and end, estimated period start, optional fertility estimates, Monday or Sunday start | Period start correction and deletion, manual prediction settings, adaptive phase guidance, dedicated fertility mode |
+| Diary | Custom symptoms, mood, flow, pain, energy, sleep, weight, temperature, water, activity, medication, cervical observations, test results and notes | Dedicated contraception and intimate activity logging, diary deletion, unit selection |
+| Patterns | Period history, recent diary timeline, selectable numeric charts with drill-down | Symptom and mood trends, period-duration charts, automatic interpretation, cycle-specific PDF report |
+| Voice and tour | Shared compact dock, contextual calendar navigation, selected-day draft inputs from chat and live voice, first-run and replayable guide | Voice workflows for the remaining product areas |
+| Life stages | Existing sourced anatomy lessons and profile pregnancy fields | Week-by-week pregnancy, milestones, kick counter, postpartum, and perimenopause experiences |
+| Food and fitness | Diary water and activity inputs | Nutrition dashboard, meal plans, photo/barcode logging, nutrient totals and workout plans |
+| Reminders and privacy | Existing medication reminders, authenticated cloud records and account-data deletion | Cycle, fertility, test, contraception and hydration schedules, PIN, guest mode, local backup and restore, Health Connect, partner sharing and widget |
 
 ## Evidence
 
@@ -23,4 +36,4 @@
 - [Period Calendar help center](https://simpleinnovation.us/how-to)
 - [Period Calendar feature reference](https://simpleinnovation.us/request)
 
-The inventory covers public product and support materials. Region-specific, paid and account-only screens have not been verified in installed apps.
+The inventory covers public product and support materials, including all 8 FemVerse and 16 Period Calendar screenshots on the linked listings. Region-specific, paid and account-only screens have not been verified in installed apps.
