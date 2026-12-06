@@ -77,6 +77,26 @@ class Groq:
     async def complete(self, payload: dict[str, Any]) -> str:
         return "".join([delta async for delta in self.stream_chat(payload)])
 
+    async def complete_structured(self, payload: dict[str, Any]) -> str:
+        for key in self._keys():
+            response = None
+            try:
+                response = await client().post(
+                    f"{BASE_URL}/chat/completions",
+                    json={**payload, "stream": False},
+                    headers={"Authorization": f"Bearer {key}"},
+                )
+                if response.status_code == 200:
+                    result = response.json()["choices"][0]["message"].get("content")
+                    if isinstance(result, str) and result:
+                        return result
+                elif response.status_code not in RETRYABLE:
+                    break
+            except (httpx.TransportError, ValueError, KeyError, IndexError):
+                pass
+            self._penalize(key, response)
+        raise ProviderUnavailable("groq structured response unavailable")
+
     async def transcribe(self, audio: bytes, filename: str, mime: str, model: str, language: str) -> str:
         data = {"model": model, "response_format": "json", "temperature": "0"}
         if language and language != "unknown":

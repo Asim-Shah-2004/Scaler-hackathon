@@ -27,6 +27,9 @@ class FakeGroq:
     async def complete(self, payload: dict[str, Any]) -> str:
         return "".join([delta async for delta in self.stream_chat(payload)])
 
+    async def complete_structured(self, payload: dict[str, Any]) -> str:
+        return await self.complete(payload)
+
 
 class FakeStt:
     configured = True
