@@ -1,6 +1,11 @@
 .cycle-page { position: relative; display: grid; gap: 16px; padding-bottom: 106px; }
 .cycle-help { color: var(--forest); }
 .cycle-page .head { margin-bottom: 6px; }
+.cycle-title { margin: 2px 0 0; font-size: 28px; }
+.cycle-page :is(.mini-voice, .voice-fab).inline-voice { position: static; inset: auto; width: 100%; transform: none; z-index: auto; }
+.cycle-page .voice-fab.inline-voice { padding: 4px 6px; box-shadow: none; text-align: start; }
+.cycle-page .voice-fab.inline-voice .fab-text { flex: 1; }
+.cycle-page .voice-fab.inline-voice :is(.fab-orb, .fab-mic) { width: 38px; height: 38px; }
 .cycle-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--mist); border-radius: 14px; }
 .cycle-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 4px 8px; overflow-wrap: anywhere; color: var(--forest); border-radius: 10px; font-weight: 600; }
 .cycle-tabs button svg { flex: none; }

@@ -31,13 +31,13 @@ export function CycleHighlights({ day, period, preceding, phase }: {
   const Icon = icons[phase]
   const tip = phase === 'period' ? t.cycleTipPeriod : phase === 'fertile' || phase === 'ovulation' ? t.cycleTipFertile : t.cycleTipDaily
   return <section className="cycle-highlights private" data-tour="cycle-highlights">
-    <div className="cycle-date-summary" data-tone={phase}>
+    {phase !== 'unknown' && <div className="cycle-date-summary" data-tone={phase}>
       <div className="cycle-emblem"><Icon size={23} /></div>
       <div><small>{when(day, language)}</small><h2>{phaseLabel[phase]}</h2>
         {preceding && <p>{fmt(t.cycleDayNumber, { n: daysBetween(preceding.start_date, day) + 1 })}</p>}
       </div>
       {period?.end_date && <div className="cycle-duration"><strong>{daysBetween(period.start_date, period.end_date) + 1}</strong><small>{t.cycleDaysUnit}</small></div>}
-    </div>
+    </div>}
     <div className="cycle-tip">
       <div className="cycle-tip-icon"><BookOpen size={20} /></div>
       <div><h3>{t.cycleTodayTip}</h3><p>{tip}</p>
