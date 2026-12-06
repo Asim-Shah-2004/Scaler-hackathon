@@ -12,6 +12,7 @@ export function WatchData() {
   const { profile, t, language } = useApp()
   const key = `cr.watch.enabled.${profile?.id ?? ''}`
   const [optIn, setOptIn] = useState(() => read(key, false))
+  const enabled = useRef(optIn)
   const [reading, setReading] = useState<WatchReading>()
   const [busy, setBusy] = useState(Boolean(healthBridge))
   const [failed, setFailed] = useState(false)
@@ -30,6 +31,7 @@ export function WatchData() {
       if (job !== generation.current) return
       if (request && allowed) {
         write(key, true)
+        enabled.current = true
         setOptIn(true)
       }
       setReading(current)
@@ -49,7 +51,7 @@ export function WatchData() {
   }, [key])
 
   useEffect(() => {
-    const visible = () => { if (!document.hidden) void refresh(optIn) }
+    const visible = () => { if (!document.hidden) void refresh(enabled.current) }
     visible()
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('focus', visible)
@@ -58,7 +60,7 @@ export function WatchData() {
       document.removeEventListener('visibilitychange', visible)
       window.removeEventListener('focus', visible)
     }
-  }, [optIn, refresh])
+  }, [refresh])
 
   const state = reading ? watchState(reading, optIn) : undefined
   const labels = {
