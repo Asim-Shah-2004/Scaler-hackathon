@@ -54,3 +54,5 @@ Linked WhatsApp messages can ask for help and receive links to relevant app view
 3. Upload `carerelay-vX.Y.Z.apk` and copy it to `carerelay-latest.apk` in `gs://carerelay-releases`.
 4. Update `latest.json` there with the new version, URL and notes (`Cache-Control: no-cache`).
 5. Installed apps show an update sheet within a few minutes. Web-only changes need no APK: installed apps load `/app/` and refresh themselves after each deploy.
+
+Provider maps use a separate Google Maps JavaScript browser key in `GOOGLE_MAPS_BROWSER_KEY`. Restrict it to the application origins and the Maps JavaScript API. The server-side Places key remains private. Search and on-demand listing details share the daily Places request limit.

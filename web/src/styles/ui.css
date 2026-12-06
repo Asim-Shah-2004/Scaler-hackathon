@@ -271,19 +271,23 @@
 
 .tool-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .tool {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
+  min-width: 0;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
+}
+
+.tool-arrow {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--muted);
 }
 
 .tool .glyph {

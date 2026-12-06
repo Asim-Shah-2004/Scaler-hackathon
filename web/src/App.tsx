@@ -75,9 +75,9 @@ function PatientApp() {
   useEffect(() => {
     if (route === 'workspace') {
       setWorkspaceOpened(true)
-      if (!getView().workspacePanel) selectWorkspacePanel(workspaceRequest?.mode ?? 'body')
+      if (workspaceRequest && !getView().workspacePanel) selectWorkspacePanel(workspaceRequest.mode)
     }
-  }, [getView, route, selectWorkspacePanel, workspaceRequest?.mode])
+  }, [getView, route, selectWorkspacePanel, workspaceRequest])
 
   useEffect(() => {
     if (onboarding) return
@@ -105,11 +105,16 @@ function PatientApp() {
       if (action.type === 'show_body_map' || action.type === 'open_document_review' || action.type === 'open_research' || action.type === 'open_care_summary' || action.type === 'find_providers') {
         const request: WorkspaceRequest = action.type === 'show_body_map' ? { mode: 'body', region: action.region }
           : action.type === 'find_providers' ? { mode: 'providers', city: action.city, specialty: action.specialty }
-            : { mode: action.type === 'open_document_review' ? 'documents' : action.type === 'open_care_summary' ? 'summary' : 'research' }
+            : action.type === 'open_research' ? { mode: 'research', topic: action.topic, lessonStep: action.step }
+              : { mode: action.type === 'open_document_review' ? 'documents' : 'summary' }
         setWorkspaceRequest(request)
         selectWorkspacePanel(request.mode)
         selectBodyRegion(action.type === 'show_body_map' ? action.region ?? undefined : undefined)
         go('workspace')
+        open(null)
+      }
+      if (action.type === 'open_provider_details' && getView().route === 'workspace' && getView().workspacePanel === 'providers') {
+        setWorkspaceRequest({ mode: 'providers', providerIndex: action.index })
         open(null)
       }
       if (action.type === 'edit_body_map' && getView().route === 'workspace' && getView().workspacePanel === 'body') {

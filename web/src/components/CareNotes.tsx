@@ -1,10 +1,11 @@
-import { Camera, ExternalLink } from 'lucide-react'
+import { Camera, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { shrink } from '../lib/image'
-import type { BodyMark, CareNote, Measurement } from '../lib/types'
+import type { BodyMark, CareNote, LessonTopic, Measurement } from '../lib/types'
 import { useApp } from '../state'
 import { regionLabel } from './BodyMap'
+import { reportLesson } from './Lessons'
 
 type DocumentKind = Exclude<CareNote['kind'], 'question'>
 
@@ -36,11 +37,13 @@ function useNoteDraft(kind: CareNote['kind'], onSaved: (note: CareNote) => void)
   return { text, change, save, busy, status }
 }
 
-export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void }) {
+export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNote) => void; openLesson: (topic: LessonTopic) => void }) {
   const { t, language, home } = useApp()
   const [kind, setKind] = useState<DocumentKind>('report')
   const [photo, setPhoto] = useState('')
-  const [reading, setReading] = useState(false)
+  const [stage, setStage] = useState<'preparing' | 'reading' | 'review' | null>(null)
+  const [photoZoom, setPhotoZoom] = useState(100)
+  const reading = stage === 'preparing' || stage === 'reading'
   const [failed, setFailed] = useState(false)
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [visit, setVisit] = useState('')
@@ -50,13 +53,15 @@ export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void 
 
   const read = async (file: File) => {
     setPhoto(URL.createObjectURL(file))
+    setPhotoZoom(100)
     draft.change('')
     setMeasurements([])
     setAttachment(undefined)
-    setReading(true)
+    setStage('preparing')
     setFailed(false)
     try {
       const prepared = await shrink(file)
+      setStage('reading')
       const result = await api.photo(prepared, language, true)
       const bounded = prepared.size <= 600_000 ? prepared : await shrink(file, 1200, 0.66)
       if (bounded.size <= 600_000 && ['image/jpeg', 'image/png'].includes(bounded.type)) setAttachment(bounded)
@@ -64,19 +69,21 @@ export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void 
         setKind(result.kind)
         draft.change(result.text)
         setMeasurements((result.measurements ?? []).filter(row => row.name && row.value))
+        setStage('review')
       } else {
+        setStage(null)
         setFailed(true)
       }
     } catch {
       setFailed(true)
-    } finally {
-      setReading(false)
+      setStage(null)
     }
   }
+  const topic = reportLesson(draft.text)
 
   return (
-    <section className="workspace-card">
-      <h2>{t.careDocuments}</h2>
+    <section className="document-studio">
+      <div className="document-source">
       <label className="btn block nodrag">
         <Camera size={18} /> {t.photoButton}
         <input className="workspace-file" type="file" accept="image/*" disabled={reading || draft.busy}
@@ -87,8 +94,23 @@ export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void 
           }}
         />
       </label>
-      {photo && <img className="workspace-photo" src={photo} alt={t.photoShared} />}
-      {(reading || failed) && <div role="status">{reading ? t.statusThinking : t.photoFailed}</div>}
+      {photo && <figure className="document-figure">
+        <figcaption>{t.documentPreview}
+          <div className="workspace-actions">
+            <button className="icon-btn" disabled={photoZoom === 100} onClick={() => setPhotoZoom(scale => scale - 25)} aria-label={t.zoomOut}><ZoomOut size={19} /></button>
+            <button className="icon-btn" disabled={photoZoom === 225} onClick={() => setPhotoZoom(scale => scale + 25)} aria-label={t.zoomIn}><ZoomIn size={19} /></button>
+          </div>
+        </figcaption>
+        <div className="document-image-window"><img src={photo} alt={t.documentPreview} style={{ width: photoZoom + '%' }} /></div>
+        {reading && <span className="document-scan" aria-hidden />}
+      </figure>}
+      <div className="document-status" role="status">
+        {stage === 'preparing' ? t.documentPreparing : stage === 'reading' ? t.documentReading : stage === 'review' ? t.documentReady : failed ? t.photoFailed : ''}
+      </div>
+      </div>
+      <div className={`document-draft${stage === 'review' ? ' document-ready' : ''}`} aria-busy={reading}>
+      <h2>{t.careReviewText}</h2>
+      {reading && <div className="document-skeleton" aria-hidden><span /><span /><span /></div>}
       <label className="workspace-field nodrag">
         {t.careDocumentType}
         <select value={kind} disabled={draft.busy} onChange={(event) => {
@@ -100,10 +122,7 @@ export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void 
           <option value="bill">{t.careBill}</option>
         </select>
       </label>
-      <label className="workspace-field nodrag nowheel">
-        {t.careReviewText}
-        <textarea rows={4} value={draft.text} disabled={reading} maxLength={2000} onChange={(event) => draft.change(event.target.value)} />
-      </label>
+      <textarea aria-label={t.careReviewText} rows={5} value={draft.text} disabled={reading || draft.busy} maxLength={2000} onChange={(event) => draft.change(event.target.value)} />
       {kind === 'report' && measurements.length > 0 && (
         <div className="workspace-measurements nodrag nowheel" aria-label={t.careReviewMeasurements}>
           <strong>{t.careReviewMeasurements}</strong>
@@ -142,57 +161,7 @@ export function DocumentReview({ onSaved }: { onSaved: (note: CareNote) => void 
       <div className="workspace-status" role="status">
         {draft.status === 'saved' ? t.saved : draft.status === 'error' ? t.networkProblem : ''}
       </div>
-    </section>
-  )
-}
-
-export function ResearchPanel({ onSaved, notes }: { onSaved: (note: CareNote) => void; notes: CareNote[] }) {
-  const { t } = useApp()
-  const draft = useNoteDraft('question', onSaved)
-  const [selected, setSelected] = useState(0)
-  const [topic, setTopic] = useState<'fibroids' | 'anaemia' | 'pcos'>('fibroids')
-  const topics = {
-    fibroids: { name: t.careFibroidTopic, match: /fibroid|फाइब्रॉइड/i, sources: [
-      { name: 'MedlinePlus', text: t.careFibroidSourceOne, url: 'https://medlineplus.gov/uterinefibroids.html' },
-      { name: 'NICHD', text: t.careFibroidSourceTwo, url: 'https://www.nichd.nih.gov/health/topics/uterine/conditioninfo/how-diagnosed' },
-    ] },
-    anaemia: { name: t.careAnaemiaTopic, match: /an[ae]emia|hemoglobin|haemoglobin|एनीमिया/i, sources: [
-      { name: 'WHO', text: t.careAnaemiaSource, url: 'https://www.who.int/health-topics/anaemia' },
-    ] },
-    pcos: { name: t.carePcosTopic, match: /pcos|pcod|polycystic|पीसीओएस/i, sources: [
-      { name: 'WHO', text: t.carePcosSource, url: 'https://www.who.int/news-room/fact-sheets/detail/polycystic-ovary-syndrome' },
-    ] },
-  }
-  const { sources, match } = topics[topic]
-  const passage = notes.find((note) => note.kind === 'report' && match.test(note.text))
-  const source = sources[selected]
-
-  return (
-    <section className="workspace-card">
-      <h2>{t.careResearch}</h2>
-      <label className="workspace-field nodrag">
-        {t.careResearchTopic}
-        <select value={topic} onChange={event => { setTopic(event.target.value as typeof topic); setSelected(0) }}>
-          {Object.entries(topics).map(([id, entry]) => <option value={id} key={id}>{entry.name}</option>)}
-        </select>
-      </label>
-      {passage && <section className="workspace-evidence"><strong>{t.careReport}</strong><p>{passage.text}</p></section>}
-      <div className="workspace-actions nodrag" role="group" aria-label={t.careSources}>
-        {sources.map((entry, index) => (
-          <button key={entry.name} className="chip" aria-pressed={selected === index} onClick={() => setSelected(index)}>{entry.name}</button>
-        ))}
-      </div>
-      <section className="workspace-evidence" aria-live="polite">
-        <p>{source.text}</p>
-        <a className="nodrag" href={source.url} target="_blank" rel="noreferrer"><ExternalLink size={15} /> {t.careReadSource}</a>
-      </section>
-      <label className="workspace-field nodrag nowheel">
-        {t.careVisitQuestion}
-        <textarea rows={3} maxLength={500} value={draft.text} onChange={(event) => draft.change(event.target.value)} />
-      </label>
-      <button className="btn block nodrag" disabled={!draft.text.trim() || draft.busy || draft.status === 'saved'} onClick={() => void draft.save()}>{t.careSaveQuestion}</button>
-      <div className="workspace-status" role="status">
-        {draft.status === 'saved' ? t.saved : draft.status === 'error' ? t.networkProblem : ''}
+      {topic && draft.status === 'saved' && <button className="btn ghost" type="button" onClick={() => openLesson(topic)}>{t.careResearch}</button>}
       </div>
     </section>
   )

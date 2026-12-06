@@ -1,6 +1,6 @@
 import { read, write } from './storage'
 import { RealtimeSpeech } from './realtimeSpeech'
-import type { AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
+import type { AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderDetails, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const TOKEN_KEY = 'cr.token'
@@ -89,6 +89,7 @@ export const api = {
     if (!result.ok) throw new ApiError(result.status, 'Could not load original image')
     return result.blob()
   },
+  providerDetails: (id: string, signal: AbortSignal) => request<ProviderDetails>('/v1/providers/' + encodeURIComponent(id), { signal }),
   searchProviders: (location: { city: string } | { lat: number; lon: number }, specialty: ProviderSpecialty, signal: AbortSignal) =>
     request<ProviderListing[]>('/v1/providers/search', { ...json('POST', { ...location, specialty }), signal }),
   decide: (id: string, decision: 'confirm' | 'dismiss' | 'undo') =>

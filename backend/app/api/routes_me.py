@@ -239,7 +239,10 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
         "regionCode": "IN",
         "pageSize": 10,
     }
-    fields = "places.id,places.displayName,places.formattedAddress,places.businessStatus,places.googleMapsUri"
+    fields = (
+        "places.id,places.displayName,places.formattedAddress,places.businessStatus,"
+        "places.googleMapsUri,places.location"
+    )
     if body.lat is not None and body.lon is not None:
         search["rankPreference"] = "DISTANCE"
         search["locationBias"] = {
@@ -267,6 +270,7 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
             "id": place["id"],
             "name": place["displayName"]["text"],
             "address": place.get("formattedAddress"),
+            **({"location": place["location"]} if place.get("location") else {}),
             **(
                 {"maps_url": place["googleMapsUri"]}
                 if place.get("googleMapsUri", "").startswith("https://maps.google.com/")
@@ -276,6 +280,39 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
         for place in places
         if place.get("id") and place.get("displayName", {}).get("text") and place.get("businessStatus") == "OPERATIONAL"
     ]
+
+
+@router.get("/providers/{place_id}")
+async def provider_details(
+    place_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,200}$")], user: UserDep, c: ContainerDep
+) -> dict:
+    if not c.settings.google_places_api_key:
+        raise HTTPException(503, "Provider directory is not configured")
+    if not PROVIDER_LIMIT.allow(user["id"]):
+        raise HTTPException(429, "Please wait before opening another listing")
+    await _reserve_provider_search(c.store)
+    try:
+        response = await http.client().get(
+            f"https://places.googleapis.com/v1/places/{place_id}",
+            headers={
+                "X-Goog-Api-Key": c.settings.google_places_api_key,
+                "X-Goog-FieldMask": (
+                    "nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,accessibilityOptions"
+                ),
+            },
+            timeout=6.0,
+        )
+        response.raise_for_status()
+        place = response.json()
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, "Provider details unavailable") from error
+    website = place.get("websiteUri") or ""
+    return {
+        "phone": place.get("nationalPhoneNumber"),
+        "website": website if website.startswith(("https://", "http://")) else None,
+        "hours": place.get("regularOpeningHours", {}).get("weekdayDescriptions", []),
+        "wheelchair_entrance": place.get("accessibilityOptions", {}).get("wheelchairAccessibleEntrance"),
+    }
 
 
 async def _reserve_provider_search(store: DocumentStore) -> None:

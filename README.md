@@ -77,12 +77,13 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Sakhi remembers** | Opens with a follow-up: how the visit went, day 5 of iron tablets, a late period, an open concern |
 | **Undo** | Every saved card has Undo, or she can just say "undo that" |
 | **Photo reading** | Photograph a prescription or report in chat; Sakhi explains it in her language in about a second and offers medicine reminders from the dose codes |
-| **Care canvas** | Pan and zoom across the workspace. Open the 3D body map, review a document, read sourced information on fibroids, anaemia or PCOS, or look up clinic listings while voice stays available |
-| **3D symptom map** | Mark an area by touch or start with a region Sakhi highlights. Undo or redo the draft marker, then confirm it to add it to your history |
-| **Document review** | Confirm extracted values, attach the source photo, compare reports with matching test names and units, and set a follow-up reminder |
+| **Care canvas** | Open independent tools for symptom mapping, provider search, document review, and care summaries while voice stays available |
+| **3D symptom map** | Mark an area by touch or start with a region Sakhi highlights. Rotate or zoom on the full-page model. Undo or redo a draft marker, then confirm it to add it to your history |
+| **Guided lessons** | Six source-linked lessons cover fibroids, PCOS, anaemia, endometriosis, menopause, and the menstrual cycle, with region highlights, narration and a quick check |
+| **Document review** | Follow photo preparation and extraction, zoom the source photo, confirm extracted values, attach the source photo, compare reports with matching test names and units, and set a follow-up reminder |
 | **Care summary** | Review and edit a dated summary of confirmed body marks and care notes before copying it to share |
 | **WhatsApp** | With a configured sender, link your sign-in number and ask questions. Sakhi sends links to the app for reviews and account changes |
-| **Provider search** | With a Places API key configured, find directory listings by area and specialty. Booking availability and fees require clinic confirmation |
+| **Provider search** | Find listings by area and specialty, select pins on Google Maps, shortlist entries, and open listed hours and contact details. Appointment availability and fees require clinic confirmation |
 | **Pick another time** | Visit cards show the next free slots as chips; one tap moves the booking and its reminder |
 | **Instant acknowledgement** | A short spoken "hmm, okay" covers the wait while the answer is prepared |
 | **ASHA workers** | Community health workers dictate home visits; Sakhi files them to each woman, rates risk and alerts the coordinator |

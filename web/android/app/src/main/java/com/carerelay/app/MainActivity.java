@@ -10,5 +10,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SmsCodePlugin.class);
         registerPlugin(BodyMeshPlugin.class);
         super.onCreate(savedInstanceState);
+        var settings = getBridge().getWebView().getSettings();
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
     }
 }

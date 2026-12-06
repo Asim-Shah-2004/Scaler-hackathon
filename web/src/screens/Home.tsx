@@ -35,6 +35,7 @@ function Tool({ icon: Icon, title, route }: { icon: LucideIcon; title: string; r
         <Icon size={19} />
       </span>
       <span className="strong">{title}</span>
+      <ChevronRight className="tool-arrow" size={18} aria-hidden />
     </button>
   )
 }

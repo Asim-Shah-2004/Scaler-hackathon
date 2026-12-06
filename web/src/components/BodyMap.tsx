@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Canvas, type ThreeEvent, useLoader, useThree } from '@react-three/fiber'
-import { Suspense, use, useEffect, useMemo, useState } from 'react'
-import { Mesh, Raycaster, Vector3 } from 'three'
+import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
+import { Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import asset from '../assets/body.glb?url'
@@ -91,29 +91,51 @@ function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => v
   )
 }
 
-function Rotate({ back }: { back: boolean }) {
-  const { camera, gl, invalidate } = useThree()
+export type BodyZoom = { direction: 'in' | 'out' }
+
+function Rotate({ back, zoom }: { back: boolean; zoom?: BodyZoom | null }) {
+  const { camera, gl, invalidate, size } = useThree()
+  const [orbit, setOrbit] = useState<OrbitControls | null>(null)
+  const lastZoom = useRef<BodyZoom | null>(null)
+  useEffect(() => {
+    if (!(camera instanceof PerspectiveCamera) || !size.width || !size.height) return
+    const horizontalFit = 2 * Math.atan((0.72 * size.height) / (3.2 * size.width)) * 180 / Math.PI
+    camera.fov = Math.max(42, horizontalFit)
+    camera.updateProjectionMatrix()
+    invalidate()
+  }, [camera, invalidate, size.height, size.width])
   useEffect(() => {
     camera.position.set(0, 0, back ? -3.2 : 3.2)
     const controls = new OrbitControls(camera, gl.domElement)
     controls.enablePan = false
-    controls.minDistance = 2.35
-    controls.maxDistance = 4.5
+    controls.minDistance = 0.8
+    controls.maxDistance = 5
     controls.minPolarAngle = Math.PI * 0.32
     controls.maxPolarAngle = Math.PI * 0.69
     controls.addEventListener('change', () => invalidate())
     controls.update()
+    setOrbit(controls)
     invalidate()
     return () => { controls.dispose() }
   }, [back, camera, gl, invalidate])
+  useEffect(() => {
+    if (!zoom || !orbit || lastZoom.current === zoom) return
+    lastZoom.current = zoom
+    const offset = camera.position.clone().sub(orbit.target)
+    const distance = offset.length() * (zoom.direction === 'in' ? 0.8 : 1.25)
+    camera.position.copy(orbit.target).add(offset.setLength(Math.min(orbit.maxDistance, Math.max(orbit.minDistance, distance))))
+    orbit.update()
+    invalidate()
+  }, [camera, invalidate, orbit, zoom])
   return null
 }
 
-export function BodyMap({ point, back, t, onSelect }: {
+export function BodyMap({ point, back, t, onSelect, zoom }: {
   point: BodyPoint | null
   back: boolean
   t: Strings
   onSelect?: (point: BodyPoint) => void
+  zoom?: BodyZoom | null
 }) {
   const [ready, setReady] = useState(false)
   return (
@@ -122,7 +144,7 @@ export function BodyMap({ point, back, t, onSelect }: {
         <ambientLight intensity={1.8} />
         <directionalLight position={[2, 4, 4]} intensity={2.15} />
         <directionalLight position={[-3, 0, -4]} intensity={1.4} />
-        <Rotate back={back} />
+        <Rotate back={back} zoom={zoom} />
         <Suspense fallback={null}>
           <Body onSelect={onSelect} point={point} onReady={setReady} />
         </Suspense>

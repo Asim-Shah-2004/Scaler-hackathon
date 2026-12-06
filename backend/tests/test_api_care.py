@@ -33,6 +33,47 @@ def test_voice_body_map_opens_as_preview(api):
     assert api.client.get("/v1/me/body-marks", headers=headers).json() == []
 
 
+def test_voice_provider_search_keeps_the_provider_screen(api):
+    headers = api.login()
+    api.c.groq.replies.append(reply("I'll look for a doctor.", {"type": "open_research"}))
+    events = api.turn(headers, text="Research gynaecologists in Bengaluru")
+    assert [event["action"] for event in events if event["type"] == "ui"] == [
+        {"type": "find_providers", "specialty": "gynaecology", "city": "Bengaluru"}
+    ]
+
+
+def test_voice_provider_search_near_me_does_not_invent_city(api):
+    api.c.groq.replies.append(reply("Use your location or enter a city to find doctors."))
+    events = api.turn(api.login(), text="Find doctors near me")
+    assert [event["action"] for event in events if event["type"] == "ui"] == [
+        {"type": "find_providers", "specialty": "general", "city": None}
+    ]
+
+
+def test_voice_opens_a_named_lesson_and_a_provider_result(api):
+    headers = api.login()
+    api.c.groq.replies.extend([reply("Opening the lesson."), reply("Opening the listing.")])
+    lesson = api.turn(headers, text="Start the endometriosis lesson")
+    assert [event["action"] for event in lesson if event["type"] == "ui"] == [
+        {"type": "open_research", "topic": "endometriosis", "step": None}
+    ]
+    response = api.client.post(
+        "/v1/voice/turn",
+        data={
+            "language": "en-IN",
+            "text": "Open the second doctor",
+            "screen": "workspace",
+            "workspace_panel": "providers",
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    listing = [json.loads(line) for line in response.text.splitlines()]
+    assert [event["action"] for event in listing if event["type"] == "ui"] == [
+        {"type": "open_provider_details", "index": 1}
+    ]
+
+
 def test_provider_search_uses_public_listings_and_excludes_closed_places(api, mock_http):
     headers = api.login()
     api.c.settings.google_places_api_key = "test-key"
@@ -72,6 +113,29 @@ def test_provider_search_caps_google_requests_across_users(api, mock_http, monke
     assert api.client.post(path, json=data, headers=api.login("9876543210")).status_code == 200
     assert api.client.post(path, json=data, headers=api.login("9876500000")).status_code == 429
     assert sum(request.url.host == "places.googleapis.com" for request in seen) == 1
+
+
+def test_provider_details_returns_listed_data_and_rejects_unsafe_website(api, mock_http):
+    api.c.settings.google_places_api_key = "test-key"
+    seen = mock_http(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "nationalPhoneNumber": "080 0000 0000",
+                "websiteUri": "javascript:void(0)",
+                "regularOpeningHours": {"weekdayDescriptions": ["Monday: 9:00 AM – 4:00 PM"]},
+                "accessibilityOptions": {"wheelchairAccessibleEntrance": True},
+            },
+        ),
+    )
+    details = api.client.get("/v1/providers/fixture_clinic", headers=api.login()).json()
+    assert details == {
+        "phone": "080 0000 0000",
+        "website": None,
+        "hours": ["Monday: 9:00 AM – 4:00 PM"],
+        "wheelchair_entrance": True,
+    }
+    assert any(req.url.path == "/v1/places/fixture_clinic" for req in seen)
 
 
 def test_care_note_source_and_follow_up_are_private_and_retryable(api):

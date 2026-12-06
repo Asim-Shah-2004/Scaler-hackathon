@@ -146,6 +146,7 @@ export interface Language {
 }
 
 export interface AppConfig {
+  maps_browser_key?: string
   firebase: { apiKey: string; authDomain: string; projectId: string; appId: string } | null
   demo_login: boolean
   demo_phones: string[]
@@ -187,7 +188,8 @@ export interface Task {
 
 export type BodyRegion = 'head' | 'left_side' | 'right_side' | 'lower_abdomen' | 'lower_back' | 'chest' | 'other'
 export type BodyPoint = { region: BodyRegion; x: number; y: number; z: number }
-export type BodyEdit = 'up' | 'down' | 'left' | 'right' | 'undo' | 'redo'
+export type BodyEdit = 'up' | 'down' | 'left' | 'right' | 'undo' | 'redo' | 'zoom_in' | 'zoom_out'
+export type LessonTopic = 'fibroids' | 'pcos' | 'anaemia' | 'endometriosis' | 'menopause' | 'cycle'
 export type WorkspacePanel = 'body' | 'documents' | 'research' | 'providers' | 'summary'
 export type BodyMark = BodyPoint & { id: string; created_at: string }
 export type Measurement = { name: string; value: string; unit: string; source: string }
@@ -201,14 +203,22 @@ export type CareNote = {
   visit_id?: string | null
 }
 export type ProviderSpecialty = 'gynaecology' | 'obstetrics' | 'endocrinology' | 'fertility' | 'mental_health' | 'nutrition' | 'general'
-export type ProviderListing = { id: string; name: string; address: string | null; maps_url?: string }
+export type ProviderListing = {
+  id: string
+  name: string
+  address: string | null
+  maps_url?: string
+  location?: { latitude: number; longitude: number }
+}
+export type ProviderDetails = { phone: string | null; website: string | null; hours: string[]; wheelchair_entrance: boolean | null }
 
 export type UiAction =
   | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' }
   | { type: 'show_body_map'; region?: BodyRegion | null }
   | { type: 'edit_body_map'; operation: BodyEdit }
   | { type: 'open_document_review' }
-  | { type: 'open_research' }
+  | { type: 'open_research'; topic?: LessonTopic | null; step?: 'previous' | 'next' | 'read' | null }
+  | { type: 'open_provider_details'; index: number }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }
   | { type: 'set_language'; language: string }

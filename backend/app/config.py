@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     site_dir: str = "site"
     apk_manifest_url: str = ""
     google_places_api_key: str = ""
+    google_maps_browser_key: str = ""
     whatsapp_number: str = ""
     whatsapp_webhook_url: str = ""
     twilio_auth_token: str = ""

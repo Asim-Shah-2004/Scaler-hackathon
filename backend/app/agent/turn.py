@@ -89,7 +89,7 @@ class Turn:
         return result.text
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
-        edit = commands.body_edit(text) if self.screen == "workspace" and self.data.workspace_panel == "body" else None
+        edit = commands.workspace_action(text, self.data.workspace_panel) if self.screen == "workspace" else None
         for action in [edit] if edit else commands.detect(text):
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
                 continue
@@ -233,6 +233,10 @@ class Turn:
 
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
         if any(done["type"] == action.type for done in self.ui_done):
+            return
+        if isinstance(action, (act.Navigate, act.OpenResearch)) and any(
+            done["type"] == "find_providers" for done in self.ui_done
+        ):
             return
         if self.data.external_chat:
             if not isinstance(

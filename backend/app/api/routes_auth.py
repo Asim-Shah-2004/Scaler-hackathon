@@ -33,6 +33,7 @@ async def config(c: ContainerDep) -> dict[str, object]:
         else None
     )
     return {
+        **({"maps_browser_key": s.google_maps_browser_key} if s.google_maps_browser_key else {}),
         "firebase": firebase,
         "demo_login": s.demo_login,
         "demo_phones": sorted(s.demo_numbers),

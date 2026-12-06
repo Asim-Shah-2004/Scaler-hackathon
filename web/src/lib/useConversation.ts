@@ -339,12 +339,30 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
 
   const speakText = useCallback(
     async (text: string) => {
+      const run = ++greetingRun.current
       player.current.reset()
       setPhase('speaking')
-      await player.current.playUrl(await api.speakUrl(text, language)).catch(() => undefined)
-      setPhase('idle')
+      if (handsFreeRef.current) listenRef.current(true)
+      let url: string | undefined
+      try {
+        url = await api.speakUrl(text, language)
+        if (run === greetingRun.current) await player.current.playUrl(url)
+      } catch {
+        if (run === greetingRun.current) notice(t.networkProblem)
+      } finally {
+        if (url) URL.revokeObjectURL(url)
+        if (run === greetingRun.current) {
+          if (capture.current) {
+            capture.current = 'normal'
+            setPhase('listening')
+          } else {
+            setPhase('idle')
+            if (handsFreeRef.current) listenRef.current()
+          }
+        }
+      }
     },
-    [language],
+    [language, notice, t.networkProblem],
   )
 
   const retry = useCallback(() => {

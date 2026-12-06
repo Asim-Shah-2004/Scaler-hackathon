@@ -49,7 +49,31 @@ BODY_MAP = re.compile(r"\bbody map\b|बॉडी मैप|शरीर का 
 UPLOAD = re.compile(
     r"\b(upload|attach|scan)\b.*\b(prescription|report|bill|document|photo)\b|(?:रिपोर्ट|पर्ची|बिल).*अपलोड", re.I
 )
-RESEARCH = re.compile(r"\b(open|show)\b.*\b(research|sources)\b|स्रोत दिखाओ", re.I)
+RESEARCH = re.compile(r"\b(open|show|start|teach me)\b.*\b(research|sources|lessons?)\b|स्रोत दिखाओ", re.I)
+LESSON_TOPICS: tuple[tuple[act.LessonTopic, str], ...] = (
+    ("fibroids", r"fibroids?|फाइब्रॉइड"),
+    ("pcos", r"pcos|pcod|पीसीओएस"),
+    ("anaemia", r"an[ae]emia|एनीमिया"),
+    ("endometriosis", r"endometriosis|एंडोमेट्रियोसिस"),
+    ("menopause", r"menopause|रजोनिवृत्ति"),
+    ("cycle", r"menstrual cycle|मासिक चक्र"),
+)
+PROVIDER_REQUEST = re.compile(
+    r"\b(find(?! out\b)|look up|search for|show me|locate|need|recommend|research)\b|ढूंढो|ढूँढो|खोजो|दिखाओ|चाहिए", re.I
+)
+PROVIDER_SPECIALTIES: tuple[tuple[act.Specialty, str], ...] = (
+    ("gynaecology", r"\b(?:gyn(?:ae|e)col(?:og\w*)?|ob.?gyn\w*)\b|स्त्री रोग"),
+    ("obstetrics", r"\b(?:obstetric\w*|maternity clinics?)\b|प्रसूति"),
+    ("endocrinology", r"\bendocrinolog\w*\b"),
+    ("fertility", r"\b(?:fertility specialists?|fertility clinics?|ivf clinics?)\b"),
+    ("mental_health", r"\b(?:psychiatris\w*|psycholog\w*|therapists?)\b"),
+    ("nutrition", r"\b(?:nutritionists?|dietitians?)\b"),
+    ("general", r"\b(?:doctors?|physicians?|clinics?|hospitals?)\b|डॉक्टर|क्लिनिक|अस्पताल"),
+)
+PROVIDER_CITY = re.compile(r"\b(?:in|near|around)\s+([^,.!?।]+)$", re.I)
+LOCAL_REFERENCE = re.compile(
+    r"\b(?:me|here|my area|my city|my location|my place|my current location|this area)\b", re.I
+)
 SUMMARY = re.compile(r"\b(open|show)\b.*\b(care|health|visit|doctor) summary\b|स्वास्थ्य सारांश दिखाओ", re.I)
 BODY_EDIT: dict[str, str] = {
     "up": r"(?:a little )?(?:higher|up)|थोड़ा ऊपर",
@@ -58,6 +82,8 @@ BODY_EDIT: dict[str, str] = {
     "right": r"(?:a little )?(?:to the )?right|थोड़ा दाएँ",
     "undo": r"undo(?: that| marker)?|वापस लो",
     "redo": r"redo(?: that| marker)?|फिर से करो",
+    "zoom_in": r"(?:please )?zoom in|ज़ूम इन|बड़ा करो",
+    "zoom_out": r"(?:please )?zoom out|ज़ूम आउट|छोटा करो",
 }
 
 
@@ -93,6 +119,50 @@ def _screen(text: str) -> act.Action | None:
     return None
 
 
+def _providers(text: str) -> act.FindProviders | None:
+    if not PROVIDER_REQUEST.search(text):
+        return None
+    for specialty, pattern in PROVIDER_SPECIALTIES:
+        if re.search(pattern, text, re.I):
+            location = PROVIDER_CITY.search(text.rstrip(" .!?।"))
+            city = re.sub(r"\s+please$", "", location[1], flags=re.I).strip() if location else ""
+            return act.FindProviders(
+                type="find_providers",
+                specialty=specialty,
+                city=city if 2 <= len(city) <= 75 and not LOCAL_REFERENCE.search(city) else None,
+            )
+    return None
+
+
+def lesson_action(text: str) -> act.OpenResearch | None:
+    if not (RESEARCH.search(text) or re.search(r"\b(?:lesson|teach me about)\b", text, re.I)):
+        return None
+    topic = next((topic for topic, pattern in LESSON_TOPICS if re.search(pattern, text, re.I)), None)
+    return act.OpenResearch(type="open_research", topic=topic)
+
+
+def workspace_action(text: str, panel: act.WorkspacePanel | None) -> act.Action | None:
+    if panel == "body":
+        return body_edit(text)
+    words = text.strip().rstrip(".!?।").lower()
+    if panel == "research":
+        if words in {"next", "next step", "आगे", "अगला"}:
+            return act.OpenResearch(type="open_research", step="next")
+        if words in {"previous", "previous step", "पीछे", "पिछला"}:
+            return act.OpenResearch(type="open_research", step="previous")
+        if words in {"read this", "read it", "read aloud", "पढ़कर सुनाओ"}:
+            return act.OpenResearch(type="open_research", step="read")
+    if panel == "providers":
+        match = re.fullmatch(
+            r"(?:open|show)(?: me)? (?:the )?(?:(first|second|third) )?(?:doctor|clinic|listing|details?)", words
+        )
+        if match:
+            return act.OpenProviderDetails(
+                type="open_provider_details", index={"first": 0, "second": 1, "third": 2}.get(match[1], -1)
+            )
+    return None
+
+
 def detect(text: str) -> list[act.Action]:
     if len(text.split()) > 14:
         return []
@@ -112,10 +182,12 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.ShowBodyMap(type="show_body_map"))
     elif UPLOAD.search(text):
         found.append(act.OpenDocumentReview(type="open_document_review"))
-    elif RESEARCH.search(text):
-        found.append(act.OpenResearch(type="open_research"))
     elif SUMMARY.search(text):
         found.append(act.OpenCareSummary(type="open_care_summary"))
+    elif providers := _providers(text):
+        found.append(providers)
+    elif lesson := lesson_action(text):
+        found.append(lesson)
     elif not language:
         screen = _screen(text)
         if screen:

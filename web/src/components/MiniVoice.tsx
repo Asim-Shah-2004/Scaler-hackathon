@@ -4,14 +4,14 @@ import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
 import { Orb } from './Orb'
 
-export function MiniVoice({ docked = false, inline = false }: { docked?: boolean; inline?: boolean }) {
+export function MiniVoice({ docked = false, inline = false, compact = false }: { docked?: boolean; inline?: boolean; compact?: boolean }) {
   const { t, open, overlay } = useApp()
   const { convo, active, begin, end } = useVoiceSession()
   if (docked ? !active : overlay) return null
   if (!active)
     return (
       <button
-        className={`voice-fab${inline ? ' inline-voice' : ''}`}
+        className={`voice-fab${inline ? ' inline-voice' : ''}${compact ? ' compact-voice' : ''}`}
         data-tour="voice-fab"
         onClick={() => {
           haptic.press()
@@ -20,13 +20,13 @@ export function MiniVoice({ docked = false, inline = false }: { docked?: boolean
         }}
         aria-label={t.askSakhi}
       >
-        <span className="fab-orb">
+        {!compact && <><span className="fab-orb">
           <Orb size={44} still />
         </span>
         <span className="fab-text">
           <span className="fab-title">{t.askSakhi}</span>
           <span className="fab-hint">{t.fabHint}</span>
-        </span>
+        </span></>}
         <span className="fab-mic">
           <Mic size={19} />
         </span>

@@ -1,8 +1,9 @@
 import { Background, BackgroundVariant, ControlButton, Controls, ReactFlow, ViewportPortal, type ReactFlowInstance } from '@xyflow/react'
-import { ArrowLeft, Maximize, Redo2, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, MapPin, Maximize, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BodyMap, regionLabel, regionPoint } from '../components/BodyMap'
-import { CareHistoryEntry, CareSummary, DocumentReview, ResearchPanel } from '../components/CareNotes'
+import { BodyMap, regionLabel, regionPoint, type BodyZoom } from '../components/BodyMap'
+import { CareHistoryEntry, CareSummary, DocumentReview } from '../components/CareNotes'
+import { Lessons, type LessonRequest } from '../components/Lessons'
 import { MiniVoice } from '../components/MiniVoice'
 import { ProviderSearch } from '../components/ProviderSearch'
 import { ReportComparison } from '../components/ReportComparison'
@@ -12,7 +13,7 @@ import { useApp } from '../state'
 import '@xyflow/react/dist/style.css'
 import '../styles/workspace.css'
 
-export type WorkspaceRequest = { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit }
+export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number }
 
 const regions = ['head', 'chest', 'lower_abdomen', 'left_side', 'right_side', 'lower_back'] as const
 const homeViewport = { x: 16, y: 16, zoom: 1 }
@@ -33,13 +34,17 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const [marks, setMarks] = useState<BodyMark[]>([])
   const [compared, setCompared] = useState<BodyMark[]>([])
   const [notes, setNotes] = useState<CareNote[]>([])
-  const [mode, setMode] = useState<WorkspacePanel>('body')
+  const [mode, setMode] = useState<WorkspacePanel | null>(requested?.mode ?? null)
   const [back, setBack] = useState(false)
+  const [zoom, setZoom] = useState<BodyZoom | null>(null)
+  const [lessonRequest, setLessonRequest] = useState<LessonRequest | null>(requested)
+  const [showHistory, setShowHistory] = useState(false)
   const [error, setError] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const pending = useRef<string | null>(null)
+  const historySection = useRef<HTMLElement | null>(null)
   const flow = useRef<ReactFlowInstance | null>(null)
   const handledRequest = useRef<WorkspaceRequest | null>(null)
   const pick = useCallback((point: BodyPoint) => {
@@ -70,6 +75,10 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
 
   const addNote = (note: CareNote) => setNotes((rows) => [note, ...rows.filter((row) => row.id !== note.id)])
 
+  useEffect(() => {
+    if (showHistory && mode === 'body') historySection.current?.scrollIntoView({ block: 'nearest' })
+  }, [mode, showHistory])
+
   const navigateHistory = useCallback((direction: 'undo' | 'redo') => {
     const updated = move(history, direction)
     setHistory(updated)
@@ -84,11 +93,14 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     if (!requested || handledRequest.current === requested) return
     handledRequest.current = requested
     setMode(requested.mode)
+    if (requested.mode === 'research') setLessonRequest(requested)
     if (requested.region) {
       pick(regionPoint(requested.region))
       setBack(requested.region === 'lower_back')
     } else if (requested.edit === 'undo' || requested.edit === 'redo') {
       navigateHistory(requested.edit)
+    } else if (requested.edit === 'zoom_in' || requested.edit === 'zoom_out') {
+      setZoom({ direction: requested.edit === 'zoom_in' ? 'in' : 'out' })
     } else if (requested.edit && history.point) {
       const step = 0.045
       const dx = requested.edit === 'left' ? step : requested.edit === 'right' ? -step : 0
@@ -114,21 +126,37 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     }
   }
 
+  const panels = [
+    ['body', t.bodyMap, Scan], ['providers', t.providerSearch, MapPin],
+    ['documents', t.careDocuments, FileText], ['summary', t.careSummary, BookOpen],
+    ['research', t.careResearch, BookOpen],
+  ] as const
+  const showPanel = (next: WorkspacePanel | null) => {
+    selectBodyRegion(next === 'body' ? history.point?.region : undefined)
+    selectWorkspacePanel(next ?? undefined)
+    setMode(next)
+  }
+  const openLesson = (topic?: LessonRequest['topic']) => {
+    setLessonRequest({ topic })
+    showPanel('research')
+  }
   const bodyPanel = (
-    <section className="workspace-card">
-      <div className="workspace-card-head">
-        <h2>{t.bodyMap}</h2>
-        <div className="workspace-actions">
-          <button className="icon-btn nodrag" type="button" disabled={!history.past.length} onClick={() => navigateHistory('undo')} aria-label={t.bodyUndo}><Undo2 size={18} /></button>
-          <button className="icon-btn nodrag" type="button" disabled={!history.future.length} onClick={() => navigateHistory('redo')} aria-label={t.bodyRedo}><Redo2 size={18} /></button>
-        </div>
+    <section className="body-studio" aria-label={t.bodyMap}>
+      <BodyMap point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} />
+      <div className="body-tools">
+        <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'in' })} aria-label={t.zoomIn}><ZoomIn size={20} /></button>
+        <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'out' })} aria-label={t.zoomOut}><ZoomOut size={20} /></button>
+        <button className="icon-btn" type="button" disabled={!history.past.length} onClick={() => navigateHistory('undo')} aria-label={t.bodyUndo}><Undo2 size={18} /></button>
+        <button className="icon-btn" type="button" disabled={!history.future.length} onClick={() => navigateHistory('redo')} aria-label={t.bodyRedo}><Redo2 size={18} /></button>
+        {!profile?.discreet && <button className="icon-btn" type="button" onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory} aria-label={t.bodyHistory}><HistoryIcon size={20} /></button>}
+        <button className="icon-btn" type="button" aria-label={t.careResearch} onClick={() => openLesson()}><BookOpen size={19} /></button>
       </div>
-      <BodyMap point={history.point} back={back} t={t} onSelect={pick} />
-      <div className="workspace-actions">
-        <button className="btn sm ghost nodrag" type="button" aria-pressed={!back} onClick={() => setBack(false)}>{t.bodyViewFront}</button>
-        <button className="btn sm ghost nodrag" type="button" aria-pressed={back} onClick={() => setBack(true)}>{t.bodyViewBack}</button>
+      <div className="body-dock">
+      <div className="body-view" role="group" aria-label={t.bodyMap}>
+        <button type="button" aria-pressed={!back} onClick={() => setBack(false)}>{t.bodyViewFront}</button>
+        <button type="button" aria-pressed={back} onClick={() => setBack(true)}>{t.bodyViewBack}</button>
       </div>
-      <div className="workspace-regions nodrag nowheel" aria-label={t.bodyChoose} role="group">
+      <div className="workspace-regions" aria-label={t.bodyChoose} role="group">
         {regions.map((region) => (
           <button key={region} className="chip" type="button" aria-pressed={history.point?.region === region} onClick={() => {
             pick(regionPoint(region))
@@ -136,37 +164,34 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           }}>{regionLabel(t, region)}</button>
         ))}
       </div>
+      <div className="body-confirm">
       <div className="workspace-status" role="status">
         {error ? t.networkProblem : confirmed ? t.saved : history.point ? regionLabel(t, history.point.region) : t.bodyChoose}
       </div>
-      <button className="btn block nodrag" type="button" disabled={!history.point || saving || confirmed} onClick={() => void save()}>{saving ? t.statusThinking : t.bodySave}</button>
+      {history.point && <button className="btn sm" type="button" disabled={saving || confirmed} onClick={() => void save()}>{saving ? t.statusThinking : t.bodySave}</button>}
+      </div>
+      </div>
     </section>
   )
-  const label = mode === 'documents'
-    ? <DocumentReview onSaved={addNote} />
-    : mode === 'research' ? <ResearchPanel onSaved={addNote} notes={profile?.discreet ? [] : notes} />
-      : mode === 'providers' ? <ProviderSearch request={requested?.mode === 'providers' ? requested : null} />
-        : mode === 'summary' ? <CareSummary notes={notes} marks={marks} /> : bodyPanel
-  const panels = [['body', t.bodyMap], ['documents', t.careDocuments], ['research', t.careResearch], ['providers', t.providerSearch], ['summary', t.careSummary]] as const
-
   return (
-    <div className="page workspace-page">
+    <div className={`page workspace-page${mode === 'body' ? ' workspace-full-body' : ''}`}>
       <header className="topbar workspace-topbar">
-        <button className="icon-btn" onClick={() => go('home')} aria-label={t.back}><ArrowLeft size={22} /></button>
-        <h1>{t.careWorkspace}</h1>
+        <button className="icon-btn" onClick={() => mode ? showPanel(null) : go('home')} aria-label={t.back}><ArrowLeft size={22} /></button>
+        <h1>{panels.find(([name]) => name === mode)?.[1] ?? t.careWorkspace}</h1>
       </header>
-      <div className="workspace-voice"><MiniVoice inline /></div>
-      <div className="workspace-actions workspace-tabs" aria-label={t.careWorkspace} role="group">
-        {panels.map(([next, name]) => (
-          <button key={next} className="chip" type="button" aria-pressed={mode === next} onClick={() => {
-            selectBodyRegion(next === 'body' ? history.point?.region : undefined)
-            selectWorkspacePanel(next)
-            setMode(next)
-          }}>{name}</button>
+      <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>
+      {!mode && <nav className="workspace-directory" aria-label={t.careWorkspace}>
+        {panels.filter(([next]) => next !== 'research').map(([next, name, Icon]) => (
+          <button key={next} type="button" onClick={() => showPanel(next)}><Icon size={21} /><span>{name}</span><ArrowUpRight size={18} /></button>
         ))}
-      </div>
-      <div className="workspace-grid" aria-label={t.careWorkspace}>
+      </nav>}
+      {mode === 'body' && bodyPanel}
+      {mode === 'providers' && <ProviderSearch request={requested?.mode === 'providers' ? requested : null} />}
+      {mode === 'documents' && <DocumentReview onSaved={addNote} openLesson={openLesson} />}
+      {mode === 'research' && <Lessons request={lessonRequest} />}
+      {mode === 'summary' && <div className="workspace-grid" aria-label={t.careWorkspace}>
         <ReactFlow
+          key={mode}
           style={{ colorScheme: 'light', background: 'var(--bg)' }}
           onInit={(instance) => { flow.current = instance }}
           defaultViewport={homeViewport}
@@ -179,16 +204,16 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           proOptions={{ hideAttribution: true }}
         >
           <Background gap={20} size={1} variant={BackgroundVariant.Dots} />
-          <ViewportPortal><div className="workspace-node nodrag nopan">{label}</div></ViewportPortal>
+          <ViewportPortal><div className="workspace-node nodrag nopan"><CareSummary notes={notes} marks={marks} /></div></ViewportPortal>
           <Controls showInteractive={false} showFitView={false} position="bottom-right">
             <ControlButton onClick={() => { void flow.current?.setViewport(homeViewport) }} title={t.careCenterCanvas} aria-label={t.careCenterCanvas}>
               <Maximize size={16} />
             </ControlButton>
           </Controls>
         </ReactFlow>
-      </div>
-      {!profile?.discreet && mode === 'body' && (
-        <section className="workspace-history" aria-label={t.bodyHistory}>
+      </div>}
+      {!profile?.discreet && mode === 'body' && showHistory && (
+        <section className="workspace-history" aria-label={t.bodyHistory} ref={historySection}>
           <h2>{t.bodyHistory}</h2>
           {loadError && <button className="btn sm ghost" onClick={() => void reload()}>{t.retry}</button>}
           {!loadError && !marks.length && <p>{t.bodyNoMarks}</p>}
@@ -208,9 +233,9 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           </div>)}
         </section>
       )}
-      {!profile?.discreet && (mode === 'documents' || mode === 'research') && notes.length > 0 && (
+      {!profile?.discreet && mode === 'documents' && notes.length > 0 && (
         <section className="workspace-history" aria-label={t.careConfirmedNotes}>
-          {mode === 'documents' && <ReportComparison notes={notes} />}
+          <ReportComparison notes={notes} />
           <h2>{t.careConfirmedNotes}</h2>
           {notes.map((note) => <CareHistoryEntry key={note.id} note={note} />)}
         </section>

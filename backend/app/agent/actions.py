@@ -101,6 +101,7 @@ class CancelCard(_Action):
 Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace"]
 BodyRegion = Literal["head", "left_side", "right_side", "lower_abdomen", "lower_back", "chest", "other"]
 WorkspacePanel = Literal["body", "documents", "research", "providers", "summary"]
+LessonTopic = Literal["fibroids", "pcos", "anaemia", "endometriosis", "menopause", "cycle"]
 
 
 class ShowBodyMap(_Action):
@@ -110,7 +111,7 @@ class ShowBodyMap(_Action):
 
 class EditBodyMap(_Action):
     type: Literal["edit_body_map"]
-    operation: Literal["up", "down", "left", "right", "undo", "redo"]
+    operation: Literal["up", "down", "left", "right", "undo", "redo", "zoom_in", "zoom_out"]
 
 
 class OpenDocumentReview(_Action):
@@ -119,6 +120,8 @@ class OpenDocumentReview(_Action):
 
 class OpenResearch(_Action):
     type: Literal["open_research"]
+    topic: LessonTopic | None = None
+    step: Literal["previous", "next", "read"] | None = None
 
 
 class OpenCareSummary(_Action):
@@ -129,6 +132,11 @@ class FindProviders(_Action):
     type: Literal["find_providers"]
     specialty: Specialty = "gynaecology"
     city: str | None = Field(None, max_length=75)
+
+
+class OpenProviderDetails(_Action):
+    type: Literal["open_provider_details"]
+    index: int = Field(-1, ge=-1, le=9)
 
 
 class UndoLast(_Action):
@@ -170,6 +178,7 @@ UI_TYPES = (
     OpenResearch,
     OpenCareSummary,
     FindProviders,
+    OpenProviderDetails,
 )
 SAVING_TYPES = (LogConcern, BookAppointment, SetReminder, LogPeriod, RecordBarrier, RequestCallback, ReferNearer)
 
@@ -198,7 +207,8 @@ Action = Annotated[
     | OpenDocumentReview
     | OpenResearch
     | OpenCareSummary
-    | FindProviders,
+    | FindProviders
+    | OpenProviderDetails,
     Field(discriminator="type"),
 ]
 
