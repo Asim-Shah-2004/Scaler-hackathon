@@ -21,6 +21,7 @@ interface Options {
   t: Strings
   speak: boolean
   realtime?: boolean
+  preloadFillers?: boolean
   onProfile: (profile: Partial<Profile>) => void
   onUi?: (action: UiAction) => void
   getView?: () => AppView
@@ -31,7 +32,7 @@ type Input = { audio?: Blob; text?: string }
 let counter = 0
 const key = () => `i${(counter += 1)}`
 
-export function useConversation({ language, t, speak, realtime, onProfile, onUi, getView }: Options) {
+export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
@@ -55,7 +56,7 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
   context.current = { language, getView, onUi }
 
   useEffect(() => {
-    if (!speak) return
+    if (!speak || !preloadFillers) return
     const lines = [t.fillerA, t.fillerB]
     let current = true
     void Promise.allSettled(lines.map((line) => api.speakUrl(line, language))).then(async (results) => {
@@ -67,7 +68,7 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
       }
     }).catch(() => undefined)
     return () => { current = false }
-  }, [speak, language, t.fillerA, t.fillerB])
+  }, [speak, preloadFillers, language, t.fillerA, t.fillerB])
 
   const notice = useCallback((text: string, retry = false) => {
     setItems((list) => [...list, { id: key(), kind: 'notice', text, retry }])

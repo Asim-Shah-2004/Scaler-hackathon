@@ -32,7 +32,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     },
     [onUi],
   )
-  const convo = useConversation({ language, t, speak: true, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView })
+  const convo = useConversation({ language, t, speak: true, preloadFillers: active, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView })
   const clear = convo.reset
 
   const end = useCallback(() => {
