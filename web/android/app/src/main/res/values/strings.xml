@@ -4,4 +4,6 @@
     <string name="title_activity_main">CARE RELAY</string>
     <string name="package_name">com.carerelay.app</string>
     <string name="custom_url_scheme">com.carerelay.app</string>
+    <string name="health_privacy_title">Sakhi and Health Connect</string>
+    <string name="health_privacy_description">Sakhi reads your COROS steps, sleep and heart rate with your permission. The readings stay on your phone and are used to show the Watch data page. You can change or remove access in Android Health Connect settings.</string>
 </resources>

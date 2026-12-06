@@ -8,13 +8,13 @@ import { read, write } from './lib/storage'
 import type { AnatomyModel } from './lib/anatomy'
 import type { AppConfig, BodyRegion, CyclePanel, Home, LessonTopic, Profile, WorkspacePanel } from './lib/types'
 
-export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace' | 'nutrition'
+export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace' | 'nutrition' | 'watch'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string; tour?: 'start' | 'next' | 'previous' | 'end'; tourId?: number } | null
 export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean }
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
-  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle') return requested
+  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle' || requested === 'watch') return requested
   return linkedWorkspacePanel() ? 'workspace' : 'home'
 }
 

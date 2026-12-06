@@ -29,6 +29,13 @@ The model may only name these numbers: 108, 102, 112, 14416, 181.
 | Cards, appointments, reminders, periods, referrals, timeline | Yes | Yes |
 | Phone number | Yes, for coordinator callbacks; masked in patient views | Account remains |
 
+## Android Health Connect
+
+- Watch data requests read access to steps, sleep sessions and heart rate.
+- The page reads records written by the COROS Android app.
+- Sakhi displays readings locally and does not send them to the server or store them in the app.
+- Health Connect controls whether any permission is granted or revoked.
+
 ## Shared phones
 
 - Discreet mode replaces health words on Home and in notifications.

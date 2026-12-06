@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SmsCodePlugin.class);
         registerPlugin(BodyMeshPlugin.class);
+        registerPlugin(CorosHealthPlugin.class);
         super.onCreate(savedInstanceState);
         var settings = getBridge().getWebView().getSettings();
         settings.setSupportZoom(true);

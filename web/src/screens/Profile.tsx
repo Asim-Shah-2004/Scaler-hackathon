@@ -1,4 +1,4 @@
-import { ChevronRight, Compass, Languages, LocateFixed, LogOut, ShieldCheck, Trash2 } from 'lucide-react'
+import { ChevronRight, Compass, Languages, LocateFixed, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Orb } from '../components/Orb'
 import { Sheet } from '../components/Sheet'
@@ -25,7 +25,7 @@ function Row({ icon, title, body, right, onClick }: { icon: ReactNode; title: st
 }
 
 export function Profile({ onTour }: { onTour: () => void }) {
-  const { t, profile, config, language, setLanguage, setProfile, refresh, toast, signOut, toggleDiscreet } = useApp()
+  const { t, profile, config, language, go, setLanguage, setProfile, refresh, toast, signOut, toggleDiscreet } = useApp()
   const voice = useVoiceSession()
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [picker, setPicker] = useState(false)
@@ -83,6 +83,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
       </div>
       <div className="section">
         <h2 className="settings-group">{t.settingsConnectedApps}</h2>
+        <Row icon={<Watch size={18} />} title={t.watchData} body={t.watchProfileHint} onClick={() => go('watch')} />
         <WhatsappConnection />
         <div className="eyebrow" style={{ marginBottom: 10 }}>{t.voiceStatus}</div>
         <div className="card" style={{ padding: '4px 18px' }}>

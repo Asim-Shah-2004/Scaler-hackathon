@@ -31,6 +31,7 @@ import { Reminders } from './screens/Reminders'
 import { Splash } from './screens/Splash'
 import { Visits } from './screens/Visits'
 import { Voice } from './screens/Voice'
+import { WatchData } from './screens/WatchData'
 import type { WorkspaceRequest } from './screens/Workspace'
 import { linkedWorkspacePanel, useApp } from './state'
 
@@ -197,6 +198,7 @@ function PatientApp() {
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics request={clinicRequest} onFindDoctor={() => openTool('providers')} />}
       {route === 'nutrition' && <Nutrition request={nutritionRequest} /> }
+      {route === 'watch' && <WatchData />}
       {route === 'profile' && <Profile onTour={startTour} />}
       {(route === 'workspace' || workspaceOpened) && (
         <div hidden={route !== 'workspace'}>

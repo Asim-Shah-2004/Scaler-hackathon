@@ -1,0 +1,14 @@
+.watch-page { display: grid; gap: 12px; }
+.watch-page .watch-help { margin-top: 4px; }
+.watch-card { display: flex; align-items: center; gap: 16px; border-radius: 24px; background: var(--mist); padding: 18px; }
+.watch-card h2, .watch-card p, .watch-metric h3 { margin: 0; }
+.watch-card p { margin-top: 5px; color: var(--forest); }
+.watch-symbol { display: grid; place-items: center; flex: 0 0 58px; height: 58px; border-radius: 20px; color: var(--forest); background: var(--bg); }
+.watch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 6px; }
+.watch-metrics { display: grid; }
+.watch-metric { display: flex; align-items: center; gap: 12px; padding: 14px 2px; border-bottom: 1px solid var(--line); }
+.watch-metric svg { flex: none; color: var(--forest); }
+.watch-metric strong { text-align: end; }
+.watch-metric small, .watch-help p { color: var(--muted); }
+.watch-help h2 { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 1rem; }
+.watch-help p { margin: 8px 0; }
