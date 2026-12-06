@@ -151,7 +151,7 @@ function PatientApp() {
         if (action.screen === 'chat') open({ kind: 'chat', tour: action.tour, tourId: action.tour ? performance.now() : undefined })
         else {
           if (action.screen === 'clinics') setClinicRequest({ city: action.city })
-          if (action.screen === 'nutrition') setNutritionRequest({ meal: action.meal, diet: action.diet })
+          if (action.screen === 'nutrition') setNutritionRequest(action)
           go(action.screen)
           open(null)
         }

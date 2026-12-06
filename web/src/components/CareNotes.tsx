@@ -1,6 +1,8 @@
 import { Camera, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { locale, time, when } from '../lib/format'
+import { reminderTitle, specialty } from '../lib/labels'
 import { shrink } from '../lib/image'
 import type { BodyMark, CareNote, LessonTopic, Measurement } from '../lib/types'
 import { useApp } from '../state'
@@ -178,52 +180,84 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
   )
 }
 
-export function CareSummary({ notes, marks }: { notes: CareNote[]; marks: BodyMark[] }) {
-  const { t, language, profile, toast } = useApp()
+export function CareSummary({ notes, marks, onDocuments }: { notes: CareNote[]; marks: BodyMark[]; onDocuments: () => void }) {
+  const { t, language, profile, home, toast, go, toggleDiscreet } = useApp()
+  const [question, setQuestion] = useState('')
   const [edited, setEdited] = useState<string | null>(null)
   const [excluded, setExcluded] = useState<string[]>([])
-  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
+  const [review, setReview] = useState(false)
+  const preview = useRef<HTMLTextAreaElement>(null)
+  const date = new Intl.DateTimeFormat(locale(language), { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
   const labels = { prescription: t.carePrescription, report: t.careReport, bill: t.careBill, question: t.careVisitQuestion }
-  const lines = [
-    ...marks.map((mark) => ({ id: mark.id, time: mark.created_at, text: regionLabel(t, mark.region) })),
-    ...notes.map((note) => ({ id: note.id, time: note.created_at, text: `${labels[note.kind]} — ${note.text}` })),
-  ].sort((a, b) => b.time.localeCompare(a.time))
-  const latest = lines.filter(line => !excluded.includes(line.id)).map((line) => `${date.format(new Date(line.time))} — ${line.text}`).join('\n\n')
-  const value = edited ?? latest
+  const groups = [
+    { title: t.toolCycle, items: (home?.periods ?? []).slice(0, 4).map(period => ({ id: period.id, text: [period.start_date, period.end_date, period.flow && t.flow + ' ' + period.flow, period.pain != null && `${t.pain} ${period.pain}/10`].filter(Boolean).join(' · ') })) },
+    { title: t.toolVisits, items: (home?.appointments ?? []).filter(visit => visit.status !== 'cancelled').slice(0, 4).map(visit => ({ id: visit.id, text: [when(visit.slot, language), specialty(t, visit.specialty), visit.facility_name].filter(Boolean).join(' · ') })) },
+    { title: t.toolReminders, items: (home?.reminders ?? []).slice(0, 5).map(reminder => ({ id: reminder.id, text: [reminderTitle(t, reminder), ...reminder.times.map(value => time(value, language))].join(' · ') })) },
+    { title: t.firstTaskReport, items: notes.slice(0, 8).map(note => ({ id: note.id, text: `${labels[note.kind]} · ${note.text}` })) },
+    { title: t.featureBodyLabel, items: marks.slice(0, 5).map(mark => ({ id: mark.id, text: `${date.format(new Date(mark.created_at))} · ${regionLabel(t, mark.region)}` })) },
+  ].filter(group => group.items.length > 0)
+  const selected = groups.flatMap(group => {
+    const items = group.items.filter(item => !excluded.includes(item.id))
+    return items.length ? [group.title, ...items.map(item => `• ${item.text}`), ''] : []
+  })
+  const content = edited ?? [
+    ...(question.trim() ? [t.summaryQuestion, question.trim(), ''] : []),
+    ...selected,
+  ].join('\n').trim()
+  const canShare = Boolean(content.trim())
 
-  return (
-    <section className="workspace-card">
-      <h2>{t.careSummary}</h2>
-      {!lines.length && <p>{t.careSummaryEmpty}</p>}
-      {!!lines.length && !profile?.discreet && (
-        <>
-          <p>{t.summarySharePreview}</p>
-          {edited === null && <details className="summary-items nodrag nowheel">
-            <summary>{t.summaryChooseItems}</summary>
-            {lines.map(line => <label key={line.id}>
-              <input type="checkbox" checked={!excluded.includes(line.id)} onChange={event => {
-                setExcluded(previous => event.target.checked ? previous.filter(id => id !== line.id) : [...previous, line.id])
-              }} />
-              <span>{line.text}</span>
-            </label>)}
-          </details>}
-          <label className="workspace-field nodrag nowheel">
-            {t.careSummaryEdit}
-            <textarea rows={8} value={value} onChange={(event) => setEdited(event.target.value)} />
-          </label>
-          <button className="btn block nodrag" disabled={!value.trim()} onClick={() => {
-            void navigator.clipboard.writeText(value).then(() => toast(t.copied)).catch(() => toast(t.networkProblem))
-          }}>{t.careSummaryCopy}</button>
-          {typeof navigator.share === 'function' && <button className="btn ghost nodrag" disabled={!value.trim()} onClick={() => {
-            void navigator.share({ title: t.careSummary, text: value }).catch(() => undefined)
+  async function copy() {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content)
+      else {
+        preview.current?.select()
+        if (!document.execCommand('copy')) throw new Error()
+      }
+      toast(t.copied)
+    } catch {
+      preview.current?.focus()
+      preview.current?.select()
+    }
+  }
+
+  function download() {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'sakhi-visit-summary.txt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  return <section className="visit-summary">
+    <div className="summary-intro"><h2>{t.summaryForVisit}</h2><p>{t.summaryWhy}</p></div>
+    {profile?.discreet ? <button className="btn" onClick={toggleDiscreet}>{t.showDetails}</button> : <>
+      <label className="workspace-field">{t.summaryQuestion}<textarea rows={3} value={question} maxLength={2200}
+        placeholder={t.summaryQuestionHint} onChange={event => { setQuestion(event.target.value); setEdited(null) }} /></label>
+      {groups.length ? <div className="summary-groups">{groups.map(group => <details key={group.title}>
+        <summary>{group.title}<span>{group.items.filter(item => !excluded.includes(item.id)).length} / {group.items.length}</span></summary>
+        {group.items.map(item => <label key={item.id}><input type="checkbox" checked={!excluded.includes(item.id)} onChange={event => {
+          setExcluded(previous => event.target.checked ? previous.filter(id => id !== item.id) : [...previous, item.id])
+          setEdited(null)
+        }} /><span>{item.text}</span></label>)}
+      </details>)}</div> : <div className="summary-empty">
+        <p>{t.summaryNoRecords}</p><div className="row"><button className="btn sm soft" onClick={onDocuments}>{t.firstTaskReport}</button>
+          <button className="btn sm ghost" onClick={() => go('cycle')}>{t.toolCycle}</button></div>
+      </div>}
+      <button className="btn" disabled={!canShare} onClick={() => setReview(value => !value)} aria-expanded={review}>{t.summaryPreview}</button>
+      {review && <section className="summary-preview">
+        <label className="workspace-field">{t.careSummaryEdit}<textarea ref={preview} rows={8} value={content} onChange={event => setEdited(event.target.value)} /></label>
+        <div className="workspace-actions">
+          <button type="button" className="btn sm" disabled={!canShare} onClick={() => void copy()}>{t.careSummaryCopy}</button>
+          <button type="button" className="btn sm soft" disabled={!canShare} onClick={download}>{t.summaryDownload}</button>
+          {typeof navigator.share === 'function' && <button className="btn sm ghost" disabled={!canShare} onClick={() => {
+            void navigator.share({ title: t.summaryForVisit, text: content }).catch(() => undefined)
           }}>{t.careSummaryShare}</button>}
-          {(edited !== null || excluded.length > 0) && <button className="btn ghost nodrag" onClick={() => { setEdited(null); setExcluded([]) }}>{t.careSummaryReset}</button>}
-        </>
-      )}
-    </section>
-  )
+        </div>
+      </section>}
+    </>}
+  </section>
 }
-
 export function CareHistoryEntry({ note }: { note: CareNote }) {
   const { t, refresh } = useApp()
   const [open, setOpen] = useState(false)

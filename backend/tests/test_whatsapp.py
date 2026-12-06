@@ -80,3 +80,15 @@ def test_linked_whatsapp_dialogue_hands_off_without_mutating_history(api):
     assert "https://example.com/app/?open=documents" in response.text
     assert deliver(api, settings, owner, "Where can I review my report?", sid=sid).text == "<Response></Response>"
     assert api.client.get("/v1/history", headers=headers).json() == []
+
+
+def test_delivery_status_checks_its_own_webhook_signature(api):
+    settings = configured(api)
+    data = {"MessageSid": "SM123", "MessageStatus": "delivered"}
+    url = settings.whatsapp_webhook_url.rsplit("/", 1)[0] + "/status"
+    signed = url + "".join(key + data[key] for key in sorted(data))
+    signature = base64.b64encode(hmac.digest(settings.twilio_auth_token.encode(), signed.encode(), "sha1")).decode()
+    route = "/v1/whatsapp/status"
+    assert api.client.post(route, data=data).status_code == 403
+    response = api.client.post(route, data=data, headers={"X-Twilio-Signature": signature})
+    assert response.status_code == 204

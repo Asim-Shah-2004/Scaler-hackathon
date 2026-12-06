@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1><img src="web/public/brand/sakhisaath.webp" width="240" alt="SakhiSaath" /></h1>
+<h1>Sakhi</h1>
 
 <h3>A little company. A healthier you.</h3>
 
@@ -95,7 +95,8 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Safety first** | Red-flag phrases trigger 108, 102, 112, 14416 and 181 before the model replies |
 | **Privacy** | One-tap eye on Home blurs health details on every screen, neutral reminder words, delete-all, no audio stored |
 | **Onboarding** | Language preview, OTP with resend, and a choice of first task. Home opens Voice and Chat. Chat groups care tools as shortcuts with a More sheet and a spotlight walkthrough. Tours can be opened from Profile and Cycle |
-| **Meal plans** | General Indian meal ideas with dietary preferences, recipes and ICMR–NIN dietary guidance |
+| **Meal plans** | Calendar meal menus, diet and health-focus filters, recipe swaps, ingredient weights and protein estimates based on USDA food-composition data. Pregnancy guidance links to NHS and ICMR–NIN resources |
+| **Visit brief** | Review selected cycle records, saved reports, reminders, visits, and questions in one editable text brief |
 | **Ask Sakhi anywhere** | A floating Sakhi button on every screen starts live voice without leaving the page; haptic feedback on taps, confirmations and voice turns |
 | **Updates** | Web releases reach installed apps automatically; new APKs are offered in-app |
 | **Desktop** | Sidebar layout on wide screens, split-screen sign-in, centred dialogs |

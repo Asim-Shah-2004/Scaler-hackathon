@@ -74,7 +74,7 @@ async def _chat(c: Container, user: Doc, sid: str, text: str) -> Response:
         pass
     message = " ".join(answer).strip()[:1250]
     link = _app_link(c.settings, destination)
-    return _twiml(f"{message}\n\n{link}" if message else f"Open Care Relay to continue: {link}")
+    return _twiml(f"{message}\n\n{link}" if message else f"Open Sakhi to continue: {link}")
 
 
 def _configured(settings: Settings) -> bool:
@@ -141,7 +141,7 @@ async def disconnect(user: UserDep, c: ContainerDep) -> dict:
     return {"connected": False}
 
 
-async def _signed_form(request: Request, settings: Settings) -> dict[str, str]:
+async def _signed_form(request: Request, settings: Settings, callback_url: str | None = None) -> dict[str, str]:
     if (
         request.url.query
         or request.headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded"
@@ -159,7 +159,7 @@ async def _signed_form(request: Request, settings: Settings) -> dict[str, str]:
     form = dict(pairs)
     if len(form) != len(pairs):
         raise HTTPException(422, "Duplicate webhook fields")
-    signed = settings.whatsapp_webhook_url + "".join(key + form[key] for key in sorted(form))
+    signed = (callback_url or settings.whatsapp_webhook_url) + "".join(key + form[key] for key in sorted(form))
     expected = base64.b64encode(hmac.digest(settings.twilio_auth_token.encode(), signed.encode(), "sha1")).decode()
     supplied = request.headers.get("X-Twilio-Signature", "")
     if not hmac.compare_digest(expected.encode(), supplied.encode()):
@@ -191,13 +191,22 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
             return _twiml()
         connected = {"id": user["id"], "user_id": user["id"], "status": "connected", "created_at": link["created_at"]}
         if await c.store.replace_if_current(COLLECTION, link, connected):
-            return _twiml("WhatsApp is connected to Care Relay. Send HELP for the available commands.")
+            return _twiml("WhatsApp is connected to Sakhi. Send HELP for the available commands.")
     elif link and link["status"] == "connected":
         if command.upper() in {"HELP", "STATUS"}:
-            return _twiml("WhatsApp is connected. Send VISITS, REMINDERS or SUMMARY to open that view in Care Relay.")
+            return _twiml("WhatsApp is connected. Send VISITS, REMINDERS or SUMMARY to open that view in Sakhi.")
         destination = APP_DESTINATIONS.get(command.upper())
         if destination:
-            return _twiml(f"Open Care Relay: {_app_link(c.settings, destination)}")
+            return _twiml(f"Open Sakhi: {_app_link(c.settings, destination)}")
         if command:
             return await _chat(c, user, form.get("MessageSid", ""), command)
     return _twiml()
+
+
+@router.post("/status")
+async def delivery_status(request: Request, c: ContainerDep) -> Response:
+    if not _configured(c.settings):
+        raise HTTPException(503, "WhatsApp is not configured")
+    callback = c.settings.whatsapp_webhook_url.rsplit("/", 1)[0] + "/status"
+    await _signed_form(request, c.settings, callback)
+    return Response(status_code=204)

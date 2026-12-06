@@ -68,7 +68,7 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean, la
         {
           id: idFor(reminder, index),
           title: reminderTitle(reminder, discreet),
-          body: discreet ? 'Open the app to see it' : 'Tap to open SakhiSaath',
+          body: discreet ? 'Open the app to see it' : 'Tap to open Sakhi',
           schedule: at ? { at, allowWhileIdle: true } : { on: { hour, minute }, allowWhileIdle: true },
           actionTypeId: reminder.kind === 'appointment' ? undefined : 'reminder',
           extra: { reminderId: reminder.id },

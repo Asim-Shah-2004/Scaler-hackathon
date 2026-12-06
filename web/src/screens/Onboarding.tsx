@@ -1,4 +1,5 @@
 import { CalendarHeart, FileUp, HeartPulse, MapPinned } from 'lucide-react'
+import { WHATSAPP_JOIN } from '../components/WhatsappConnection'
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { useApp } from '../state'
@@ -44,6 +45,7 @@ export function Onboarding({ onDone }: { onDone: (task?: FirstTask) => void }) {
       <input type="checkbox" checked={discreet} disabled={busy} onChange={event => setDiscreet(event.target.checked)} />
       <span>{t.discreetOn}<small>{t.sharedPhoneHint}</small></span>
     </label>
+    <a className="btn block ghost" href={WHATSAPP_JOIN} target="_blank" rel="noreferrer">{t.whatsappConnect}</a>
     {failed && <p className="notice" role="alert">{t.firstTaskRetry}</p>}
     <button type="button" className="btn block ghost" disabled={busy} onClick={() => void finish()}>{t.firstTaskExplore}</button>
   </div>

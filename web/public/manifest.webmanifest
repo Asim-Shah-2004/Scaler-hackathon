@@ -1,6 +1,6 @@
 {
-  "name": "SakhiSaath",
-  "short_name": "SakhiSaath",
+  "name": "Sakhi",
+  "short_name": "Sakhi",
   "description": "Speak about your health in your language and get your next step.",
   "start_url": "/app/",
   "scope": "/app/",

@@ -238,7 +238,7 @@ export type ProviderListing = {
 export type ProviderDetails = { phone: string | null; website: string | null; hours: string[]; wheelchair_entrance: boolean | null }
 
 export type UiAction =
-  | { type: 'navigate'; city?: string; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' }
+  | { type: 'navigate'; city?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' }
   | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
   | { type: 'open_cycle_view'; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }

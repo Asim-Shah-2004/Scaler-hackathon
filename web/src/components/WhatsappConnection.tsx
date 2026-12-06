@@ -4,6 +4,8 @@ import { api } from '../lib/api'
 import { isNative } from '../lib/notify'
 import { useApp } from '../state'
 
+export const WHATSAPP_JOIN = 'https://wa.me/14155238886?text=join%20chemical-plenty'
+
 export function WhatsappConnection() {
   const { t } = useApp()
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean } | null>(null)
@@ -62,14 +64,14 @@ export function WhatsappConnection() {
     }
   }
 
-  if (!status?.configured) return null
   return (
     <div className="stack">
-      <button type="button" className="btn block ghost" disabled={busy} onClick={() => void connect()}>
-        <MessageCircle size={18} /> {status.connected ? t.whatsappDisconnect : t.whatsappConnect}
-      </button>
+      {!status?.connected && <a href={WHATSAPP_JOIN} className="btn block ghost" target="_blank" rel="noreferrer"><MessageCircle size={18} />{t.whatsappConnect}</a>}
+      {status?.configured && <button type="button" className="btn block ghost" disabled={busy} onClick={() => void connect()}>
+        {status.connected ? t.whatsappDisconnect : t.whatsappLinkAccount}
+      </button>}
       <div role="status">
-        {failed ? t.networkProblem : status.connected ? t.whatsappConnected : pending ? t.whatsappSendLink : t.whatsappConnectSteps}
+        {failed ? t.networkProblem : status?.connected ? t.whatsappConnected : pending ? t.whatsappSendLink : status?.configured ? t.whatsappSandboxHint : t.whatsappSandboxOnly}
       </div>
     </div>
   )

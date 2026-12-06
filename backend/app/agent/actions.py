@@ -195,6 +195,13 @@ class Navigate(_Action):
     meal: Literal["breakfast", "lunch", "snack", "dinner"] | None = None
     diet: Literal["vegetarian", "vegan", "eggs"] | None = None
 
+    nutrition_goal: Literal["balanced", "cycle", "pregnancy", "protein"] | None = None
+    plan_day: date | None = None
+    plan_action: Literal["next", "previous", "edit", "pick"] | None = None
+    plan_option: int | None = Field(None, ge=1, le=5)
+    portions: float | None = Field(None, ge=0.25, le=4)
+    protein_target: int | None = Field(None, ge=0, le=300)
+
 
 class OpenPeriodLog(_Action):
     type: Literal["open_period_log"]

@@ -120,7 +120,9 @@ class Turn:
                     yield event
                 return
             feature = commands.feature_action(
-                text, self.screen if self.screen == "chat" else visible_screen or self.screen, self.data.touring
+                text,
+                self.screen if self.screen == "chat" and self.data.touring else visible_screen or self.screen,
+                self.data.touring,
             )
             if feature:
                 async for event in self._ui(feature):

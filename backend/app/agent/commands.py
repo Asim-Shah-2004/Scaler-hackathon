@@ -391,12 +391,55 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
         ):
             if words in phrases:
                 return act.Navigate(type="navigate", screen="chat", tour=command)
-    if screen == "nutrition" and VERB.search(words):
+    if screen == "nutrition" or re.search(r"\b(?:meal|diet) plans?\b", words):
         meal = re.search(r"\b(breakfast|lunch|snack|dinner)\b", words)
         diet = re.search(r"\b(vegetarian|vegan|eggs)\b", words)
-        if meal or diet:
+        target = re.search(r"\b(?:protein target|protein goal)(?: to| of| at)? (\d{1,3})\b", words)
+        scale = re.search(r"\b(?:to|use) (\d(?:\.\d)?) (?:servings?|portions?)\b", words)
+        option = re.search(r"\b(?:choose|use|pick|save) (?:option )?([1-5]|one|two|three|four|five)\b", words)
+        date_text = re.search(r"\b(?:for|on) (.+)$", words)
+        plan_day = (
+            today() + timedelta(days=1)
+            if date_text and date_text[1] == "tomorrow"
+            else cycle_date(date_text[1], today())
+            if date_text
+            else None
+        )
+        preferences = (
+            ("pregnancy", r"pregnancy|prenatal|pregnant"),
+            ("cycle", r"period|cycle"),
+            ("protein", r"high.protein|protein.focus"),
+            ("balanced", r"balanced"),
+        )
+        goal = next((value for value, pattern in preferences if re.search(pattern, words)), None)
+        action = next(
+            (
+                value
+                for value, pattern in (
+                    ("next", r"next (?:meal|option)"),
+                    ("previous", r"previous (?:meal|option)"),
+                    ("edit", r"(?:edit|change) (?:my |the )?(?:breakfast|lunch|snack|dinner|ingredients|portions)"),
+                    ("pick", r"(?:choose|use|save|pick) (?:this|the current) (?:meal|option)"),
+                )
+                if re.search(pattern, words)
+            ),
+            None,
+        )
+        if option:
+            action = "pick"
+        if action or target or scale or plan_day or (VERB.search(words) and (meal or diet or goal)):
+            values = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
             return act.Navigate(
-                type="navigate", screen="nutrition", meal=meal[1] if meal else None, diet=diet[1] if diet else None
+                type="navigate",
+                screen="nutrition",
+                meal=meal[1] if meal else None,
+                diet=diet[1] if diet else None,
+                nutrition_goal=goal,
+                plan_day=plan_day,
+                plan_action=action,
+                plan_option=(values.get(option[1]) or int(option[1])) if option else None,
+                portions=float(scale[1]) if scale and 0.25 <= float(scale[1]) <= 4 else None,
+                protein_target=int(target[1]) if target and int(target[1]) <= 300 else None,
             )
     direct = re.fullmatch(
         r"(?:open|show(?: me)?) (?:the |my )?(period tracker|cycle tracker|meal plans?|nutrition|profile|"

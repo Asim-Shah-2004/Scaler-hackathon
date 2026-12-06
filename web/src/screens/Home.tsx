@@ -84,15 +84,15 @@ export function Home() {
         </button>
       )}
 
-      <div className="display" style={{ marginTop: 18 }}>
+      <div className="display home-greeting">
         {firstName ? fmt(t.hello, { name: firstName }) : t.helloAnon}
       </div>
       {pending.length > 0 && <button className="home-next" data-tour="prepared" type="button" onClick={() => setReviewing(true)}>
         <span>{t.nextStepReview}</span><span>{fmt(t.waitingCount, { n: pending.length })}</span><ArrowRight size={17} />
       </button>}
-      <div className="home-grid" style={{ marginTop: 24 }}>
+      <div className="home-grid home-choices-grid">
         <div className="stack">
-          <button className="card meadow tap" style={{ padding: 22 }} onClick={() => open({ kind: 'voice' })} data-tour="talk">
+          <button className="card meadow tap home-voice-choice" onClick={() => open({ kind: 'voice' })} data-tour="talk">
             <div className="row">
               <div className="grow">
                 <div className="eyebrow" style={{ fontSize: 10.5 }}>{t.heroEyebrow}</div>

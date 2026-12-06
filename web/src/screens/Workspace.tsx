@@ -1,5 +1,4 @@
-import { Background, BackgroundVariant, ControlButton, Controls, ReactFlow, ViewportPortal, type ReactFlowInstance } from '@xyflow/react'
-import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, House, MapPin, Maximize, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, House, MapPin, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BodyMap, regionLabel, regionPoint, type BodyZoom } from '../components/BodyMap'
 import { CareHistoryEntry, CareSummary, DocumentReview } from '../components/CareNotes'
@@ -10,13 +9,11 @@ import { ReportComparison } from '../components/ReportComparison'
 import { api } from '../lib/api'
 import type { BodyEdit, BodyMark, BodyPoint, BodyRegion, CareNote, ProviderSpecialty, WorkspacePanel } from '../lib/types'
 import { useApp } from '../state'
-import '@xyflow/react/dist/style.css'
 import '../styles/workspace.css'
 
 export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number; fromOutside?: boolean }
 
 const regions = ['head', 'chest', 'lower_abdomen', 'left_side', 'right_side', 'lower_back'] as const
-const homeViewport = { x: 16, y: 16, zoom: 1 }
 const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | null, future: [] as (BodyPoint | null)[] }
 
 type History = typeof initial
@@ -45,7 +42,6 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const [confirmed, setConfirmed] = useState(false)
   const pending = useRef<string | null>(null)
   const historySection = useRef<HTMLElement | null>(null)
-  const flow = useRef<ReactFlowInstance | null>(null)
   const handledRequest = useRef<WorkspaceRequest | null>(null)
   const trail = useRef<(WorkspacePanel | null)[]>([])
   const pick = useCallback((point: BodyPoint) => {
@@ -194,29 +190,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
       {mode === 'providers' && <ProviderSearch request={requested?.mode === 'providers' ? requested : null} />}
       {mode === 'documents' && <DocumentReview onSaved={addNote} openLesson={openLesson} />}
       {mode === 'research' && <Lessons request={lessonRequest} />}
-      {mode === 'summary' && <div className="workspace-grid" aria-label={t.careWorkspace}>
-        <ReactFlow
-          key={mode}
-          style={{ colorScheme: 'light', background: 'var(--bg)' }}
-          onInit={(instance) => { flow.current = instance }}
-          defaultViewport={homeViewport}
-          minZoom={0.55}
-          maxZoom={1.5}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          zoomOnScroll={false}
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background gap={20} size={1} variant={BackgroundVariant.Dots} />
-          <ViewportPortal><div className="workspace-node nodrag nopan"><CareSummary notes={notes} marks={marks} /></div></ViewportPortal>
-          <Controls showInteractive={false} showFitView={false} position="bottom-right">
-            <ControlButton onClick={() => { void flow.current?.setViewport(homeViewport) }} title={t.careCenterCanvas} aria-label={t.careCenterCanvas}>
-              <Maximize size={16} />
-            </ControlButton>
-          </Controls>
-        </ReactFlow>
-      </div>}
+      {mode === 'summary' && <CareSummary notes={notes} marks={marks} onDocuments={() => showPanel('documents')} />}
       {!profile?.discreet && mode === 'body' && showHistory && (
         <section className="workspace-history" aria-label={t.bodyHistory} ref={historySection}>
           <h2>{t.bodyHistory}</h2>

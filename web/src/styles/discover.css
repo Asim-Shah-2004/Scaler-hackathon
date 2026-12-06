@@ -61,3 +61,51 @@
 @media (min-width: 900px) {
   .provider-directory-row strong { font-size: 16px; }
 }
+
+.brand-wordmark { display: inline-block; width: auto; color: var(--forest); font: 700 30px/1 Georgia, serif; letter-spacing: -.045em; }
+.home-greeting { margin: 26px 0 12px; }
+.home-choices-grid { margin-top: 24px; }
+.home-voice-choice { padding: 22px; text-align: center; }
+.home-voice-choice .row { justify-content: center; align-items: center; }
+.home-voice-choice > .row { flex-direction: column-reverse; gap: 10px; }
+.meal-planner { min-width: 0; }
+.meal-week { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 11px; }
+.meal-week-nav { display: flex; justify-content: space-between; align-items: center; }
+.meal-date { display: flex; justify-content: center; gap: 8px; align-items: center; color: var(--forest); }
+.meal-date input,.meal-protein input,.meal-portions input { border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 5px 7px; color: var(--ink); background: var(--surface); font: inherit; }
+.meal-week-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; margin-top: 8px; }
+.meal-week-days button:not(.icon-btn) { display: grid; place-content: center; justify-items: center; position: relative; min-height: 48px; border-radius: 12px; font-size: 12px; }
+.meal-week-days button[aria-pressed=true] { color: white; background: var(--forest); }
+.meal-week-days span { width: 4px; height: 4px; background: currentColor; border-radius: 50%; position: absolute; bottom: 3px; left: calc(50% - 2px); }
+.meal-protein { background: var(--mist); color: var(--forest); border-radius: 18px; padding: 13px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; }
+.meal-protein strong,.meal-selected strong { display: block; }
+.meal-protein strong { font-size: 26px; }
+.meal-protein label { display: grid; justify-items: end; font-size: 11px; }
+.meal-protein input { width: 58px; max-width: 100%; }
+.meal-protein progress { grid-column: 1 / -1; width: 100%; accent-color: var(--forest); }
+.meal-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.meal-controls select { width: 100%; }
+.meal-context { margin: 0; font-size: 12px; color: var(--muted); }
+.meal-plan-options { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.meal-plan-options span { flex: 1; }
+.meal-selected { display: flex; gap: 8px; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 11px; }
+.meal-selected div { min-width: 0; overflow-wrap: anywhere; }
+.meal-swipe { overflow: hidden; border-radius: 22px; background: var(--mist); touch-action: pan-y; }
+.meal-swipe img { display: block; width: 100%; height: clamp(112px, 24vw, 185px); object-fit: cover; }
+.meal-swipe-content { padding: 13px; }
+.meal-swipe-content h2 { margin: 5px 0; font-size: 20px; }
+.meal-swipe-content p { margin: 0 0 8px; font-size: 13px; }
+.meal-swipe-actions { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 6px; }
+.meal-portions label { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.meal-portions input { width: 88px; }
+.visit-summary { display: grid; gap: 14px; width: min(100%, 650px); }
+.summary-intro { padding: 16px; background: var(--mist); border-radius: 18px; }
+.summary-intro h2 { margin: 0 0 4px; font-size: 22px; }
+.summary-intro p,.summary-empty p { margin: 0; }
+.summary-groups { display: grid; gap: 7px; }
+.summary-groups details { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.summary-groups summary { cursor: pointer; color: var(--forest); font-weight: 600; }
+.summary-groups summary span { float: inline-end; font-size: 12px; }
+.summary-groups label { display: flex; gap: 8px; align-items: start; overflow-wrap: anywhere; margin-top: 9px; }
+.summary-groups input { margin-top: 4px; flex: none; accent-color: var(--forest); }
+.summary-empty,.summary-preview { display: grid; gap: 10px; }
