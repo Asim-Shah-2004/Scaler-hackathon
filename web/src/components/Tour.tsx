@@ -1,5 +1,5 @@
 import { Sprout, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { fmt } from '../lib/i18n'
 import { useApp } from '../state'
 
@@ -37,10 +37,19 @@ function place(box: Box, card: { width: number; height: number }) {
   return { top, left, arrowLeft: Math.min(Math.max(box.left + box.width / 2 - left, 24), card.width - 24), under }
 }
 
-export function Tour({ steps, onDone }: { steps: TourStep[]; onDone: () => void }) {
+export function Tour({ steps, onDone, activeIndex, onIndexChange }: {
+  steps: TourStep[]
+  onDone: () => void
+  activeIndex?: number
+  onIndexChange?: (index: number) => void
+}) {
   const { t } = useApp()
-  const [all, setAll] = useState<TourStep[] | null>(null)
-  const [index, setIndex] = useState(0)
+  const [available, setAvailable] = useState<TourStep[] | null>(null)
+  const [ownIndex, setOwnIndex] = useState(0)
+  const all = activeIndex === undefined ? available : steps
+  const index = activeIndex ?? ownIndex
+  const setIndex = onIndexChange ?? setOwnIndex
+  const maskId = useId()
   const [box, setBox] = useState<Box | null>(null)
   const [size, setSize] = useState({ width: 340, height: 200 })
   const card = useRef<HTMLDivElement>(null)
@@ -84,9 +93,10 @@ export function Tour({ steps, onDone }: { steps: TourStep[]; onDone: () => void 
   }, [update, onDone])
 
   useLayoutEffect(() => {
-    const timer = window.setTimeout(() => setAll(steps.filter((item) => visible(item.target))), 60)
+    if (activeIndex !== undefined) return
+    const timer = window.setTimeout(() => setAvailable(steps.filter((item) => visible(item.target))), 60)
     return () => window.clearTimeout(timer)
-  }, [steps])
+  }, [activeIndex, steps])
 
   useEffect(() => {
     if (all && all.length === 0) onDone()
@@ -100,12 +110,12 @@ export function Tour({ steps, onDone }: { steps: TourStep[]; onDone: () => void 
     <div className="tour" role="dialog" aria-modal="true" aria-label={step.title}>
       <svg className="tour-mask" width="100%" height="100%" aria-hidden="true">
         <defs>
-          <mask id="tour-hole">
+          <mask id={maskId}>
             <rect width="100%" height="100%" fill="#fff" />
             <rect x={box.left} y={box.top} width={box.width} height={box.height} rx="20" fill="#000" />
           </mask>
         </defs>
-        <rect width="100%" height="100%" fill="rgba(24, 30, 24, 0.62)" mask="url(#tour-hole)" />
+        <rect width="100%" height="100%" fill="rgba(24, 30, 24, 0.62)" mask={`url(#${maskId})`} />
       </svg>
       <div className="tour-ring" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} />
       <div ref={card} className="tour-card" style={{ top: spot.top, left: spot.left }}>

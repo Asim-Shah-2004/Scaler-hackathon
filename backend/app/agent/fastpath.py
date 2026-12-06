@@ -171,7 +171,7 @@ UI_ACKNOWLEDGMENT = {
 }
 
 FEATURE_GUIDE = {
-    "en-IN": "I opened the feature guide. Say next feature to continue, or tap a chip to explore it.",
+    "en-IN": "I opened the feature guide. Say next feature or tap Next to continue.",
     "hi-IN": "मैंने ऐप का गाइड खोल दिया। आगे बढ़ने के लिए अगला फीचर कहें, या किसी विकल्प पर टैप करें।",
     "mr-IN": "अॅपचा मार्गदर्शक उघडला आहे. पुढे जाण्यासाठी एखादा पर्याय निवडा.",
     "bn-IN": "অ্যাপের গাইড খুলেছি। এগোতে একটি বিকল্প বেছে নিন।",

@@ -11,10 +11,6 @@ export function Mark({ size = 22 }: { size?: number }) {
 }
 
 export function Wordmark() {
-  return (
-    <span className="wordmark">
-      <Mark />
-      care relay
-    </span>
-  )
+  return <img className="brand-wordmark" src={`${import.meta.env.BASE_URL}brand/sakhisaath.webp`}
+    alt="SakhiSaath" width={630} height={112} />
 }

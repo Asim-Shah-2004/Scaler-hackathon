@@ -9,6 +9,7 @@ export function homeSteps(t: Strings): TourStep[] {
     { target: 'prepared', title: t.tour2Title, body: t.tour2Body },
     { target: 'ahead', title: t.tour3Title, body: t.tour3Body },
     { target: 'tools', title: t.tour4Title, body: t.tour4Body },
+    { target: 'hide', title: t.tour5Title, body: t.tour5Body },
   ]
 }
 

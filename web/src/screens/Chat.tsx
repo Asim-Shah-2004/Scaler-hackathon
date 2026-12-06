@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowUp, AudioLines, Camera, Copy, LayoutGrid, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { FeatureHub, featureCount, featureNarration, type Feature } from '../components/FeatureHub'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FeatureHub, featureCount, featureSteps, primaryFeatureCount, type Feature } from '../components/FeatureHub'
+import { Tour } from '../components/Tour'
 import { ActionCard } from '../components/ActionCard'
 import { MiniVoice } from '../components/MiniVoice'
 import { Mark } from '../components/Brand'
@@ -26,6 +27,8 @@ export function Chat({ seed, tour, tourId, onFeature }: {
   const logRef = useRef<HTMLDivElement>(null)
   const started = useRef(false)
   const [showHub, setShowHub] = useState(true)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const steps = useMemo(() => featureSteps(t), [t])
   const [tourIndex, setTourIndex] = useState<number | null>(null)
   const appliedTour = useRef<number | undefined>(undefined)
   const narrated = useRef<number | null>(null)
@@ -39,6 +42,7 @@ export function Chat({ seed, tour, tourId, onFeature }: {
     if (!tour || tourId === appliedTour.current) return
     appliedTour.current = tourId
     setShowHub(true)
+    setMoreOpen(false)
     setTourIndex(current => tour === 'start' ? 0 : tour === 'end' ? null
       : tour === 'next' ? Math.min(featureCount - 1, (current ?? -1) + 1) : Math.max(0, (current ?? 0) - 1))
   }, [tour, tourId])
@@ -47,8 +51,9 @@ export function Chat({ seed, tour, tourId, onFeature }: {
     if (tourIndex === null) { narrated.current = null; return }
     if (!session.active || !config?.voice.tts || session.convo.phase !== 'idle' || narrated.current === tourIndex) return
     narrated.current = tourIndex
-    void convo.speakText(featureNarration(tourIndex, t))
-  }, [config?.voice.tts, convo.speakText, session.active, session.convo.phase, t, tourIndex])
+    const step = steps[tourIndex]
+    void convo.speakText(`${step.title}. ${step.body}`)
+  }, [config?.voice.tts, convo.speakText, session.active, session.convo.phase, steps, tourIndex])
 
   const voiceFrom = useRef(session.convo.items.length)
   const wasActive = useRef(session.active)
@@ -130,16 +135,16 @@ export function Chat({ seed, tour, tourId, onFeature }: {
           </button>
           <button className="icon-btn" type="button" onClick={() => setShowHub(current => !current)}
             aria-label={t.featureTitle} aria-expanded={showHub}><LayoutGrid size={20} /></button>
-          <button className="icon-btn" onClick={convo.reset} aria-label={t.newChat}>
+          <button className="icon-btn" onClick={() => { convo.reset(); setShowHub(true) }} aria-label={t.newChat}>
             <SquarePen size={20} />
           </button>
         </div>
-        {showHub && <FeatureHub t={t} index={tourIndex} onOpen={onFeature}
-          onIndex={index => {
-            setTourIndex(index)
-            if (index === null || tourIndex === null) open({ kind: 'chat', tour: index === null ? 'end' : 'start', tourId: performance.now() })
-          }} onRead={() => { if (tourIndex !== null) void convo.speakText(featureNarration(tourIndex, t)) }} />}
-        <div className="chat-log" ref={logRef} aria-live="polite" aria-relevant="additions">
+        <div className={`chat-log${showHub ? ' chat-discover' : ''}`} ref={logRef} aria-live="polite" aria-relevant="additions">
+          {showHub ? <FeatureHub t={t} more={tourIndex === null ? moreOpen : tourIndex >= primaryFeatureCount}
+            onMore={setMoreOpen} onOpen={feature => {
+              setMoreOpen(false)
+              onFeature(feature)
+            }} onTour={() => open({ kind: 'chat', tour: 'start', tourId: performance.now() })} /> : <>
           {items.map(({ item, decide }) => {
             if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={decide} compact />
             if (item.kind === 'user')
@@ -198,7 +203,7 @@ export function Chat({ seed, tour, tourId, onFeature }: {
               </span>
             </div>
           )}
-          {fresh && !showHub && convo.phase === 'idle' && (
+          {fresh && convo.phase === 'idle' && (
             <div className="stack" style={{ marginTop: 'auto', gap: 8 }}>
               <div className="eyebrow">{t.tryAsking}</div>
               {suggestions(t).map((text) => (
@@ -208,6 +213,7 @@ export function Chat({ seed, tour, tourId, onFeature }: {
               ))}
             </div>
           )}
+          </>}
         </div>
         <MiniVoice docked />
         <div className="composer">
@@ -245,6 +251,12 @@ export function Chat({ seed, tour, tourId, onFeature }: {
           )}
         </div>
       </div>
+      {showHub && tourIndex !== null && <Tour steps={steps} activeIndex={tourIndex} onIndexChange={setTourIndex}
+        onDone={() => {
+          setTourIndex(null)
+          setMoreOpen(false)
+          open({ kind: 'chat', tour: 'end', tourId: performance.now() })
+        }} />}
     </div>
   )
 }

@@ -1,5 +1,7 @@
-import { ArrowLeft, ArrowRight, BookOpen, Box, Building2, CalendarCheck2, CalendarHeart, ClipboardList, Clock3, FileScan, HeartHandshake, Salad, Stethoscope, UserRound, Volume2, X } from 'lucide-react'
+import { BookOpen, Box, Building2, CalendarCheck2, CalendarHeart, ClipboardList, Clock3, FileScan, Grid2X2, HeartHandshake, Salad, Stethoscope, UserRound } from 'lucide-react'
 import type { Strings } from '../lib/i18n'
+import { Sheet } from './Sheet'
+import type { TourStep } from './Tour'
 
 const features = [
   ['cycle', CalendarHeart, 'toolCycle', 'featureCycle'],
@@ -18,38 +20,38 @@ const features = [
 
 export type Feature = typeof features[number][0]
 export const featureCount = features.length
+export const primaryFeatureCount = 4
 
-export function featureNarration(index: number, t: Strings) {
-  const [, , title, body] = features[index]
-  return `${t[title]}. ${t[body]}`
+export function featureSteps(t: Strings): TourStep[] {
+  return features.map(([id, , title, body]) => ({ target: `feature-${id}`, title: t[title], body: t[body] }))
 }
 
-export function FeatureHub({ t, index, onIndex, onOpen, onRead }: {
+export function FeatureHub({ t, more, onMore, onOpen, onTour }: {
   t: Strings
-  index: number | null
-  onIndex: (index: number | null) => void
+  more: boolean
+  onMore: (open: boolean) => void
   onOpen: (feature: Feature) => void
-  onRead: () => void
+  onTour: () => void
 }) {
-  const current = index === null ? null : features[index]
+  const renderChip = ([id, Icon, title]: typeof features[number]) => (
+    <button type="button" key={id} data-feature={id} data-tour={`feature-${id}`} onClick={() => onOpen(id)}>
+      <span className="feature-icon"><Icon size={16} aria-hidden /></span>{t[title]}
+    </button>
+  )
+
   return <section className="feature-hub" aria-label={t.featureTitle}>
     <h2>{t.featureTitle}</h2>
     <div className="feature-chips">
-      {features.map(([id, Icon, title], position) => <button type="button" key={id} data-feature={id} onClick={() => index === null ? onOpen(id) : onIndex(position)}
-        aria-current={position === index ? 'step' : undefined}>
-        <Icon size={17} aria-hidden />{t[title]}
-      </button>)}
+      {features.slice(0, primaryFeatureCount).map(renderChip)}
+      <button type="button" onClick={() => onMore(true)} aria-haspopup="dialog" aria-expanded={more}>
+        <span className="feature-icon"><Grid2X2 size={15} aria-hidden /></span>{t.featureMore}
+      </button>
     </div>
-    {current && index !== null ? <article className="feature-tour" aria-live="polite">
-      <div className="row"><small className="grow">{index + 1} / {features.length}</small><button className="icon-btn" aria-label={t.featureEnd} onClick={() => onIndex(null)}><X size={18} /></button></div>
-      <h3>{t[current[2]]}</h3>
-      <p>{t[current[3]]}</p>
-      <div className="feature-tour-actions">
-        <button className="icon-btn" disabled={index === 0} aria-label={t.back} onClick={() => onIndex(index - 1)}><ArrowLeft size={18} /></button>
-        <button className="icon-btn" aria-label={t.listen} onClick={onRead}><Volume2 size={18} /></button>
-        <button className="btn sm soft" onClick={() => onOpen(current[0])}>{t.featureTry}</button>
-        <button className="icon-btn" aria-label={index + 1 === features.length ? t.featureEnd : t.featureNext} onClick={() => onIndex(index + 1 === features.length ? null : index + 1)}><ArrowRight size={18} /></button>
+    <button type="button" className="feature-guide-link" onClick={onTour}>{t.featureTour}</button>
+    <Sheet open={more} onClose={() => onMore(false)} label={t.featureMore}>
+      <div className="feature-chips feature-sheet-chips">
+        {features.slice(primaryFeatureCount).map(renderChip)}
       </div>
-    </article> : <button type="button" className="btn ghost sm" onClick={() => onIndex(0)}>{t.featureTour}</button>}
+    </Sheet>
   </section>
 }

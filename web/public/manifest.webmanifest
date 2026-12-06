@@ -1,6 +1,6 @@
 {
-  "name": "CARE RELAY",
-  "short_name": "Care Relay",
+  "name": "SakhiSaath",
+  "short_name": "SakhiSaath",
   "description": "Speak about your health in your language and get your next step.",
   "start_url": "/app/",
   "scope": "/app/",

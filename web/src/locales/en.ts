@@ -1,5 +1,5 @@
 export const en = {
-  brand: 'care relay',
+  brand: 'SakhiSaath',
   firstTaskTitle: 'What would you like to do?',
   firstTaskIntro: 'Choose one thing to start with. You can use voice or type at any time.',
   firstTaskDoctor: 'Find a doctor',
@@ -20,7 +20,7 @@ export const en = {
   reminderTime: 'Time (IST)',
   reminderRetry: 'Choose a future date and time and try again.',
   visitReviewNeeded: 'A visit is waiting for your review on Home.',
-  visitSavedHere: 'Scheduled in Care Relay',
+  visitSavedHere: 'Scheduled in SakhiSaath',
   careWaitingNext: 'Your request is with the care team.',
   careWorkingNext: 'Your care team is working on your request. Check updates below.',
   careOwner: 'Coordinator',
@@ -40,6 +40,7 @@ export const en = {
   homeCallbackPrompt: 'I would like a callback from the care team.',
   homeVoice: 'Start voice',
   homeChat: 'Open chat',
+  featureMore: 'More',
   featureTitle: 'What can Sakhi help with?',
   featureTour: 'Take a guided tour',
   featureTry: 'Open feature',
@@ -677,7 +678,7 @@ export const en = {
   deleted: '{n} records deleted',
   signOut: 'Sign out',
   version: 'Version {v}',
-  disclaimer: 'CARE RELAY does not diagnose or prescribe. Doctors make every clinical decision. In an emergency call 108 or 112. Clinics shown are demo partners.',
+  disclaimer: 'SakhiSaath does not diagnose or prescribe. Doctors make every clinical decision. In an emergency call 108 or 112. Clinics shown are demo partners.',
 
   deskEyebrow: 'Care coordinator',
   deskTitle: 'Today’s follow-ups',
