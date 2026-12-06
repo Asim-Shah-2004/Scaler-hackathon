@@ -15,6 +15,7 @@ from app.core.clock import IST, iso_now, now, today
 from app.core.ids import stable_hash
 from app.core.ratelimit import TokenBucket
 from app.domain import facilities
+from app.domain.cycle_diary import CycleDay
 from app.services import cards, home, timeline, users
 from app.store import DocumentStore
 from app.voice.languages import LANGUAGES
@@ -28,6 +29,7 @@ PERSONAL = (
     "appointments",
     "reminders",
     "periods",
+    "cycle_days",
     "events",
     "messages",
     "referrals",
@@ -96,9 +98,17 @@ class ProfilePatch(BaseModel):
 
 
 class PeriodLog(BaseModel):
-    start_date: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
     flow: Literal["light", "medium", "heavy"] | None = None
     pain: int | None = Field(None, ge=0, le=10)
+
+    @model_validator(mode="after")
+    def validate_dates(self):
+        start = self.start_date or today()
+        if start > today() or (self.end_date and not start <= self.end_date <= today()):
+            raise ValueError("Period dates must be ordered and cannot be in the future")
+        return self
 
 
 @router.get("/me")
@@ -381,19 +391,42 @@ async def cancel_appointment(appointment_id: str, user: UserDep, c: ContainerDep
 
 @router.post("/periods")
 async def log_period(body: PeriodLog, user: UserDep, c: ContainerDep) -> dict[str, object]:
-    start = body.start_date or today().isoformat()
-    await c.store.put(
-        "periods",
+    start = (body.start_date or today()).isoformat()
+    key = f"per_{user['id']}_{start}"
+    entry = {"id": key, "user_id": user["id"], "start_date": start}
+    patch = body.model_dump(mode="json", exclude_unset=True, exclude={"start_date"})
+    for _ in range(3):
+        previous = await c.store.get("periods", key)
+        if previous is None:
+            if await c.store.create_if_missing("periods", {**entry, **patch}):
+                await timeline.record(c.store, user["id"], "period", "Period logged", start)
+                break
+        elif await c.store.replace_if_current("periods", previous, {**previous, **patch}):
+            break
+    else:
+        raise HTTPException(409, "Period changed. Please try again.")
+    return (await home.snapshot(c.store, user))["cycle"]
+
+
+@router.get("/cycle/days")
+async def cycle_days(user: UserDep, c: ContainerDep) -> list[dict]:
+    entries = await c.store.find("cycle_days", user_id=user["id"], limit=365)
+    return sorted(entries, key=lambda entry: entry["day"], reverse=True)
+
+
+@router.put("/cycle/days/{day}")
+async def save_cycle_day(day: date, body: CycleDay, user: UserDep, c: ContainerDep) -> dict:
+    if day > today():
+        raise HTTPException(422, "Diary entries cannot be in the future")
+    return await c.store.put(
+        "cycle_days",
         {
-            "id": f"per_{user['id']}_{start}",
+            **body.model_dump(),
+            "id": f"{user['id']}:{day}",
+            "day": day.isoformat(),
             "user_id": user["id"],
-            "start_date": start,
-            "flow": body.flow,
-            "pain": body.pain,
         },
     )
-    await timeline.record(c.store, user["id"], "period", "Period logged", start)
-    return (await home.snapshot(c.store, user))["cycle"]
 
 
 @router.get("/facilities")

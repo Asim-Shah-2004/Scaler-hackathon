@@ -33,6 +33,8 @@ class TurnInput:
     workspace_panel: act.WorkspacePanel | None = None
     anatomy_topic: act.LessonTopic | None = None
     anatomy_model: act.AnatomyModel | None = None
+    cycle_panel: act.CyclePanel | None = None
+    cycle_day: str | None = None
     external_chat: bool = False
 
 
@@ -125,7 +127,10 @@ class Turn:
                 await self._remember(text, spoken)
                 return
         edit = commands.workspace_action(text, self.data.workspace_panel) if self.screen == "workspace" else None
-        for action in [edit] if edit else commands.detect(text):
+        current_screen = self.underlying_screen if self.screen == "chat" else self.screen
+        cycle_action = commands.cycle_action(text, current_screen == "cycle") if not flag else None
+        immediate_action = edit or cycle_action
+        for action in [immediate_action] if immediate_action else commands.detect(text):
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
                 continue
             events = self._undo() if isinstance(action, act.UndoLast) else self._ui(action)
@@ -181,7 +186,10 @@ class Turn:
             history = [] if self.data.external_chat else await self._history()
         recent = [m["text"] for m in history if m["role"] == "user"][-1:]
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
-        payload = self._payload(text, snapshot, history, await self.memory_task)
+        remembered = await self.memory_task
+        if not self.data.external_chat and (self.screen == "cycle" or self.underlying_screen == "cycle"):
+            remembered = {**remembered, **await self._cycle_context(snapshot)}
+        payload = self._payload(text, snapshot, history, remembered)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
             async with asyncio.timeout(10):
@@ -240,6 +248,21 @@ class Turn:
             memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
         )
         return {"you_remember": found, "saved_before": notes}
+
+    async def _cycle_context(self, snapshot: Doc) -> Doc:
+        selected = next((item for item in self.ui_done if item["type"] == "open_cycle_view"), {})
+        day = selected.get("day") or self.data.cycle_day
+        entry = await self.c.store.get("cycle_days", f"{self.user['id']}:{day}") if day else None
+        fields = ("symptoms", "mood", "energy", "sleep_hours", "pain", "flow", "temperature_c", "weight_kg", "water_ml")
+        return {
+            "cycle_panel": selected.get("panel") or self.data.cycle_panel,
+            "cycle_selected_day": day,
+            "cycle_selected_day_entry": {key: entry.get(key) for key in fields} if entry else None,
+            "cycle_recent_periods": [
+                {key: period.get(key) for key in ("start_date", "end_date", "flow", "pain")}
+                for period in snapshot["periods"][:6]
+            ],
+        }
 
     def _payload(self, text: str, snapshot: Doc, history: list[Doc], remembered: Doc) -> Doc:
         context = {
@@ -300,7 +323,7 @@ class Turn:
         if any(done["type"] == action.type for done in self.ui_done):
             return
         if isinstance(action, (act.Navigate, act.OpenResearch)) and any(
-            done["type"] in {"find_providers", "open_period_log"} for done in self.ui_done
+            done["type"] in {"find_providers", "open_period_log", "open_cycle_view"} for done in self.ui_done
         ):
             return
         if self.data.external_chat:
@@ -329,7 +352,7 @@ class Turn:
             if action.screen == "chat" and self.screen != "chat":
                 self.underlying_screen = self.screen
             self.screen = action.screen
-        if isinstance(action, act.OpenPeriodLog):
+        if isinstance(action, (act.OpenPeriodLog, act.OpenCycleView)):
             self.screen = "cycle"
         if isinstance(
             action, (act.ShowBodyMap, act.OpenDocumentReview, act.OpenResearch, act.FindProviders, act.OpenCareSummary)

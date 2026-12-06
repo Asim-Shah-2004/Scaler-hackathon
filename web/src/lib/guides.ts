@@ -23,7 +23,9 @@ export function pageSteps(t: Strings, route: Route): TourStep[] {
     case 'cycle':
       return [
         { target: 'page', title: t.guideCycleTitle, body: t.guideCycleBody },
-        { target: 'cycle-log', title: t.guideCycleLogTitle, body: t.guideCycleLogBody },
+        { target: 'cycle-tabs', title: t.guideCycleTabsTitle, body: t.guideCycleTabsBody },
+        { target: 'cycle-calendar', title: t.guideCycleCalendarTitle, body: t.guideCycleCalendarBody },
+        { target: 'cycle-log-button', title: t.guideCycleLogTitle, body: t.guideCycleLogBody },
       ]
     case 'care':
       return [{ target: 'page', title: t.guideCareTitle, body: t.guideCareBody }]
@@ -37,7 +39,7 @@ export function pageSteps(t: Strings, route: Route): TourStep[] {
 }
 
 const PAGES: Route[] = ['visits', 'reminders', 'cycle', 'care', 'clinics', 'profile']
-const key = (route: Route) => `cr.guide.${route}`
+const key = (route: Route) => route === 'cycle' ? 'cr.guide.cycle.v2' : `cr.guide.${route}`
 
 export const guides = {
   seen: (route: Route) => !PAGES.includes(route) || read(key(route), false),

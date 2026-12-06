@@ -1,6 +1,9 @@
+from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
+
+from app.domain.cycle_diary import CycleDay
 
 Specialty = Literal["gynaecology", "obstetrics", "endocrinology", "fertility", "mental_health", "nutrition", "general"]
 Barrier = Literal["transport", "distance", "childcare", "cost", "family", "work", "language", "stigma", "other"]
@@ -193,6 +196,24 @@ class OpenPeriodLog(_Action):
     type: Literal["open_period_log"]
 
 
+CyclePanel = Literal["calendar", "diary", "patterns"]
+
+
+class OpenCycleView(_Action):
+    type: Literal["open_cycle_view"]
+    panel: CyclePanel = "calendar"
+    day: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    month: Literal["next", "previous"] | None = None
+    draft: CycleDay | None = None
+
+    @field_validator("day")
+    @classmethod
+    def calendar_day(cls, value: str | None) -> str | None:
+        if value:
+            date.fromisoformat(value)
+        return value
+
+
 class SetLanguage(_Action):
     type: Literal["set_language"]
     language: str
@@ -214,6 +235,7 @@ class EndConversation(_Action):
 UI_TYPES = (
     Navigate,
     OpenPeriodLog,
+    OpenCycleView,
     SetLanguage,
     SetDiscreet,
     StartTour,
@@ -245,6 +267,7 @@ Action = Annotated[
     | UndoLast
     | Navigate
     | OpenPeriodLog
+    | OpenCycleView
     | SetLanguage
     | SetDiscreet
     | StartTour

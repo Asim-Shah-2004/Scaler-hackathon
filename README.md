@@ -90,7 +90,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Reminder buttons** | Medicine notifications have Taken and Remind me later |
 | **Visits** | Nearest partner clinic and closest free slot, in person or video, with a same-day reminder |
 | **Reminders** | Medicines and tests, scheduled as Android notifications |
-| **Cycle** | Voice can open the period entry form and explain the date, flow, pain and Save controls. Includes tap logging, predictions, fertile window and an irregular-cycle prompt |
+| **Cycle** | Month calendar, recorded period dates, optional fertility estimates, private day diary, selectable charts and timeline. Sakhi can switch views and prepare entries for review using the selected date |
 | **Barriers** | Children, travel, money, family, work: recorded with practical options and free schemes |
 | **Referrals** | Consent-based moves to a clinic near home |
 | **Coordinator desk** | Priority queue, patient snapshot, one-tap call, voice-dictated notes, timeline updates |

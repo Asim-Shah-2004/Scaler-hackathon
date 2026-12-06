@@ -5,15 +5,15 @@ import { syncReminders } from './lib/notify'
 import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
 import type { AnatomyModel } from './lib/anatomy'
-import type { AppConfig, BodyRegion, Home, LessonTopic, Profile, WorkspacePanel } from './lib/types'
+import type { AppConfig, BodyRegion, CyclePanel, Home, LessonTopic, Profile, WorkspacePanel } from './lib/types'
 
 export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
-export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel }
+export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string }
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
-  if (requested === 'visits' || requested === 'reminders' || requested === 'profile') return requested
+  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle') return requested
   return linkedWorkspacePanel() ? 'workspace' : 'home'
 }
 
@@ -34,6 +34,7 @@ interface AppState {
   selectBodyRegion: (region?: BodyRegion) => void
   selectWorkspacePanel: (panel?: WorkspacePanel) => void
   setAnatomyView: (topic?: LessonTopic, model?: AnatomyModel) => void
+  setCycleView: (panel?: CyclePanel, day?: string) => void
   toastText: string | null
   setLanguage: (code: string) => void
   setProfile: (profile: Profile) => void
@@ -70,6 +71,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setAnatomyView = useCallback((anatomyTopic?: LessonTopic, anatomyModel?: AnatomyModel) => {
     if (view.current.anatomyTopic === anatomyTopic && view.current.anatomyModel === anatomyModel) return
     view.current = { ...view.current, anatomyTopic, anatomyModel, revision: view.current.revision + 1 }
+  }, [])
+  const setCycleView = useCallback((cyclePanel?: CyclePanel, cycleDay?: string) => {
+    if (view.current.cyclePanel === cyclePanel && view.current.cycleDay === cycleDay) return
+    view.current = { ...view.current, cyclePanel, cycleDay, revision: view.current.revision + 1 }
   }, [])
   const go = useCallback((next: Route) => {
     if (view.current.route !== next) {
@@ -146,6 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectBodyRegion,
       selectWorkspacePanel,
       setAnatomyView,
+      setCycleView,
       toastText,
       setLanguage: (code) => {
         setLanguageState(code)
@@ -184,7 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast(strings(language).signedOut)
       },
     }),
-    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, setAnatomyView, go, open, toastText, setProfile, refresh, toast, clearSession],
+    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, setAnatomyView, setCycleView, go, open, toastText, setProfile, refresh, toast, clearSession],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

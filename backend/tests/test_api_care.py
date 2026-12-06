@@ -64,6 +64,65 @@ def test_voice_navigation_acknowledges_action_when_model_gives_no_speech(api):
     assert events[-1]["type"] == "done"
 
 
+def test_cycle_diary_is_private_and_voice_drafts_without_saving(api):
+    owner = api.login()
+    other = api.login("+919876543211")
+    path = "/v1/cycle/days/2026-09-01"
+    note = {"symptoms": ["cramps", " cramps "], "pain": 4, "note": "Personal note"}
+    saved = api.client.put(path, json=note, headers=owner)
+    assert saved.status_code == 200
+    assert saved.json()["symptoms"] == ["cramps"]
+    assert api.client.get("/v1/cycle/days", headers=other).json() == []
+    assert api.client.put("/v1/cycle/days/2999-01-01", json=note, headers=owner).status_code == 422
+    api.c.groq.replies.append(
+        reply(
+            "I opened a draft. Review it and tap Save.",
+            {
+                "type": "open_cycle_view",
+                "panel": "diary",
+                "day": "2026-09-01",
+                "draft": {"sleep_hours": 7},
+            },
+        )
+    )
+    response = api.client.post(
+        "/v1/voice/turn",
+        headers=owner,
+        data={
+            "text": "Add seven hours of sleep for this day",
+            "screen": "chat",
+            "underlying_screen": "cycle",
+            "cycle_panel": "diary",
+            "cycle_day": "2026-09-01",
+            "speak": "false",
+        },
+    )
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert next(event["action"]["draft"] for event in events if event["type"] == "ui") == {"sleep_hours": 7}
+    context = json.loads(api.c.groq.payloads[-1]["messages"][0]["content"].rsplit("\n", 1)[-1])
+    assert context["cycle_selected_day"] == "2026-09-01"
+    assert context["cycle_selected_day_entry"]["pain"] == 4
+    assert "note" not in context["cycle_selected_day_entry"]
+    assert api.client.get("/v1/cycle/days", headers=owner).json() == [saved.json()]
+
+
+def test_period_dates_validate_and_updates_preserve_previous_fields(api):
+    headers = api.login()
+    path = "/v1/periods"
+    assert (
+        api.client.post(path, headers=headers, json={"start_date": "2026-09-03", "end_date": "2026-09-01"}).status_code
+        == 422
+    )
+    assert (
+        api.client.post(path, headers=headers, json={"start_date": "2026-09-01", "end_date": "2026-09-04"}).status_code
+        == 200
+    )
+    assert api.client.post(path, headers=headers, json={"start_date": "2026-09-01", "pain": 0}).status_code == 200
+    (period,) = api.client.get("/v1/home", headers=headers).json()["periods"]
+    assert period["end_date"] == "2026-09-04"
+    assert period["pain"] == 0
+
+
 def test_voice_provider_search_near_me_does_not_invent_city(api):
     api.c.groq.replies.append(reply("Use your location or enter a city to find doctors."))
     events = api.turn(api.login(), text="Find doctors near me")

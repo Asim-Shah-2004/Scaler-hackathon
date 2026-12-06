@@ -1,7 +1,7 @@
 import { read, write } from './storage'
 import { RealtimeSpeech } from './realtimeSpeech'
 import type { AnatomyModel } from './anatomy'
-import type { LessonTopic, AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleSummary, Facility, Home, Measurement, Profile, ProviderDetails, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
+import type { LessonTopic, AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleDay, CycleDayDraft, CyclePanel, CycleSummary, Facility, Home, Measurement, Profile, ProviderDetails, ProviderListing, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const TOKEN_KEY = 'cr.token'
@@ -98,8 +98,10 @@ export const api = {
   changeSlot: (id: string, slot: string) => request<Card>(`/v1/cards/${id}/slot`, json('POST', { slot })),
   stopReminder: (id: string) => request(`/v1/reminders/${id}`, json('DELETE')),
   cancelAppointment: (id: string) => request(`/v1/appointments/${id}`, json('DELETE')),
-  logPeriod: (body: { start_date?: string; flow?: string; pain?: number }) =>
+  logPeriod: (body: { start_date?: string; end_date?: string | null; flow?: string | null; pain?: number | null }) =>
     request<CycleSummary>('/v1/periods', json('POST', body)),
+  cycleDays: () => request<CycleDay[]>('/v1/cycle/days'),
+  saveCycleDay: (day: string, body: CycleDayDraft) => request<CycleDay>(`/v1/cycle/days/${day}`, json('PUT', body)),
   facilities: (specialty?: string) =>
     request<Facility[]>(`/v1/facilities${specialty ? `?specialty=${specialty}` : ''}`),
   tasks: () => request<{ tasks: Task[]; stats: Record<string, number> }>('/v1/coordinator/tasks'),
@@ -145,7 +147,7 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
@@ -157,6 +159,8 @@ export async function* streamTurn(
   if (input.workspacePanel) form.append('workspace_panel', input.workspacePanel)
   if (input.anatomyTopic) form.append('anatomy_topic', input.anatomyTopic)
   if (input.anatomyModel) form.append('anatomy_model', input.anatomyModel)
+  if (input.cyclePanel) form.append('cycle_panel', input.cyclePanel)
+  if (input.cycleDay) form.append('cycle_day', input.cycleDay)
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)
   if (input.text) form.append('text', input.text)
   const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: headers(), signal })

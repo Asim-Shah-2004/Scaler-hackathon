@@ -1,165 +1,334 @@
-import { TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleHelp, CirclePlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PageHead, TopBar } from '../components/TopBar'
+import { Tour } from '../components/Tour'
 import { api } from '../lib/api'
 import { locale, todayIso, when } from '../lib/format'
-import { fmt } from '../lib/i18n'
+import { guides, pageSteps } from '../lib/guides'
+import { read, write } from '../lib/storage'
+import type { CycleDay, CycleDayDraft, CyclePanel, Period, UiAction } from '../lib/types'
 import { useApp } from '../state'
+import '../styles/cycle.css'
+
+export type CycleRequest = Extract<UiAction, { type: 'open_period_log' | 'open_cycle_view' }>
 
 const FLOWS = ['light', 'medium', 'heavy'] as const
+const PANELS = ['calendar', 'diary', 'patterns'] as const
+const MOODS = ['calm', 'low', 'anxious', 'irritable', 'happy'] as const
+const TEST_RESULTS = ['negative', 'positive', 'unclear'] as const
+const CHART_METRICS = ['pain', 'sleep_hours', 'energy', 'weight_kg', 'temperature_c', 'water_ml'] as const
+const EMPTY: CycleDayDraft = {
+  symptoms: [], mood: null, energy: null, sleep_hours: null, pain: null, flow: null,
+  temperature_c: null, weight_kg: null, water_ml: null, note: '', activity: '', medication: '',
+  cervical_observation: '', ovulation_test: null, pregnancy_test: null,
+}
+const dayDate = (day: string) => new Date(`${day}T12:00:00Z`)
+const iso = (day: Date) => day.toISOString().slice(0, 10)
 
-function Strip({ last, average }: { last?: string; average: number }) {
-  const { language } = useApp()
-  const today = new Date(todayIso())
-  const start = last ? new Date(last) : today
-  const days = Array.from({ length: 14 }, (_, i) => new Date(today.getTime() + (i - 3) * 86400000))
-  return (
-    <div className="chips scroll" style={{ marginTop: 18 }}>
-      {days.map((day) => {
-        const offset = Math.round((day.getTime() - start.getTime()) / 86400000)
-        const position = ((offset % average) + average) % average
-        const period = position < 5
-        const fertile = position >= average - 16 && position <= average - 12
-        const isToday = day.getTime() === today.getTime()
-        return (
-          <div
-            key={day.toISOString()}
-            style={{
-              display: 'grid',
-              justifyItems: 'center',
-              gap: 4,
-              minWidth: 46,
-              padding: '10px 0',
-              borderRadius: 16,
-              background: isToday ? 'var(--forest)' : 'var(--surface)',
-              color: isToday ? '#fff' : 'var(--ink)',
-            }}
-          >
-            <span className="tiny" style={{ color: 'inherit', opacity: 0.7 }}>
-              {day.toLocaleDateString(locale(language), { weekday: 'narrow' })}
-            </span>
-            <b>{day.getDate()}</b>
-            <span style={{ width: 7, height: 7, borderRadius: 4, background: period ? 'var(--clay)' : fertile ? 'var(--leaf)' : 'transparent' }} />
-          </div>
-        )
-      })}
-    </div>
-  )
+function shiftMonth(day: string, direction: number) {
+  const month = dayDate(day)
+  month.setUTCDate(1)
+  month.setUTCMonth(month.getUTCMonth() + direction)
+  return iso(month)
 }
 
-export function Cycle({ logRequest, onLogShown }: { logRequest: number; onLogShown: () => void }) {
-  const { t, home, language, refresh, toast, open } = useApp()
-  const [flow, setFlow] = useState<(typeof FLOWS)[number]>('medium')
-  const [pain, setPain] = useState(3)
-  const [date, setDate] = useState(todayIso())
-  const log = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!logRequest || !log.current) return
-    log.current.focus({ preventScroll: true })
-    log.current.scrollIntoView({ block: 'start' })
-    onLogShown()
-  }, [logRequest, onLogShown])
-  const cycle = home?.cycle
-  const flowLabel = { light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
+function monthDays(month: string, startsMonday: boolean) {
+  const first = dayDate(shiftMonth(month, 0))
+  first.setUTCDate(1 - ((first.getUTCDay() + (startsMonday ? 6 : 0)) % 7))
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(first)
+    day.setUTCDate(day.getUTCDate() + index)
+    return iso(day)
+  })
+}
 
-  const save = async () => {
-    await api.logPeriod({ start_date: date, flow, pain })
-    await refresh()
-    toast(t.saved)
+export function Cycle({ requested, onRequestShown }: { requested: CycleRequest | null; onRequestShown: () => void }) {
+  const { t, home, language, refresh, toast, setCycleView } = useApp()
+  const today = todayIso()
+  const [day, setDay] = useState(today)
+  const [month, setMonth] = useState(() => shiftMonth(today, 0))
+  const [panel, setPanel] = useState<CyclePanel>('calendar')
+  const [tour, setTour] = useState(false)
+  const [showFertility, setShowFertility] = useState(() => read('cr.cycle.fertility', true))
+  const [startsMonday, setStartsMonday] = useState(() => read('cr.cycle.monday', true))
+  const [metric, setMetric] = useState<(typeof CHART_METRICS)[number]>('pain')
+  const [voiceDraft, setVoiceDraft] = useState<{ day: string; values: Partial<CycleDayDraft> } | null>(null)
+  const [entries, setEntries] = useState<CycleDay[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [periodStart, setPeriodStart] = useState(today)
+  const [periodEnd, setPeriodEnd] = useState('')
+  const [periodFlow, setPeriodFlow] = useState<(typeof FLOWS)[number] | null>(null)
+  const [periodPain, setPeriodPain] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  const log = useRef<HTMLHeadingElement>(null)
+  const cycle = home?.cycle
+  const fertility = showFertility && !home?.profile.pregnant && cycle && cycle.logged >= 3 && !cycle.irregular ? cycle.fertile_window : undefined
+  const forecastDate = home?.profile.pregnant ? undefined : cycle?.next_start
+  const periods = home?.periods ?? []
+  const dateLocale = locale(language)
+  const flowLabels = { light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
+  const labels = { calendar: t.cycleCalendar, diary: t.cycleDiary, patterns: t.cyclePatterns }
+  const dayEntry = entries.find(entry => entry.day === day)
+  const selectedPeriod = periods.find(period => day >= period.start_date && day <= (period.end_date ?? period.start_date))
+  const days = monthDays(month, startsMonday)
+  const recent = [...entries].sort((a, b) => b.day.localeCompare(a.day))
+  const graph = recent.flatMap(entry => entry[metric] == null ? [] : [{ day: entry.day, value: entry[metric] }]).slice(0, 7)
+  const metricLabel = { pain: t.pain, sleep_hours: t.cycleSleep, energy: t.cycleEnergy, weight_kg: t.cycleWeight, temperature_c: t.cycleTemperature, water_ml: t.cycleWater }
+  const graphMax = Math.max(1, ...graph.map(point => point.value))
+
+  useEffect(() => {
+    let current = true
+    api.cycleDays().then(list => { if (current) setEntries(list) })
+      .catch(() => { if (current) setFailed(true) })
+      .finally(() => { if (current) setLoaded(true) })
+    return () => { current = false }
+  }, [])
+
+  useEffect(() => { setCycleView(panel, day) }, [panel, day, setCycleView])
+  useEffect(() => () => setCycleView(), [setCycleView])
+
+  useEffect(() => {
+    if (!requested) return
+    if (requested.type === 'open_period_log') {
+      setPanel('calendar')
+      setPeriodStart(day > today ? today : day)
+      setPeriodEnd('')
+      setPeriodFlow(null)
+      setPeriodPain(null)
+      setEditing(true)
+    } else {
+      setPanel(requested.draft ? 'diary' : requested.panel)
+      if (requested.month) {
+        const movement = requested.month === 'next' ? 1 : -1
+        moveMonth(movement)
+      }
+      if (requested.day && requested.day.length === 10 && !Number.isNaN(dayDate(requested.day).getTime())) {
+        setDay(requested.day)
+        setMonth(shiftMonth(requested.day, 0))
+      }
+      if (requested.draft) setVoiceDraft({ day: requested.day ?? day, values: requested.draft })
+    }
+    onRequestShown()
+  }, [requested, onRequestShown, day, today, month])
+
+  useEffect(() => {
+    if (editing && panel === 'calendar') {
+      log.current?.focus({ preventScroll: true })
+      log.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [editing, panel])
+
+  function pick(date: string) {
+    setDay(date)
+    setMonth(shiftMonth(date, 0))
+    setEditing(false)
+  }
+
+  function moveMonth(direction: number) {
+    pick(shiftMonth(month, direction))
+  }
+
+  function openPeriod(period?: Period) {
+    setEditing(true)
+    setPeriodStart(period?.start_date ?? (day > today ? today : day))
+    setPeriodEnd(period?.end_date ?? '')
+    setPeriodFlow(FLOWS.find(flow => flow === period?.flow) ?? null)
+    setPeriodPain(period?.pain ?? null)
+  }
+
+  async function savePeriod() {
+    setSaving(true)
+    try {
+      await api.logPeriod({ start_date: periodStart, end_date: periodEnd || null, flow: periodFlow, pain: periodPain })
+      await refresh()
+      pick(periodStart)
+      toast(t.saved)
+    } catch {
+      toast(t.networkProblem)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className="page">
+    <div className="page cycle-page">
       <TopBar />
       <PageHead eyebrow={t.toolCycle} title={t.cycleTitle} />
-      <div className="card meadow private" style={{ padding: 20 }}>
-        {cycle && cycle.status !== 'empty' ? (
-          <>
-            <div className="row" style={{ alignItems: 'flex-end' }}>
-              <div className="grow">
-                {(cycle.days_until_next ?? 0) < 0 ? (
-                  <div className="subtitle">{fmt(t.periodLate, { n: -(cycle.days_until_next ?? 0) })}</div>
-                ) : (
-                  <>
-                    <div style={{ fontSize: 46, fontWeight: 700, lineHeight: 1 }}>{cycle.days_until_next ?? 0}</div>
-                    <div className="small">{t.daysLeft}</div>
-                  </>
-                )}
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div className="strong">{when(cycle.next_start, language)}</div>
-                {cycle.cycle_day && <div className="tiny">{fmt(t.dayOf, { n: cycle.cycle_day })}</div>}
-              </div>
-            </div>
-            <Strip last={cycle.last_start} average={cycle.average_cycle_days ?? 28} />
-            <div className="row tiny" style={{ marginTop: 14, gap: 14 }}>
-              <span className="row" style={{ gap: 6 }}>
-                <i className="dot" style={{ background: 'var(--clay)' }} /> {t.periodLegend}
-              </span>
-              <span className="row" style={{ gap: 6 }}>
-                <i className="dot" style={{ background: 'var(--leaf)' }} /> {t.fertileLegend}
-              </span>
-              <span>{fmt(t.average, { n: cycle.average_cycle_days ?? 28 })}</span>
-            </div>
-          </>
-        ) : (
-          <div className="body">{t.logPeriodHint}</div>
-        )}
+      <button type="button" className="icon-btn cycle-help" aria-label={t.cycleTour} onClick={() => { setPanel('calendar'); setTour(true) }}><CircleHelp size={21} /></button>
+      <div className="cycle-tabs" data-tour="cycle-tabs" role="group" aria-label={t.toolCycle}>
+        {PANELS.map(item => <button type="button" key={item} aria-pressed={panel === item} onClick={() => setPanel(item)}>{labels[item]}</button>)}
       </div>
-      {cycle?.irregular && (
-        <div className="card sand row" style={{ marginTop: 12, alignItems: 'flex-start' }}>
-          <TriangleAlert size={20} color="var(--clay)" />
-          <div className="grow">
-            <div className="small strong">{t.irregular}</div>
-            <button className="link" style={{ marginTop: 8 }} onClick={() => open({ kind: 'voice', seed: t.irregularPrompt })}>
-              {t.talkAboutIt}
-            </button>
+      {panel === 'calendar' && <>
+        <section className="cycle-calendar private" aria-label={t.cycleCalendar} data-tour="cycle-calendar">
+          <div className="row cycle-month">
+            <button type="button" className="icon-btn" aria-label={t.cyclePreviousMonth} onClick={() => moveMonth(-1)}><ChevronLeft /></button>
+            <h2>{dayDate(month).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
+            <button type="button" className="icon-btn" aria-label={t.cycleNextMonth} onClick={() => moveMonth(1)}><ChevronRight /></button>
           </div>
-        </div>
-      )}
-      <div className="section" data-tour="cycle-log">
-        <h2 ref={log} tabIndex={-1} className="eyebrow" style={{ margin: '0 0 10px', scrollMarginTop: 16 }}>{t.logPeriod}</h2>
-        <div className="card stack" style={{ gap: 16 }}>
-          <label className="row">
-            <span className="grow strong">{t.startDate}</span>
-            <input type="date" value={date} max={todayIso()} onChange={(event) => setDate(event.target.value)} />
-          </label>
-          <div>
-            <div className="small" style={{ marginBottom: 8 }}>{t.flow}</div>
-            <div className="chips">
-              {FLOWS.map((key) => (
-                <button key={key} className={`chip ${flow === key ? 'on' : ''}`} onClick={() => setFlow(key)}>
-                  {flowLabel[key]}
-                </button>
-              ))}
+          <div className="cycle-grid">
+            {days.slice(0, 7).map(date => <span className="cycle-weekday" key={date}>{dayDate(date).toLocaleDateString(dateLocale, { weekday: 'short', timeZone: 'UTC' })}</span>)}
+            {days.map(date => {
+              const period = periods.find(item => date >= item.start_date && date <= (item.end_date ?? item.start_date))
+              const tracked = entries.some(entry => entry.day === date)
+              const forecast = !period && date === forecastDate && date >= today
+              const fertile = Boolean(fertility && date >= today && date >= fertility[0] && date <= fertility[1])
+              const indicator = [period && t.periodLegend, forecast && t.cycleEstimate, fertile && t.cycleFertilityEstimate, tracked && t.cycleDiary].filter(Boolean).join(', ')
+              return <button
+                type="button" key={date} aria-pressed={date === day} aria-current={date === today ? 'date' : undefined}
+                aria-label={[dayDate(date).toLocaleDateString(dateLocale, { dateStyle: 'full', timeZone: 'UTC' }), indicator].filter(Boolean).join(', ')}
+                data-outside={date.slice(0, 7) !== month.slice(0, 7)} data-period={Boolean(period)}
+                data-forecast={forecast} data-diary={tracked} data-fertile={fertile} onClick={() => pick(date)}>
+                {dayDate(date).toLocaleDateString(dateLocale, { day: 'numeric', timeZone: 'UTC' })}
+              </button>
+            })}
+          </div>
+          <div className="cycle-legend">
+            <span><i data-key="period" />{t.periodLegend}</span>
+            <span><i data-key="forecast" />{t.cycleEstimate}</span>
+            <span><i data-key="diary" />{t.cycleDiary}</span>
+            {fertility && <span><i data-key="fertility" />{t.cycleFertilityEstimate}</span>}
+          </div>
+          <label className="cycle-toggle"><input type="checkbox" checked={showFertility} onChange={event => {
+            setShowFertility(event.target.checked)
+            write('cr.cycle.fertility', event.target.checked)
+          }} /> {t.cycleShowFertility}</label>
+          {fertility && <p className="tiny">{t.cycleFertilityCaution}</p>}
+          <label className="cycle-toggle"><input type="checkbox" checked={startsMonday} onChange={event => {
+            setStartsMonday(event.target.checked)
+            write('cr.cycle.monday', event.target.checked)
+          }} /> {t.cycleStartMonday}</label>
+        </section>
+        <section className="cycle-selected private">
+          <div className="row">
+            <div className="grow"><h2>{when(day, language)}</h2>
+              {selectedPeriod && <small>{t.periodLegend}</small>}
+              {forecastDate === day && !selectedPeriod && <small>{t.cycleEstimate}</small>}
             </div>
+            <button type="button" className="btn sm soft" onClick={() => pick(today)}>{t.cycleToday}</button>
           </div>
-          <label className="stack" style={{ gap: 6 }}>
-            <span className="small">
-              {t.pain} {pain}/10
-            </span>
-            <input type="range" min={0} max={10} value={pain} onChange={(event) => setPain(Number(event.target.value))} style={{ accentColor: 'var(--sage)' }} />
-          </label>
-          <button className="btn block" onClick={save}>
-            {t.save}
-          </button>
+          {day <= today && <div className="cycle-actions">
+            <button type="button" className="btn sm ghost" onClick={() => setPanel('diary')}>{dayEntry ? t.edit : t.cycleDiary}</button>
+            <button type="button" className="btn sm" data-tour="cycle-log-button" onClick={() => openPeriod(selectedPeriod)}><CirclePlus size={16} />{selectedPeriod ? t.edit : t.logPeriod}</button>
+          </div>}
+        </section>
+        {editing && <section className="cycle-selected private" data-tour="cycle-log">
+          <h2 ref={log} tabIndex={-1}>{t.logPeriod}</h2>
+          <label>{t.startDate}<input type="date" value={periodStart} max={today} disabled={Boolean(periods.find(period => period.start_date === periodStart && period.id === selectedPeriod?.id))} onChange={event => setPeriodStart(event.target.value)} /></label>
+          <label>{t.cycleEndDate}<input type="date" value={periodEnd} min={periodStart} max={today} onChange={event => setPeriodEnd(event.target.value)} /></label>
+          <label>{t.flow}<select value={periodFlow ?? ''} onChange={event => setPeriodFlow(FLOWS.find(flow => flow === event.target.value) ?? null)}>
+            <option value="">—</option>{FLOWS.map(flow => <option value={flow} key={flow}>{flowLabels[flow]}</option>)}
+          </select></label>
+          <label>{t.pain}<input type="number" min="0" max="10" value={periodPain ?? ''} onChange={event => setPeriodPain(event.target.value === '' ? null : Number(event.target.value))} /></label>
+          <button type="button" className="btn" disabled={saving || !periodStart || Boolean(periodEnd && periodEnd < periodStart)} onClick={() => void savePeriod()}>{t.save}</button>
+        </section>}
+      </>}
+      {panel === 'diary' && <section className="cycle-selected private" aria-label={t.cycleDiary}>
+        <label>{t.cycleDiary}<input type="date" value={day} max={today} onChange={event => { if (event.target.value) pick(event.target.value) }} /></label>
+        {day <= today && loaded && !failed && <CycleDiary key={day} day={day} existing={dayEntry}
+          suggestion={voiceDraft?.day === day ? voiceDraft.values : undefined} showFertility={showFertility}
+          onSaved={entry => { setEntries(current => [...current.filter(item => item.day !== day), entry]); setVoiceDraft(null) }} />}
+        {failed && <p role="alert">{t.networkProblem}</p>}
+      </section>}
+      {panel === 'patterns' && <section className="cycle-selected private" aria-label={t.cyclePatterns}>
+        <h2>{t.cyclePatterns}</h2>
+        {forecastDate && <p>{t.cycleEstimate} · {when(forecastDate, language)}</p>}
+        <div className="cycle-metrics">
+          <div><strong>{cycle?.logged ?? 0}</strong>{t.periodLegend}</div>
+          {cycle?.average_cycle_days && <div><strong>{cycle.average_cycle_days}</strong>{t.cycleAverageLabel}</div>}
+          <div><strong>{entries.length}</strong>{t.cycleDiary}</div>
         </div>
-      </div>
-      {home && home.periods.length > 0 && (
-        <div className="section">
-          <div className="eyebrow" style={{ marginBottom: 10 }}>{t.history}</div>
-          <div className="card" style={{ padding: '4px 18px' }}>
-            {home.periods.map((entry) => (
-              <div key={entry.id} className="list-row">
-                <div className="grow strong">{when(entry.start_date, language)}</div>
-                <span className="small">
-                  {entry.flow ? flowLabel[entry.flow as (typeof FLOWS)[number]] : ''} {entry.pain != null ? `· ${entry.pain}/10` : ''}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        {cycle?.irregular && <p>{t.irregular}</p>}
+        {entries.length > 0 && <div className="cycle-chart" aria-label={t.cyclePatterns}>
+          <label>{t.cyclePatterns}<select value={metric} onChange={event => setMetric(CHART_METRICS.find(key => key === event.target.value) ?? 'pain')}>
+            {CHART_METRICS.map(key => <option key={key} value={key}>{metricLabel[key]}</option>)}
+          </select></label>
+          {graph.length === 0 && <p className="tiny">{t.cycleNoMetric}</p>}
+          {graph.map(entry => <button type="button" key={entry.day} onClick={() => { pick(entry.day); setPanel('diary') }}>
+            <span>{when(entry.day, language)}</span><meter min={0} max={graphMax} value={entry.value} aria-label={metricLabel[metric]} /><strong>{entry.value}</strong>
+          </button>)}
+        </div>}
+        <h3>{t.history}</h3>
+        {periods.map(period => <button type="button" className="cycle-history" key={period.id} onClick={() => { pick(period.start_date); setPanel('calendar') }}>
+          <span>{when(period.start_date, language)}{period.end_date && <> – {when(period.end_date, language)}</>}</span><ChevronRight size={17} />
+        </button>)}
+        {recent.slice(0, 14).map(entry => <button type="button" className="cycle-history" key={entry.day} onClick={() => { pick(entry.day); setPanel('diary') }}>
+          <span>{when(entry.day, language)}{entry.symptoms.length > 0 && <small>{entry.symptoms.join(' · ')}</small>}</span><ChevronRight size={17} />
+        </button>)}
+        {periods.length === 0 && entries.length === 0 && <p>{t.logPeriodHint}</p>}
+      </section>}
+      {tour && <Tour steps={pageSteps(t, 'cycle')} onDone={() => { guides.done('cycle'); setTour(false) }} />}
     </div>
   )
+
+}
+
+function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day: string; existing?: CycleDay; suggestion?: Partial<CycleDayDraft>; showFertility: boolean; onSaved: (entry: CycleDay) => void }) {
+  const { t, toast } = useApp()
+  const [draft, setDraft] = useState<CycleDayDraft>(() => ({ ...EMPTY, ...existing }))
+  const [symptom, setSymptom] = useState('')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (!suggestion) return
+    setDraft(current => ({ ...current, ...suggestion, symptoms: [...new Set([...current.symptoms, ...(suggestion.symptoms ?? [])])].slice(0, 16) }))
+  }, [suggestion])
+  const moods = [t.cycleCalm, t.cycleLow, t.cycleAnxious, t.cycleIrritable, t.cycleHappy]
+  const flow = { none: t.cycleNone, spotting: t.cycleSpotting, light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
+  const resultLabels = [t.cycleNegative, t.cyclePositive, t.cycleUnclear]
+  const numbers = [
+    ['energy', t.cycleEnergy, 1, 5, 1], ['sleep_hours', t.cycleSleep, 0, 24, .1], ['pain', t.pain, 0, 10, 1],
+    ['temperature_c', t.cycleTemperature, 30, 45, .01], ['weight_kg', t.cycleWeight, .01, 500, .01], ['water_ml', t.cycleWater, 0, 30000, 1],
+  ] as const
+
+  function addSymptom() {
+    const label = symptom.trim()
+    if (label && !draft.symptoms.includes(label) && draft.symptoms.length < 16) {
+      setDraft({ ...draft, symptoms: [...draft.symptoms, label] })
+    }
+    setSymptom('')
+  }
+
+  async function save() {
+    setSaving(true)
+    try {
+      const symptoms = [...new Set([...draft.symptoms, symptom.trim()].filter(Boolean))]
+      onSaved(await api.saveCycleDay(day, { ...draft, symptoms }))
+      setDraft(current => ({ ...current, symptoms }))
+      setSymptom('')
+      toast(t.saved)
+    } catch {
+      toast(t.networkProblem)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <form className="cycle-diary" onSubmit={event => { event.preventDefault(); void save() }}>
+    {suggestion && <p className="tiny" role="status">{t.cycleVoiceDraft}</p>}
+    <label>{t.cycleSymptom}<input value={symptom} maxLength={60} onChange={event => setSymptom(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addSymptom() } }} /></label>
+    <button type="button" className="btn sm soft" onClick={addSymptom} disabled={!symptom.trim() || draft.symptoms.length >= 16}>{t.cycleAddSymptom}</button>
+    <div className="cycle-chips">{draft.symptoms.map(label => <button type="button" className="chip on" key={label} onClick={() => setDraft({ ...draft, symptoms: draft.symptoms.filter(item => item !== label) })}>{label} ×</button>)}</div>
+    <div className="cycle-fields">
+      <label>{t.cycleMood}<select value={draft.mood ?? ''} onChange={event => setDraft({ ...draft, mood: MOODS.find(mood => mood === event.target.value) ?? null })}>
+        <option value="">—</option>{MOODS.map((item, index) => <option key={item} value={item}>{moods[index]}</option>)}
+      </select></label>
+      <label>{t.flow}<select value={draft.flow ?? ''} onChange={event => setDraft({ ...draft, flow: (event.target.value || null) as CycleDayDraft['flow'] })}>
+        <option value="">—</option>{Object.entries(flow).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+      </select></label>
+      {numbers.map(([key, label, min, max, step]) => <label key={key}>{label}<input type="number" min={min} max={max} step={step} value={draft[key] ?? ''} onChange={event => setDraft({ ...draft, [key]: event.target.value === '' ? null : Number(event.target.value) })} /></label>)}
+    </div>
+    <label>{t.cycleActivity}<input type="text" value={draft.activity} maxLength={200} onChange={event => setDraft({ ...draft, activity: event.target.value })} /></label>
+    <label>{t.cycleMedicationTaken}<input type="text" value={draft.medication} maxLength={200} onChange={event => setDraft({ ...draft, medication: event.target.value })} /></label>
+    {showFertility && <>
+      <label>{t.cycleCervical}<input type="text" value={draft.cervical_observation} maxLength={200} onChange={event => setDraft({ ...draft, cervical_observation: event.target.value })} /></label>
+      <div className="cycle-fields">{([['ovulation_test', t.cycleOvulationTest], ['pregnancy_test', t.cyclePregnancyTest]] as const).map(([key, label]) =>
+        <label key={key}>{label}<select value={draft[key] ?? ''} onChange={event => setDraft({ ...draft, [key]: TEST_RESULTS.find(value => value === event.target.value) ?? null })}>
+          <option value="">—</option>{TEST_RESULTS.map((value, index) => <option key={value} value={value}>{resultLabels[index]}</option>)}
+        </select></label>,
+      )}</div>
+    </>}
+    <label>{t.cycleNote}<textarea rows={3} maxLength={1000} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} /></label>
+    <button type="submit" className="btn" disabled={saving || Boolean(symptom.trim() && draft.symptoms.length >= 16)}>{t.save}</button>
+  </form>
 }

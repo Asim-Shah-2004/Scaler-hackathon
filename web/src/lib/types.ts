@@ -97,9 +97,32 @@ export interface Reminder {
 export interface Period {
   id: string
   start_date: string
+  end_date?: string | null
   flow?: string | null
   pain?: number | null
 }
+
+export type CyclePanel = 'calendar' | 'diary' | 'patterns'
+
+export interface CycleDayDraft {
+  symptoms: string[]
+  mood: 'calm' | 'low' | 'anxious' | 'irritable' | 'happy' | null
+  energy: number | null
+  sleep_hours: number | null
+  pain: number | null
+  flow: 'none' | 'spotting' | 'light' | 'medium' | 'heavy' | null
+  temperature_c: number | null
+  weight_kg: number | null
+  water_ml: number | null
+  activity: string
+  medication: string
+  cervical_observation: string
+  ovulation_test: 'negative' | 'positive' | 'unclear' | null
+  pregnancy_test: 'negative' | 'positive' | 'unclear' | null
+  note: string
+}
+
+export interface CycleDay extends CycleDayDraft { day: string }
 
 export interface CycleSummary {
   logged: number
@@ -216,6 +239,7 @@ export type ProviderDetails = { phone: string | null; website: string | null; ho
 export type UiAction =
   | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' }
   | { type: 'open_period_log' }
+  | { type: 'open_cycle_view'; panel: CyclePanel; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }
   | { type: 'edit_body_map'; operation: BodyEdit }
   | { type: 'open_document_review' }

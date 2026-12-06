@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import date
 from typing import Annotated
 
 import orjson
@@ -7,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent import prompt
-from app.agent.actions import AnatomyModel, BodyRegion, LessonTopic, WorkspacePanel
+from app.agent.actions import AnatomyModel, BodyRegion, CyclePanel, LessonTopic, WorkspacePanel
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
@@ -39,6 +40,8 @@ async def turn(
     workspace_panel: Annotated[WorkspacePanel | None, Form()] = None,
     anatomy_topic: Annotated[LessonTopic | None, Form()] = None,
     anatomy_model: Annotated[AnatomyModel | None, Form()] = None,
+    cycle_panel: Annotated[CyclePanel | None, Form()] = None,
+    cycle_day: Annotated[date | None, Form()] = None,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -59,6 +62,8 @@ async def turn(
         workspace_panel=workspace_panel,
         anatomy_topic=anatomy_topic,
         anatomy_model=anatomy_model,
+        cycle_panel=cycle_panel,
+        cycle_day=cycle_day.isoformat() if cycle_day else None,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),

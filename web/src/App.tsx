@@ -18,7 +18,7 @@ import { CareTeam } from './screens/CareTeam'
 import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
 import { Coordinator } from './screens/Coordinator'
-import { Cycle } from './screens/Cycle'
+import { Cycle, type CycleRequest } from './screens/Cycle'
 import { Home } from './screens/Home'
 import { Language } from './screens/Language'
 import { Login } from './screens/Login'
@@ -63,8 +63,8 @@ function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void })
 }
 
 function PatientApp() {
-  const [periodLogRequest, setPeriodLogRequest] = useState(0)
-  const periodLogShown = useCallback(() => setPeriodLogRequest(0), [])
+  const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null)
+  const cycleRequestShown = useCallback(() => setCycleRequest(null), [])
   const { profile, route, overlay, go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel } = useApp()
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
@@ -129,10 +129,10 @@ function PatientApp() {
           open(null)
         }
       }
-      if (action.type === 'open_period_log') {
+      if (action.type === 'open_period_log' || action.type === 'open_cycle_view') {
         go('cycle')
         open(null)
-        setPeriodLogRequest(request => request + 1)
+        setCycleRequest(action)
       }
       if (action.type === 'set_language') setLanguage(action.language)
       if (action.type === 'set_discreet') refresh().catch(() => undefined)
@@ -170,7 +170,7 @@ function PatientApp() {
       }} />}
       {route === 'visits' && <Visits />}
       {route === 'reminders' && <Reminders />}
-      {route === 'cycle' && <Cycle logRequest={periodLogRequest} onLogShown={periodLogShown} />}
+      {route === 'cycle' && <Cycle requested={cycleRequest} onRequestShown={cycleRequestShown} />}
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics />}
       {route === 'profile' && <Profile onTour={startTour} />}

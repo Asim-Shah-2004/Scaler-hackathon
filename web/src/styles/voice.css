@@ -475,22 +475,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  width: min(440px, calc(100% - 24px));
-  padding: 8px 8px 8px 6px;
-  border: 1px solid var(--line);
+  width: min(390px, calc(100% - 24px));
+  padding: 7px 9px 7px 16px;
+  border: 1px solid var(--forest);
   border-radius: 28px;
-  background: var(--surface);
+  background: #273c2d;
   box-shadow: 0 18px 40px -18px rgba(20, 30, 20, 0.5);
   transform: translateX(-50%);
   animation: enter 0.25s ease-out;
-}
-
-.mini-orb {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  flex: none;
 }
 
 .mini-text {
@@ -507,7 +499,9 @@
   gap: 6px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--forest);
+  color: #f5f7f2;
+  text-transform: uppercase;
+  letter-spacing: .05em;
 }
 
 .mini-caption {
@@ -515,14 +509,39 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13.5px;
-  color: var(--ink);
+  color: #e3eddf;
 }
 
 .round.mini-btn {
   width: 38px;
   height: 38px;
   flex: none;
+  background: #455a4a;
+  color: white;
 }
+
+.round.mini-btn.sage { background: #52734d; }
+
+.mini-wave { display: flex; align-items: center; gap: 3px; flex: none; }
+.mini-wave i { width: 3px; border-radius: 3px; background: #a4bb9c; transition: height .12s; }
+
+.mini-end {
+  inline-size: max-content;
+  max-inline-size: 115px;
+  min-block-size: 38px;
+  border-radius: 20px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #f3c4ac;
+  color: #452819;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mini-end svg { flex: none; }
+.mini-end span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .page:has(~ .mini-voice),
 .content:has(~ .mini-voice) .page {
@@ -534,7 +553,7 @@
     left: auto;
     right: 28px;
     bottom: 28px;
-    width: 420px;
+    width: 390px;
     transform: none;
   }
 }

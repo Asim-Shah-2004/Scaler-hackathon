@@ -187,6 +187,8 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
             workspacePanel: view?.route === 'workspace' ? view.workspacePanel : undefined,
             anatomyTopic: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyTopic : undefined,
             anatomyModel: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyModel : undefined,
+            cyclePanel: view?.route === 'cycle' ? view.cyclePanel : undefined,
+            cycleDay: view?.route === 'cycle' ? view.cycleDay : undefined,
           },
           controller.signal,
         )) {
@@ -195,7 +197,7 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
           if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
           if (event.type === 'text') spoke = true
           if (event.type === 'done' || event.type === 'error') ended = true
-          if (event.type === 'ui' && ['navigate', 'open_period_log', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details'].includes(event.action.type)) {
+          if (event.type === 'ui' && ['navigate', 'open_period_log', 'open_cycle_view', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details'].includes(event.action.type)) {
             if (getCurrentView?.().revision !== viewRevision) continue
             handle(event, assistantId, started)
             viewRevision = getCurrentView?.().revision

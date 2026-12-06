@@ -1,6 +1,8 @@
 import re
+from datetime import timedelta
 
 from app.agent import actions as act
+from app.core.clock import today
 from app.voice.languages import LANGUAGES
 
 VERBS = (
@@ -32,6 +34,8 @@ LOG_REFERENCE = re.compile(r"\b(?:log|entry|record)(?:\s+(?:a new one|one|it))?\
 def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
     if not LOG_GUIDE.search(text):
         return False
+    if re.search(r"\b(?:daily log|diary|journal)\b|डायरी", text, re.I):
+        return False
     if not (LOG.search(text) or LOG_TARGET.search(text)):
         return False
     if _screen(text) and not PERIOD.search(text):
@@ -42,6 +46,26 @@ def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
         or screen == "cycle"
         or (refers_to_offer and PERIOD.search(last_reply) and LOG.search(last_reply))
     )
+
+
+def cycle_action(text: str, on_cycle: bool) -> act.OpenCycleView | None:
+    words = text.strip().lower().rstrip(".?!।")
+    if on_cycle:
+        if words in {"next month", "previous month", "last month", "अगला महीना", "पिछला महीना"}:
+            direction = "next" if words in {"next month", "अगला महीना"} else "previous"
+            return act.OpenCycleView(type="open_cycle_view", month=direction)
+        if words in {"today", "show today", "yesterday", "show yesterday", "आज", "बीता कल"}:
+            day = today() - timedelta(days=int(words in {"yesterday", "show yesterday", "बीता कल"}))
+            return act.OpenCycleView(type="open_cycle_view", day=day.isoformat())
+    if not VERB.search(text) or not (on_cycle or PERIOD.search(text)):
+        return None
+    if re.search(r"\b(?:diary|journal|daily log)\b|डायरी", text, re.I):
+        return act.OpenCycleView(type="open_cycle_view", panel="diary")
+    if re.search(r"\b(?:patterns|stats|insights|cycle history)\b|आंकड़े|पैटर्न", text, re.I):
+        return act.OpenCycleView(type="open_cycle_view", panel="patterns")
+    if re.search(r"\bcalendar\b|कैलेंडर", text, re.I):
+        return act.OpenCycleView(type="open_cycle_view")
+    return None
 
 
 LANGUAGE_NAMES: dict[str, str] = {

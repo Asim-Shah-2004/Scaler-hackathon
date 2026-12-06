@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, ArrowRight, BookOpen, CircleHelp, Eraser, Globe, Hand, Mic, Pencil, PhoneOff,
+  ArrowLeft, ArrowRight, BookOpen, CircleHelp, Eraser, Globe, Hand, Pencil,
   RotateCw, Scan, Trash2, Undo2, Volume2, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,7 +16,7 @@ export type LessonRequest = { topic?: LessonTopic | null; lessonStep?: AnatomyAc
 
 export function Lessons({ request }: { request: LessonRequest | null }) {
   const { t, config, setAnatomyView, route } = useApp()
-  const { convo, active, begin, end } = useVoiceSession()
+  const { convo, active } = useVoiceSession()
   const [topic, setTopic] = useState<LessonTopic | null>(request?.topic ?? null)
   const [stage, setStage] = useState<'answer' | 'model' | 'finish'>('answer')
   const [viewIndex, setViewIndex] = useState(0)
@@ -181,8 +181,7 @@ export function Lessons({ request }: { request: LessonRequest | null }) {
           setAction({ kind: 'mark', focus: model === 'overview' ? (topic === 'fibroids' ? 'uterus' : 'bladder') : undefined })
           if (config?.voice.tts && convo.phase === 'idle') void convo.speakText(t[lesson.inspect])
         }}>{t.anatomyHighlight}</button>
-        <button className="round sage" type="button" aria-label={t.askSakhi} onClick={() => { begin(); convo.tap() }}><Mic size={21} /></button>
-        {active && <button className="round clay" type="button" aria-label={t.endConversation} onClick={end}><PhoneOff size={21} /></button>}
+        <MiniVoice inline compact />
       </div>
       <div className="workspace-actions anatomy-live-links">
         <button className="btn sm ghost" type="button" onClick={() => setStage('answer')}><BookOpen size={16} /> {t.anatomyBackAnswer}</button>

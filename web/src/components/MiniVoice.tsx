@@ -1,4 +1,4 @@
-import { Maximize2, Mic, X } from 'lucide-react'
+import { Mic, PhoneOff } from 'lucide-react'
 import { haptic } from '../lib/haptics'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
@@ -39,15 +39,15 @@ export function MiniVoice({ docked = false, inline = false, compact = false }: {
   const caption = convo.phase === 'listening' ? convo.heard : last && 'text' in last ? last.text : ''
   return (
     <div className={`mini-voice ${docked ? 'docked' : ''}${inline ? ' inline-voice' : ''}`} role="region" aria-label={t.voiceEyebrow} aria-live="polite">
-      <button className="mini-orb" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
-        <Orb size={46} level={convo.level} speaking={convo.phase === 'speaking'} />
-      </button>
-      <button className="mini-text" onClick={() => open({ kind: 'voice' })}>
+      <button className="mini-text" aria-label={caption ? `${t.talkTo}. ${caption}` : t.talkTo} onClick={() => open({ kind: 'voice' })}>
         <span className="mini-status">
           <span className={`live-dot ${convo.phase === 'listening' ? 'on' : ''}`} /> {status}
         </span>
         {caption && <span className="mini-caption">{caption}</span>}
       </button>
+      <span className="mini-wave" aria-hidden="true">
+        {[.48, .88, .6, 1].map((height, index) => <i key={index} style={{ height: `${3 + convo.level * height * 13}px` }} />)}
+      </span>
       <button
         className={`round mini-btn ${convo.phase === 'listening' ? 'sage' : ''}`}
         onClick={convo.tap}
@@ -56,11 +56,8 @@ export function MiniVoice({ docked = false, inline = false, compact = false }: {
       >
         <Mic size={18} />
       </button>
-      <button className="round mini-btn muted" onClick={() => open({ kind: 'voice' })} aria-label={t.talkTo}>
-        <Maximize2 size={16} />
-      </button>
-      <button className="round mini-btn clay" onClick={end} aria-label={t.endConversation}>
-        <X size={18} />
+      <button className="mini-end" onClick={end} aria-label={t.endConversation}>
+        <PhoneOff size={16} /><span>{t.endVoiceShort}</span>
       </button>
     </div>
   )
