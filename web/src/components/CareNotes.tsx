@@ -48,8 +48,14 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [visit, setVisit] = useState('')
   const [attachment, setAttachment] = useState<Blob>()
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
   const draft = useNoteDraft(kind, onSaved)
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo) }, [photo])
+  useEffect(() => {
+    if (stage !== 'review') return
+    reviewHeading.current?.focus({ preventScroll: true })
+    reviewHeading.current?.scrollIntoView({ block: 'nearest' })
+  }, [stage])
 
   const read = async (file: File) => {
     setPhoto(URL.createObjectURL(file))
@@ -83,6 +89,11 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
 
   return (
     <section className="document-studio">
+      <ol className="document-steps" aria-label={t.documentStepsTitle}>
+        <li aria-current={!photo ? 'step' : undefined}>{t.documentStepPhoto}</li>
+        <li aria-current={photo && draft.status !== 'saved' ? 'step' : undefined}>{t.documentStepReview}</li>
+        <li aria-current={draft.status === 'saved' ? 'step' : undefined}>{t.documentStepSave}</li>
+      </ol>
       <div className="document-source">
       <label className="btn block nodrag">
         <Camera size={18} /> {t.photoButton}
@@ -109,7 +120,7 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
       </div>
       </div>
       <div className={`document-draft${stage === 'review' ? ' document-ready' : ''}`} aria-busy={reading}>
-      <h2>{t.careReviewText}</h2>
+      <h2 ref={reviewHeading} tabIndex={-1}>{t.careReviewText}</h2>
       {reading && <div className="document-skeleton" aria-hidden><span /><span /><span /></div>}
       <label className="workspace-field nodrag">
         {t.careDocumentType}
@@ -170,21 +181,32 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
 export function CareSummary({ notes, marks }: { notes: CareNote[]; marks: BodyMark[] }) {
   const { t, language, profile, toast } = useApp()
   const [edited, setEdited] = useState<string | null>(null)
+  const [excluded, setExcluded] = useState<string[]>([])
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
   const labels = { prescription: t.carePrescription, report: t.careReport, bill: t.careBill, question: t.careVisitQuestion }
   const lines = [
-    ...marks.map((mark) => ({ time: mark.created_at, text: regionLabel(t, mark.region) })),
-    ...notes.map((note) => ({ time: note.created_at, text: `${labels[note.kind]} — ${note.text}` })),
+    ...marks.map((mark) => ({ id: mark.id, time: mark.created_at, text: regionLabel(t, mark.region) })),
+    ...notes.map((note) => ({ id: note.id, time: note.created_at, text: `${labels[note.kind]} — ${note.text}` })),
   ].sort((a, b) => b.time.localeCompare(a.time))
-  const latest = lines.map((line) => `${date.format(new Date(line.time))} — ${line.text}`).join('\n\n')
+  const latest = lines.filter(line => !excluded.includes(line.id)).map((line) => `${date.format(new Date(line.time))} — ${line.text}`).join('\n\n')
   const value = edited ?? latest
 
   return (
     <section className="workspace-card">
       <h2>{t.careSummary}</h2>
-      {!latest && <p>{t.careSummaryEmpty}</p>}
-      {!!latest && !profile?.discreet && (
+      {!lines.length && <p>{t.careSummaryEmpty}</p>}
+      {!!lines.length && !profile?.discreet && (
         <>
+          <p>{t.summarySharePreview}</p>
+          {edited === null && <details className="summary-items nodrag nowheel">
+            <summary>{t.summaryChooseItems}</summary>
+            {lines.map(line => <label key={line.id}>
+              <input type="checkbox" checked={!excluded.includes(line.id)} onChange={event => {
+                setExcluded(previous => event.target.checked ? previous.filter(id => id !== line.id) : [...previous, line.id])
+              }} />
+              <span>{line.text}</span>
+            </label>)}
+          </details>}
           <label className="workspace-field nodrag nowheel">
             {t.careSummaryEdit}
             <textarea rows={8} value={value} onChange={(event) => setEdited(event.target.value)} />
@@ -195,7 +217,7 @@ export function CareSummary({ notes, marks }: { notes: CareNote[]; marks: BodyMa
           {typeof navigator.share === 'function' && <button className="btn ghost nodrag" disabled={!value.trim()} onClick={() => {
             void navigator.share({ title: t.careSummary, text: value }).catch(() => undefined)
           }}>{t.careSummaryShare}</button>}
-          {edited !== null && <button className="btn ghost nodrag" onClick={() => setEdited(null)}>{t.careSummaryReset}</button>}
+          {(edited !== null || excluded.length > 0) && <button className="btn ghost nodrag" onClick={() => { setEdited(null); setExcluded([]) }}>{t.careSummaryReset}</button>}
         </>
       )}
     </section>

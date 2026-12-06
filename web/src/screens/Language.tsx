@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, Volume2 } from 'lucide-react'
 import { Orb } from '../components/Orb'
 import { api } from '../lib/api'
 import { SpeechPlayer } from '../lib/player'
@@ -17,7 +17,7 @@ export function Language({ onNext }: { onNext: () => void }) {
 
   const choose = (code: string) => {
     setLanguage(code)
-    if (config?.voice.tts) player.playUrl(api.greetingUrl(code)).catch(() => undefined)
+
   }
 
   return (
@@ -45,9 +45,13 @@ export function Language({ onNext }: { onNext: () => void }) {
           )
         })}
       </div>
+      {config?.voice.tts && <button type="button" className="btn ghost sm" onClick={() => {
+        player.reset()
+        void player.playUrl(api.greetingUrl(language)).catch(() => undefined)
+      }}><Volume2 size={17} />{t.hearLanguage}</button>}
       <div className="spacer" />
       <div className="sticky-cta">
-        <button className="btn block" onClick={onNext}>
+        <button className="btn block" onClick={() => { player.reset(); onNext() }}>
           {t.continue}
         </button>
       </div>

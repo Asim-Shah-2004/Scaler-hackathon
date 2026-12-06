@@ -42,7 +42,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
   const locate = () =>
     navigator.geolocation?.getCurrentPosition(
       (pos) => patch({ lat: pos.coords.latitude, lon: pos.coords.longitude }).then(() => toast(t.locationSaved)),
-      () => toast(t.micBlocked),
+      () => toast(t.locationTypeInstead),
       { timeout: 8000 },
     )
 
@@ -68,11 +68,13 @@ export function Profile({ onTour }: { onTour: () => void }) {
         </button>
       </div>
       <div className="card" style={{ marginTop: 14, padding: '4px 18px' }} data-tour="settings">
+        <h2 className="settings-group">{t.language}</h2>
         <Row icon={<Languages size={18} />} title={t.language} body={current?.native} onClick={() => setPicker(true)} />
+        <h2 className="settings-group">{t.settingsPrivacy}</h2>
         <Row
           icon={<ShieldCheck size={18} />}
           title={t.discreet}
-          body={t.discreetBody}
+          body={t.sharedPhoneHint}
           onClick={toggleDiscreet}
           right={<span className={`toggle ${profile?.discreet ? 'on' : ''}`} />}
         />
@@ -80,6 +82,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
         <Row icon={<Compass size={18} />} title={t.takeTour} onClick={onTour} />
       </div>
       <div className="section">
+        <h2 className="settings-group">{t.settingsConnectedApps}</h2>
         <WhatsappConnection />
         <div className="eyebrow" style={{ marginBottom: 10 }}>{t.voiceStatus}</div>
         <div className="card" style={{ padding: '4px 18px' }}>

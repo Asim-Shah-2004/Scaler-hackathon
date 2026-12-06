@@ -8,11 +8,11 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  FileUp,
   HeartHandshake,
   MapPinned,
   PencilLine,
   Scan,
-  Sprout,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -52,7 +52,9 @@ function DayRow({ icon: Icon, children, route }: { icon: LucideIcon; children: R
   )
 }
 
-export function Home({ onExplore }: { onExplore: () => void }) {
+export type FirstTask = 'period' | 'doctor' | 'report' | 'late'
+
+export function Home({ onExplore, onTask }: { onExplore: () => void; onTask: (task: FirstTask) => void }) {
   const { t, home, profile, language, open, go, refresh, toast, toggleDiscreet } = useApp()
   const [reviewing, setReviewing] = useState(false)
   const firstName = profile?.name?.split(' ')[0]
@@ -99,9 +101,18 @@ export function Home({ onExplore }: { onExplore: () => void }) {
 
       <div className="display" style={{ marginTop: 18 }}>
         {firstName ? fmt(t.hello, { name: firstName }) : t.helloAnon}
-        <br />
-        {t.homeHeadline}
       </div>
+      {pending.length > 0 && <button className="home-next" data-tour="prepared" type="button" onClick={() => setReviewing(true)}>
+        <span>{t.nextStepReview}</span><span>{fmt(t.waitingCount, { n: pending.length })}</span><ArrowRight size={17} />
+      </button>}
+      <section className="home-first-tasks" aria-label={t.firstTaskTitle}>
+        <h2>{t.firstTaskTitle}</h2>
+        <div>
+          <button type="button" onClick={() => onTask('period')}><CalendarHeart size={20} />{t.logPeriod}</button>
+          <button type="button" onClick={() => onTask('doctor')}><MapPinned size={20} />{t.firstTaskDoctor}</button>
+          <button type="button" onClick={() => onTask('report')}><FileUp size={20} />{t.firstTaskReport}</button>
+        </div>
+      </section>
 
       <div className="home-grid" style={{ marginTop: 24 }}>
         <div className="stack">
@@ -128,18 +139,7 @@ export function Home({ onExplore }: { onExplore: () => void }) {
             </div>
             <ArrowRight size={20} />
           </button>
-          <div data-tour="prepared">
-            {pending.length > 0 && (
-              <button className="card sand tap row" onClick={() => setReviewing(true)}>
-                <Sprout size={20} color="var(--forest)" />
-                <div className="grow">
-                  <div className="strong">{t.preparedBy}</div>
-                  <div className="small">{fmt(t.waitingCount, { n: pending.length })}</div>
-                </div>
-                <span className="btn sm">{t.review}</span>
-              </button>
-            )}
-          </div>
+
         </div>
 
         <div className="section" data-tour="ahead">
@@ -187,7 +187,6 @@ export function Home({ onExplore }: { onExplore: () => void }) {
           <Tool icon={AlarmClock} title={t.toolReminders} route="reminders" />
           <Tool icon={CalendarHeart} title={t.toolCycle} route="cycle" />
           <Tool icon={HeartHandshake} title={t.toolCareTeam} route="care" />
-          <Tool icon={MapPinned} title={t.toolClinics} route="clinics" />
           <Tool icon={BookOpen} title={t.careResearch} route="workspace" onClick={onExplore} />
           <Tool icon={Scan} title={t.careWorkspace} route="workspace" />
           <Tool icon={UserRound} title={t.toolProfile} route="profile" />
@@ -195,7 +194,7 @@ export function Home({ onExplore }: { onExplore: () => void }) {
       </div>
 
       <Sheet open={reviewing} onClose={() => setReviewing(false)}>
-        <div className="title" style={{ marginBottom: 14 }}>{t.preparedBy}</div>
+        <div className="title" style={{ marginBottom: 14 }}>{t.nextStepReview}</div>
         <div className="stack">
           {pending.map((card) => (
             <ActionCard key={card.id} card={card} onDecide={decide} />

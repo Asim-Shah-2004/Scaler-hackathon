@@ -15,8 +15,6 @@ def summarize(starts: list[str], today: date) -> dict[str, object]:
     spread = pstdev(gaps) if len(gaps) > 1 else 0.0
     last = days[-1]
     upcoming = last + timedelta(days=average)
-    while upcoming < today - timedelta(days=average // 2):
-        upcoming += timedelta(days=average)
     irregular = bool(gaps) and (spread > 7 or average < 21 or average > 35)
     return {
         "logged": len(days),

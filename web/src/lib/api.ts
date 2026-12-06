@@ -97,6 +97,7 @@ export const api = {
     request<Card>(`/v1/cards/${id}/${decision}`, json('POST')),
   changeSlot: (id: string, slot: string) => request<Card>(`/v1/cards/${id}/slot`, json('POST', { slot })),
   stopReminder: (id: string) => request(`/v1/reminders/${id}`, json('DELETE')),
+  addReminder: (body: { title: string; day: string; time: string }) => request('/v1/reminders', json('POST', body)),
   cancelAppointment: (id: string) => request(`/v1/appointments/${id}`, json('DELETE')),
   logPeriod: (body: { start_date?: string; end_date?: string | null; flow?: string | null; pain?: number | null }) =>
     request<CycleSummary>('/v1/periods', json('POST', body)),

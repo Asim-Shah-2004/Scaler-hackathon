@@ -22,7 +22,8 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
   const [expanded, setExpanded] = useState(false)
   const [details, setDetails] = useState<ProviderDetails>()
   const [detailsFailed, setDetailsFailed] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'locating' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'locating' | 'location-denied' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
+  const cityField = useRef<HTMLInputElement>(null)
   const searchJob = useRef<AbortController | null>(null)
   const searchGeneration = useRef(0)
   const spoken = useRef('')
@@ -109,11 +110,15 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
       ({ coords }) => {
         if (generation === searchGeneration.current) void search({ lat: coords.latitude, lon: coords.longitude }, specialty)
       },
-      () => { if (generation === searchGeneration.current) setStatus('error') }, { timeout: 8000 },
+      () => {
+        if (generation !== searchGeneration.current) return
+        setStatus('location-denied')
+        cityField.current?.focus()
+      }, { timeout: 8000 },
     )
   }
 
-  const statusText = status === 'locating' ? t.providerLocating : status === 'searching' ? t.providerSearching
+  const statusText = status === 'location-denied' ? t.locationTypeInstead : status === 'locating' ? t.providerLocating : status === 'searching' ? t.providerSearching
     : status === 'unavailable' ? t.providerUnavailable : status === 'error' ? t.networkProblem
       : status === 'ready' ? results.length ? fmt(t.providerFound, { n: results.length }) : t.providerNoResults : ''
   useEffect(() => {
@@ -124,10 +129,11 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
 
   return (
     <section className="provider-studio">
+      <p className="body">{t.findDoctorIntro}</p>
       <form className="provider-toolbar" onSubmit={event => { event.preventDefault(); void search(city, specialty) }}>
         <label className="workspace-field">
           {t.providerLocation}
-          <input value={city} onChange={event => setCity(event.target.value)} maxLength={75} autoComplete="address-level2" />
+          <input ref={cityField} value={city} onChange={event => setCity(event.target.value)} maxLength={75} autoComplete="address-level2" />
         </label>
         <label className="workspace-field">
           {t.providerSpecialty}

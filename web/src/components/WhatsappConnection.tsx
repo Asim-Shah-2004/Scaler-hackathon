@@ -69,7 +69,7 @@ export function WhatsappConnection() {
         <MessageCircle size={18} /> {status.connected ? t.whatsappDisconnect : t.whatsappConnect}
       </button>
       <div role="status">
-        {failed ? t.networkProblem : status.connected ? t.whatsappConnected : pending ? t.whatsappSendLink : ''}
+        {failed ? t.networkProblem : status.connected ? t.whatsappConnected : pending ? t.whatsappSendLink : t.whatsappConnectSteps}
       </div>
     </div>
   )

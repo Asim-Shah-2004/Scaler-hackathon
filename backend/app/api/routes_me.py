@@ -218,9 +218,19 @@ async def schedule_care_follow_up(note_id: UUID, body: FollowUp, user: UserDep, 
     note = await c.store.get("care_notes", f"{user['id']}:{note_id}")
     if not note:
         raise HTTPException(404, "Care note not found")
+    return await _schedule_reminder(body, user, c, note["id"])
+
+
+@router.post("/reminders", status_code=201)
+async def schedule_reminder(body: FollowUp, user: UserDep, c: ContainerDep) -> dict:
+    return await _schedule_reminder(body, user, c)
+
+
+async def _schedule_reminder(body: FollowUp, user: UserDep, c: ContainerDep, note_id: str | None = None) -> dict:
     if datetime.fromisoformat(f"{body.day}T{body.time}").replace(tzinfo=IST) <= now():
         raise HTTPException(422, "Pick a future date and time")
-    key = stable_hash(f"{note['id']}:{body.day}:{body.time}:{body.title.strip()}", 28)
+    source = note_id or user["id"]
+    key = stable_hash(f"{source}:{body.day}:{body.time}:{body.title.strip()}", 28)
     reminder = {
         "id": f"rem_follow_{key}",
         "user_id": user["id"],
@@ -229,11 +239,16 @@ async def schedule_care_follow_up(note_id: UUID, body: FollowUp, user: UserDep, 
         "title": body.title.strip(),
         "on": body.day.isoformat(),
         "times": [body.time],
-        "care_note_id": note["id"],
         "created_at": iso_now(),
     }
+    if note_id:
+        reminder["care_note_id"] = note_id
     await c.store.create_if_missing("reminders", reminder)
-    return await c.store.get("reminders", reminder["id"]) or reminder
+    saved = await c.store.get("reminders", reminder["id"]) or reminder
+    if not note_id and saved.get("status") == "stopped":
+        await c.store.replace_if_current("reminders", saved, {**saved, "status": "active"})
+        saved = await c.store.get("reminders", reminder["id"]) or reminder
+    return saved
 
 
 @router.post("/providers/search")

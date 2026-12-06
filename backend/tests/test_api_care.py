@@ -64,6 +64,21 @@ def test_voice_navigation_acknowledges_action_when_model_gives_no_speech(api):
     assert events[-1]["type"] == "done"
 
 
+def test_manual_reminder_save_is_idempotent_and_private(api):
+    from datetime import timedelta
+
+    from app.core.clock import today
+
+    owner = api.login()
+    body = {"title": "Bring the report", "day": (today() + timedelta(days=1)).isoformat(), "time": "08:00"}
+    first = api.client.post("/v1/reminders", headers=owner, json=body)
+    assert first.status_code == 201
+    duplicate = api.client.post("/v1/reminders", headers=owner, json=body)
+    assert duplicate.json()["id"] == first.json()["id"]
+    assert len(api.client.get("/v1/home", headers=owner).json()["reminders"]) == 1
+    assert api.client.get("/v1/home", headers=api.login("+919876543211")).json()["reminders"] == []
+
+
 def test_voice_opens_cycle_health_views_without_changing_the_profile(api):
     headers = api.login()
     previous = api.client.get("/v1/me", headers=headers).json()

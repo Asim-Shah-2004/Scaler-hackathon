@@ -40,6 +40,7 @@ interface AppState {
   setProfile: (profile: Profile) => void
   refresh: () => Promise<void>
   go: (route: Route) => void
+  back: () => void
   open: (overlay: Overlay) => void
   close: () => void
   toast: (text: string) => void
@@ -57,7 +58,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState(read('cr.language', 'en-IN'))
   const [route, setRoute] = useState<Route>(linkedRoute)
   const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(window.location.search).get('open') === 'chat' ? { kind: 'chat' } : null)
-  const view = useRef<AppView>({ route, overlay: null, revision: 0 })
+  const view = useRef<AppView>({ route, overlay, revision: 0 })
+  const trail = useRef<{ route: Route; scroll: number }[]>([])
   const [toastText, setToastText] = useState<string | null>(null)
   const toastTimer = useRef(0)
 
@@ -77,11 +79,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     view.current = { ...view.current, cyclePanel, cycleDay, revision: view.current.revision + 1 }
   }, [])
   const go = useCallback((next: Route) => {
-    if (view.current.route !== next) {
-      view.current = { ...view.current, route: next, revision: view.current.revision + 1 }
-    }
+    if (view.current.route === next) return
+    trail.current = [...trail.current.slice(-19), { route: view.current.route, scroll: window.scrollY }]
+    view.current = { ...view.current, route: next, revision: view.current.revision + 1 }
     setRoute(next)
     window.scrollTo(0, 0)
+  }, [])
+  const back = useCallback(() => {
+    const previous = trail.current.pop() ?? { route: 'home' as const, scroll: 0 }
+    view.current = { ...view.current, route: previous.route, revision: view.current.revision + 1 }
+    setRoute(previous.route)
+    requestAnimationFrame(() => {
+      if (view.current.route === previous.route) window.scrollTo(0, previous.scroll)
+    })
   }, [])
   const open = useCallback((next: Overlay) => {
     if (view.current.overlay?.kind !== next?.kind || view.current.overlay?.seed !== next?.seed) {
@@ -110,6 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProfileState(null)
     setHome(null)
     go('home')
+    trail.current = []
     open(null)
     selectBodyRegion()
     selectWorkspacePanel()
@@ -161,6 +172,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setProfile,
       refresh,
       go,
+      back,
       open,
       close: () => {
         open(null)
@@ -190,7 +202,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast(strings(language).signedOut)
       },
     }),
-    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, setAnatomyView, setCycleView, go, open, toastText, setProfile, refresh, toast, clearSession],
+    [config, profile, home, language, route, overlay, getView, selectBodyRegion, selectWorkspacePanel, setAnatomyView, setCycleView, go, back, open, toastText, setProfile, refresh, toast, clearSession],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

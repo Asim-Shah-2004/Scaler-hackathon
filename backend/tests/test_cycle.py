@@ -17,3 +17,10 @@ def test_irregular_cycle_flagged():
 
 def test_empty_history():
     assert cycle.summarize([], date(2026, 1, 1)) == {"logged": 0, "status": "empty"}
+
+
+def test_overdue_period_stays_visible_without_a_new_log():
+    result = cycle.summarize(["2026-08-01", "2026-08-29", "2026-09-26"], date(2026, 12, 1))
+    assert result["last_start"] == "2026-09-26"
+    assert result["next_start"] == "2026-10-24"
+    assert result["days_until_next"] == -38

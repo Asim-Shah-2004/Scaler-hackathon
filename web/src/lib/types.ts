@@ -159,7 +159,7 @@ export interface Home {
   cycle: CycleSummary
   periods: Period[]
   timeline: TimelineEvent[]
-  care: { open_requests: number; in_progress: number; referrals: Referral[] }
+  care: { open_requests: number; in_progress: number; referrals: Referral[]; coordinators?: string[] }
 }
 
 export interface Language {
@@ -206,6 +206,7 @@ export interface Task {
     age?: number | null
     pregnant?: boolean | null
   }
+  assigned_name?: string | null
   notes: { by: string; text: string }[]
 }
 

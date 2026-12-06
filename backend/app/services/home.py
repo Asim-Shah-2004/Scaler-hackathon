@@ -29,6 +29,9 @@ async def snapshot(store: DocumentStore, user: Doc) -> Doc:
         "care": {
             "open_requests": sum(1 for t in user_tasks if t["status"] != "done"),
             "in_progress": sum(1 for t in user_tasks if t["status"] == "in_progress"),
+            "coordinators": sorted(
+                {t["assigned_name"] for t in user_tasks if t["status"] == "in_progress" and t.get("assigned_name")}
+            ),
             "referrals": referrals,
         },
     }

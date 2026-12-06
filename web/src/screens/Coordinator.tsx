@@ -29,6 +29,8 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
   const [patient, setPatient] = useState<(Home & { profile: { phone_full: string } }) | null>(null)
   const [note, setNote] = useState('')
   const [recording, setRecording] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [failed, setFailed] = useState(false)
   const recorder = useRef(new VoiceRecorder())
 
   useEffect(() => {
@@ -38,9 +40,17 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
   }, [task.user_id])
 
   const update = async (patch: { status?: string; note?: string }) => {
-    await api.updateTask(task.id, patch)
-    toast(t.saved)
-    onChange()
+    setChanging(true)
+    setFailed(false)
+    try {
+      await api.updateTask(task.id, patch)
+      toast(t.saved)
+      onChange()
+    } catch {
+      setFailed(true)
+    } finally {
+      setChanging(false)
+    }
   }
 
   const dictate = async () => {
@@ -78,6 +88,7 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
           {taskKind(t, task.kind)} · {priority(t, task.priority)}
         </div>
         <div className="strong" style={{ marginTop: 6 }}>{taskTitle(t, task.title)}</div>
+        <small>{t.careOwner} · {task.assigned_name || t.coordinatorUnassigned}</small>
         {task.detail && task.detail !== task.title && <div className="small">{readable(task.detail, date)}</div>}
       </div>
       {patient && (
@@ -102,6 +113,7 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
           ))}
         </div>
       )}
+      {failed && <p role="alert" className="notice">{t.firstTaskRetry}</p>}
       {task.notes.map((n, i) => (
         <div key={i} className="card sand small">
           <b>{n.by}:</b> {n.text}
@@ -115,17 +127,17 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
       </div>
       <div className="row">
         {task.status === 'open' && (
-          <button className="btn soft grow" onClick={() => update({ status: 'in_progress', note: note || undefined })}>
+          <button className="btn soft grow" disabled={changing} onClick={() => update({ status: 'in_progress', note: note || undefined })}>
             <PlayCircle size={17} /> {t.startTask}
           </button>
         )}
         {note && task.status !== 'open' && (
-          <button className="btn soft grow" onClick={() => update({ note })}>
+          <button className="btn soft grow" disabled={changing} onClick={() => update({ note })}>
             {t.sendNote}
           </button>
         )}
         {task.status !== 'done' && (
-          <button className="btn grow" onClick={() => update({ status: 'done', note: note || undefined })}>
+          <button className="btn grow" disabled={changing} onClick={() => update({ status: 'done', note: note || undefined })}>
             <CheckCheck size={17} /> {t.resolve}
           </button>
         )}
@@ -140,7 +152,8 @@ export function Coordinator() {
   const [filter, setFilter] = useState<Filter>('open')
   const [selected, setSelected] = useState<Task | null>(null)
 
-  const load = useCallback(() => api.tasks().then(setData).catch(() => undefined), [])
+  const [loadFailed, setLoadFailed] = useState(false)
+  const load = useCallback(() => api.tasks().then(result => { setData(result); setLoadFailed(false) }).catch(() => setLoadFailed(true)), [])
   useEffect(() => {
     void load()
     const timer = window.setInterval(load, 15000)
@@ -187,7 +200,9 @@ export function Coordinator() {
         ))}
       </div>
       <div className="stack task-grid" style={{ marginTop: 14, gap: 10 }}>
-        {visible.length === 0 && <div className="empty">{t.nothingHere}</div>}
+        {loadFailed && <div className="notice" role="alert">{t.networkProblem}<button type="button" className="btn sm" onClick={load}>{t.retry}</button></div>}
+        {!data && !loadFailed && <p role="status">{t.statusThinking}</p>}
+        {data && visible.length === 0 && <div className="empty">{t.nothingHere}</div>}
         {visible.map((task) => (
           <button key={task.id} className="card tap row" onClick={() => setSelected(task)}>
             <span style={{ width: 10, height: 10, borderRadius: 5, background: PRIORITY[task.priority], flex: 'none' }} />
@@ -197,7 +212,10 @@ export function Coordinator() {
                 {[patientName(task), task.patient.city, taskKind(t, task.kind), ago(task.created_at, language)].filter(Boolean).join(' · ')}
               </div>
             </div>
-            <span className="pill-tag sand">{label[task.status]}</span>
+            <div className="stack" style={{ gap: 3 }}><span className="pill-tag sand">{label[task.status]}</span>
+              <small>{task.assigned_name || t.coordinatorUnassigned}</small>
+              <small>{task.status === 'open' ? t.coordinatorStartNext : task.status === 'in_progress' ? t.coordinatorFollowUpNext : t.done}</small>
+            </div>
           </button>
         ))}
       </div>

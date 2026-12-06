@@ -8,7 +8,7 @@ import { confirmCode, prewarm, sendCode } from '../lib/phoneAuth'
 import { listenForCode } from '../lib/smsCode'
 import { useApp } from '../state'
 
-function OtpInput({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: () => void }) {
+function OtpInput({ label, value, onChange, onDone }: { label: string; value: string; onChange: (v: string) => void; onDone: () => void }) {
   return (
     <label className="otp">
       {Array.from({ length: 6 }, (_, index) => (
@@ -18,7 +18,7 @@ function OtpInput({ value, onChange, onDone }: { value: string; onChange: (v: st
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
-        aria-label="One-time code"
+        aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
         onKeyDown={(event) => event.key === 'Enter' && value.length === 6 && onDone()}
@@ -28,11 +28,13 @@ function OtpInput({ value, onChange, onDone }: { value: string; onChange: (v: st
 }
 
 export function Login({ onBack }: { onBack: () => void }) {
-  const { t, config, signIn, toast } = useApp()
+  const { t, config, signIn } = useApp()
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
   const [stage, setStage] = useState<'phone' | 'otp'>('phone')
   const [busy, setBusy] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+  const [errorText, setErrorText] = useState('')
   const firebase = config?.firebase ?? null
   const demoNumbers = config?.demo_phones ?? []
   const full = `+91${phone}`
@@ -52,15 +54,24 @@ export function Login({ onBack }: { onBack: () => void }) {
     if (firebase) prewarm(firebase)
   }, [firebase])
 
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
+
   const start = async () => {
+    if (busy || phone.length !== 10 || (stage === 'otp' && cooldown > 0)) return
     setBusy(true)
+    setErrorText('')
     try {
       if (!demo && firebase) await sendCode(firebase, full)
       setStage('otp')
       setCode('')
+      setCooldown(30)
     } catch (error) {
       haptic.warning()
-      toast(friendly(error))
+      setErrorText(friendly(error))
     } finally {
       setBusy(false)
     }
@@ -68,6 +79,7 @@ export function Login({ onBack }: { onBack: () => void }) {
 
   const verify = async (value = code) => {
     if (verifying.current || value.length !== 6) return
+    setErrorText('')
     verifying.current = true
     setBusy(true)
     try {
@@ -77,7 +89,7 @@ export function Login({ onBack }: { onBack: () => void }) {
     } catch (error) {
       haptic.warning()
       setCode('')
-      toast(friendly(error))
+      setErrorText(friendly(error))
     } finally {
       verifying.current = false
       setBusy(false)
@@ -114,9 +126,10 @@ export function Login({ onBack }: { onBack: () => void }) {
       </div>
       {stage === 'phone' ? (
         <div className="field">
-          <label>{t.mobileNumber}</label>
+          <label htmlFor="login-phone">{t.mobileNumber}</label>
           <span className="body strong">+91</span>
           <input
+            id="login-phone"
             inputMode="numeric"
             autoComplete="tel-national"
             placeholder="98765 43210"
@@ -127,8 +140,9 @@ export function Login({ onBack }: { onBack: () => void }) {
           />
         </div>
       ) : (
-        <OtpInput value={code} onChange={enter} onDone={() => verify()} />
+        <OtpInput label={t.codeTitle} value={code} onChange={enter} onDone={() => verify()} />
       )}
+      {errorText && <p className="notice" role="alert">{errorText}</p>}
       <div className="spacer" />
       <div className="sticky-cta">
         <button
@@ -139,9 +153,14 @@ export function Login({ onBack }: { onBack: () => void }) {
           {busy ? <span className="spinner" /> : stage === 'phone' ? t.sendCode : t.verify}
         </button>
         {stage === 'otp' && (
-          <button className="btn ghost block" onClick={() => setStage('phone')}>
-            {t.changeNumber}
-          </button>
+          <>
+            <button type="button" className="btn ghost block" disabled={busy || cooldown > 0} onClick={() => void start()}>
+              {cooldown ? fmt(t.resendWait, { n: cooldown }) : t.resendCode}
+            </button>
+            <button className="btn ghost block" disabled={busy} onClick={() => { setStage('phone'); setErrorText('') }}>
+              {t.changeNumber}
+            </button>
+          </>
         )}
       </div>
     </div>

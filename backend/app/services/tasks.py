@@ -8,6 +8,7 @@ from app.store import Doc, DocumentStore
 PRIORITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 STATUS_FLOW = ("open", "in_progress", "done")
 PATIENT_UPDATES = {
+    "open": "Your care request was reopened",
     "in_progress": "Your care coordinator is working on this",
     "done": "Your care coordinator closed this request",
 }
@@ -67,6 +68,7 @@ async def update(store: DocumentStore, task: Doc, status: str | None, note: str 
     changed = {**task}
     if status and status in STATUS_FLOW and status != task["status"]:
         changed["status"] = status
+        changed["assigned_name"] = by if status != "open" else None
         await timeline.record(store, task["user_id"], "coordinator", PATIENT_UPDATES[status], task["title"])
     if note:
         changed["notes"] = [*task.get("notes", []), {"by": by, "text": note[:500]}]

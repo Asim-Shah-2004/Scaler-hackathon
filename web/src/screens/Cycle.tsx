@@ -102,10 +102,10 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
     if (!requested) return
     if (requested.type === 'open_period_log') {
       setPanel('calendar')
-      setPeriodStart(day > today ? today : day)
-      setPeriodEnd('')
-      setPeriodFlow(null)
-      setPeriodPain(null)
+      setPeriodStart(selectedPeriod?.start_date ?? (day > today ? today : day))
+      setPeriodEnd(selectedPeriod?.end_date ?? '')
+      setPeriodFlow(FLOWS.find(flow => flow === selectedPeriod?.flow) ?? null)
+      setPeriodPain(selectedPeriod?.pain ?? null)
       setEditing(true)
     } else {
       setPanel(requested.draft ? 'diary' : requested.panel)
@@ -120,7 +120,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
       if (requested.draft) setVoiceDraft({ day: requested.day ?? day, values: requested.draft })
     }
     onRequestShown()
-  }, [requested, onRequestShown, day, today, month])
+  }, [requested, onRequestShown, day, today, month, selectedPeriod])
 
   useEffect(() => {
     if (editing && panel === 'calendar') {
@@ -183,6 +183,10 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
         {(['checkin', 'pregnancy'] as const).map(item => <button type="button" key={item} aria-pressed={panel === item} onClick={() => switchView(item)}>{labels[item]}</button>)}
       </nav>
       {panel === 'calendar' && <>
+        <div className="cycle-actions cycle-quick-actions">
+          <button type="button" className="btn sm" onClick={() => openPeriod(selectedPeriod)}>{selectedPeriod ? t.cycleEditPeriod : t.logPeriod}</button>
+          <button type="button" className="btn sm soft" onClick={() => { pick(today); switchView('checkin') }}>{t.firstTaskLate}</button>
+        </div>
         <section className="cycle-calendar private" aria-label={t.cycleCalendar} data-tour="cycle-calendar">
           <div className="row cycle-month">
             <button type="button" className="icon-btn" aria-label={t.cyclePreviousMonth} onClick={() => moveMonth(-1)}><ChevronLeft /></button>
@@ -225,7 +229,7 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
           </div>
           {day <= today && <div className="cycle-actions">
             <button type="button" className="btn sm ghost" onClick={() => switchView('diary')}>{t.cycleDiary}</button>
-            <button type="button" className="btn sm" data-tour="cycle-log-button" onClick={() => openPeriod(selectedPeriod)}><CirclePlus size={16} />{selectedPeriod ? t.edit : t.logPeriod}</button>
+            <button type="button" className="btn sm" data-tour="cycle-log-button" onClick={() => openPeriod(selectedPeriod)}><CirclePlus size={16} />{selectedPeriod ? t.cycleEditPeriod : t.logPeriod}</button>
           </div>}
         </section>
         {editing && <section className="cycle-selected private" data-tour="cycle-log">
@@ -305,7 +309,7 @@ function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day
   const flow = { none: t.cycleNone, spotting: t.cycleSpotting, light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
   const resultLabels = [t.cycleNegative, t.cyclePositive, t.cycleUnclear]
   const numbers = [
-    ['energy', t.cycleEnergy, 1, 5, 1], ['sleep_hours', t.cycleSleep, 0, 24, .1], ['pain', t.pain, 0, 10, 1],
+    ['energy', t.cycleEnergy, 1, 5, 1], ['sleep_hours', t.cycleSleep, 0, 24, .1],
     ['temperature_c', t.cycleTemperature, 30, 45, .01], ['weight_kg', t.cycleWeight, .01, 500, .01], ['water_ml', t.cycleWater, 0, 30000, 1],
   ] as const
 
@@ -344,6 +348,11 @@ function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day
       <label>{t.flow}<select value={draft.flow ?? ''} onChange={event => setDraft({ ...draft, flow: (event.target.value || null) as CycleDayDraft['flow'] })}>
         <option value="">—</option>{Object.entries(flow).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
       </select></label>
+      <label>{t.pain}<input type="number" min={0} max={10} value={draft.pain ?? ''} onChange={event => setDraft({ ...draft, pain: event.target.value === '' ? null : Number(event.target.value) })} /></label>
+    </div>
+    <details className="cycle-diary-extra" open={Boolean(suggestion)}>
+    <summary>{t.cycleMoreDetails}</summary>
+    <div className="cycle-fields">
       {numbers.map(([key, label, min, max, step]) => <label key={key}>{label}<input type="number" min={min} max={max} step={step} value={draft[key] ?? ''} onChange={event => setDraft({ ...draft, [key]: event.target.value === '' ? null : Number(event.target.value) })} /></label>)}
     </div>
     <label>{t.cycleActivity}<input type="text" value={draft.activity} maxLength={200} onChange={event => setDraft({ ...draft, activity: event.target.value })} /></label>
@@ -357,6 +366,7 @@ function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day
       )}</div>
     </>}
     <label>{t.cycleNote}<textarea rows={3} maxLength={1000} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} /></label>
+    </details>
     <button type="submit" className="btn" disabled={saving || Boolean(symptom.trim() && draft.symptoms.length >= 16)}>{t.save}</button>
   </form>
 }

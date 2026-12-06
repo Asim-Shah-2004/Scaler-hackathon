@@ -163,13 +163,20 @@ export function CycleTrend({ points, max, label, onDay }: {
 }
 
 export function CycleCheckIn({ day, entry, recent, onDiary }: { day: string; entry?: CycleDay; recent: CycleDay[]; onDiary: () => void }) {
-  const { t, language } = useApp()
+  const { t, language, home, open } = useApp()
+  const lastStart = home?.cycle.last_start
+  const currentDay = home?.cycle.cycle_day
   return <div className="cycle-view-stack">
     <section className="cycle-visual cycle-checkin-hero private">
       <div className="cycle-chart-title"><HeartPulse size={24} /><h2>{t.cycleCheckIn}</h2></div>
       <p>{when(day, language)}</p>
+      {lastStart && currentDay != null && <div className="cycle-checkin-row">
+        <strong>{t.cycleLastRecorded} · {when(lastStart, language)}</strong>
+        <span>{fmt(t.cycleDaysSince, { n: currentDay - 1 })}</span>
+      </div>}
       {entry?.symptoms.length ? <ul className="cycle-symptoms">{entry.symptoms.map(text => <li key={text}><span>{text}</span><Activity size={16} /></li>)}</ul> : <p>{t.cycleCheckInEmpty}</p>}
       <button type="button" className="btn" onClick={onDiary}>{t.cycleDiary}</button>
+      <button type="button" className="btn ghost sm" onClick={() => open({ kind: 'voice', seed: t.firstTaskLate })}>{t.cycleTalkLate}</button>
     </section>
     <section className="cycle-visual private">
       <div className="cycle-chart-title"><Waves size={21} /><h3>{t.cycleRecentCheckIns}</h3></div>

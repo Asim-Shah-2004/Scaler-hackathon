@@ -1,5 +1,5 @@
 import { Background, BackgroundVariant, ControlButton, Controls, ReactFlow, ViewportPortal, type ReactFlowInstance } from '@xyflow/react'
-import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, MapPin, Maximize, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, House, MapPin, Maximize, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BodyMap, regionLabel, regionPoint, type BodyZoom } from '../components/BodyMap'
 import { CareHistoryEntry, CareSummary, DocumentReview } from '../components/CareNotes'
@@ -13,7 +13,7 @@ import { useApp } from '../state'
 import '@xyflow/react/dist/style.css'
 import '../styles/workspace.css'
 
-export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number }
+export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number; fromOutside?: boolean }
 
 const regions = ['head', 'chest', 'lower_abdomen', 'left_side', 'right_side', 'lower_back'] as const
 const homeViewport = { x: 16, y: 16, zoom: 1 }
@@ -29,7 +29,7 @@ function move(history: History, direction: 'undo' | 'redo'): History {
 }
 
 export function Workspace({ requested }: { requested: WorkspaceRequest | null }) {
-  const { t, language, go, selectBodyRegion, selectWorkspacePanel, profile } = useApp()
+  const { back: goBack, go, t, language, selectBodyRegion, selectWorkspacePanel, profile } = useApp()
   const [history, setHistory] = useState(initial)
   const [marks, setMarks] = useState<BodyMark[]>([])
   const [compared, setCompared] = useState<BodyMark[]>([])
@@ -47,6 +47,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const historySection = useRef<HTMLElement | null>(null)
   const flow = useRef<ReactFlowInstance | null>(null)
   const handledRequest = useRef<WorkspaceRequest | null>(null)
+  const trail = useRef<(WorkspacePanel | null)[]>([])
   const pick = useCallback((point: BodyPoint) => {
     pending.current = null
     selectBodyRegion(point.region)
@@ -92,6 +93,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   useEffect(() => {
     if (!requested || handledRequest.current === requested) return
     handledRequest.current = requested
+    if (requested.fromOutside) trail.current = []
+    else if (mode !== requested.mode) trail.current = [...trail.current.slice(-8), mode]
     setMode(requested.mode)
     if (requested.mode === 'research') setLessonRequest(requested)
     if (requested.region) {
@@ -108,7 +111,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
       const clamp = (value: number) => Math.min(1, Math.max(-1, value))
       pick({ ...history.point, x: clamp(history.point.x + dx), y: clamp(history.point.y + dy) })
     }
-  }, [history.point, navigateHistory, pick, requested])
+  }, [history.point, mode, navigateHistory, pick, requested])
 
   const save = async () => {
     if (!history.point || saving || confirmed) return
@@ -127,11 +130,12 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   }
 
   const panels = [
-    ['body', t.bodyMap, Scan], ['providers', t.providerSearch, MapPin],
-    ['documents', t.careDocuments, FileText], ['summary', t.careSummary, BookOpen],
+    ['body', t.toolWhereItHurts, Scan], ['providers', t.firstTaskDoctor, MapPin],
+    ['documents', t.firstTaskReport, FileText], ['summary', t.toolPrepareVisit, BookOpen],
     ['research', t.careResearch, BookOpen],
   ] as const
-  const showPanel = (next: WorkspacePanel | null) => {
+  const showPanel = (next: WorkspacePanel | null, remember = true) => {
+    if (remember && mode !== next) trail.current = [...trail.current.slice(-8), mode]
     selectBodyRegion(next === 'body' ? history.point?.region : undefined)
     selectWorkspacePanel(next ?? undefined)
     setMode(next)
@@ -176,8 +180,9 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   return (
     <div className={`page workspace-page${mode === 'body' ? ' workspace-full-body' : ''}`}>
       <header className="topbar workspace-topbar">
-        <button className="icon-btn" onClick={() => mode ? showPanel(null) : go('home')} aria-label={t.back}><ArrowLeft size={22} /></button>
+        <button className="icon-btn" onClick={() => trail.current.length ? showPanel(trail.current.pop() ?? null, false) : goBack()} aria-label={t.back}><ArrowLeft size={22} /></button>
         <h1>{panels.find(([name]) => name === mode)?.[1] ?? t.careWorkspace}</h1>
+        <button className="icon-btn" type="button" onClick={() => go('home')} aria-label={t.navHome}><House size={19} /></button>
       </header>
       {mode !== 'research' && <div className="workspace-voice"><MiniVoice inline compact={mode === 'body'} /></div>}
       {!mode && <nav className="workspace-directory" aria-label={t.careWorkspace}>

@@ -17,6 +17,8 @@ export function Asha() {
   const [draft, setDraft] = useState('')
   const [recording, setRecording] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const [submitFailed, setSubmitFailed] = useState(false)
   const [latest, setLatest] = useState<AshaVisit | null>(null)
   const recorder = useRef(new VoiceRecorder())
 
@@ -47,18 +49,20 @@ export function Asha() {
   }
 
   const save = async () => {
-    if (!draft.trim()) return
+    if (!draft.trim() || !reviewing || busy) return
+    setSubmitFailed(false)
     setBusy(true)
     try {
       const visit = await api.recordVisit(draft.trim(), language)
       haptic.success()
       setLatest(visit)
       setDraft('')
+      setReviewing(false)
       toast(t.ashaSaved)
       void load()
     } catch {
       haptic.warning()
-      toast(t.networkProblem)
+      setSubmitFailed(true)
     } finally {
       setBusy(false)
     }
@@ -83,32 +87,35 @@ export function Asha() {
         <div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
           <Orb size={54} speaking={recording} />
           <div className="grow">
-            <div className="title" style={{ fontSize: 19 }}>{t.ashaPrompt}</div>
+            <div className="title" style={{ fontSize: 19 }}>{reviewing ? t.ashaReview : t.ashaPrompt}</div>
             <p className="small" style={{ marginTop: 4 }}>{t.ashaHint}</p>
           </div>
         </div>
         <textarea
           className="asha-text"
+          readOnly={reviewing || busy}
           value={draft}
           rows={4}
           onChange={(event) => setDraft(event.target.value)}
           aria-label={t.ashaPrompt}
         />
         <div className="row" style={{ gap: 10, marginTop: 12 }}>
-          <button
+          {reviewing && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setReviewing(false); setSubmitFailed(false) }}>{t.edit}</button>}
+          {!reviewing && <button
             className={`round ${recording ? 'clay' : 'sage'}`}
             onClick={dictate}
             aria-label={t.ashaPrompt}
             aria-pressed={recording}
           >
             {recording ? <Square size={18} fill="#fff" /> : <Mic size={22} />}
-          </button>
-          <button className="btn grow" disabled={busy || !draft.trim()} onClick={save}>
-            {busy ? <span className="spinner" /> : t.ashaSave}
+          </button>}
+          <button className="btn grow" disabled={busy || recording || !draft.trim()} onClick={() => reviewing ? void save() : setReviewing(true)}>
+            {busy ? <span className="spinner" /> : reviewing ? t.ashaSave : t.ashaReview}
           </button>
         </div>
       </div>
 
+      {submitFailed && <p role="alert" className="notice">{t.ashaDraftKept}</p>}
       {latest && (
         <div className={`card ${TONE[latest.risk]}`} style={{ marginTop: 14 }}>
           <div className="row">
@@ -116,6 +123,7 @@ export function Asha() {
             <span className={`pill-tag ${TONE[latest.risk]}`}>{risk(latest.risk)}</span>
           </div>
           <p className="body" style={{ marginTop: 8 }}>{latest.reply || latest.summary}</p>
+          <small>{t.ashaSaved}</small>
         </div>
       )}
 

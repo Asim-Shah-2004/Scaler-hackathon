@@ -19,6 +19,7 @@ export function Chat({ seed }: { seed?: string }) {
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const started = useRef(false)
+  const handledSeed = useRef<string | undefined>(undefined)
   const onProfile = useCallback(
     (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
     [profile, setProfile],
@@ -38,7 +39,10 @@ export function Chat({ seed }: { seed?: string }) {
     if (started.current) return
     started.current = true
     void convo.loadHistory()
-    if (seed) void convo.send({ text: seed })
+  }, [convo])
+  useEffect(() => {
+    if (seed && seed !== handledSeed.current) void convo.send({ text: seed })
+    handledSeed.current = seed
   }, [convo, seed])
 
   useEffect(() => {

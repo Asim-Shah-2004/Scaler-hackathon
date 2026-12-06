@@ -9,7 +9,7 @@ import { useApp } from '../state'
 
 const FILTERS = ['gynaecology', 'endocrinology', 'obstetrics', 'fertility', 'mental_health', 'nutrition']
 
-export function Clinics() {
+export function Clinics({ onFindDoctor }: { onFindDoctor: () => void }) {
   const { t, home, open } = useApp()
   const [filter, setFilter] = useState('gynaecology')
   const [clinics, setClinics] = useState<Facility[]>([])
@@ -22,6 +22,7 @@ export function Clinics() {
     <div className="page">
       <TopBar />
       <PageHead eyebrow={t.toolClinics} title={t.clinicsTitle} />
+      <button type="button" className="btn block" onClick={onFindDoctor}>{t.firstTaskDoctor}</button>
       <div className="chips scroll">
         {FILTERS.map((key) => (
           <button key={key} className={`chip ${key === filter ? 'on' : ''}`} onClick={() => setFilter(key)} aria-pressed={key === filter}>

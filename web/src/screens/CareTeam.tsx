@@ -6,6 +6,8 @@ import { useApp } from '../state'
 
 export function CareTeam() {
   const { t, home, language, profile, open } = useApp()
+  const active = home?.care.in_progress ?? 0
+  const awaiting = (home?.care.open_requests ?? 0) - active
   const discreet = Boolean(profile?.discreet)
   return (
     <div className="page">
@@ -19,7 +21,8 @@ export function CareTeam() {
           <div className="strong">
             {home?.care.open_requests ?? 0} {t.openRequests} · {home?.care.in_progress ?? 0} {t.inProgress}
           </div>
-          <div className="small">{t.careNone}</div>
+          <div className="small">{active > 0 ? t.careWorkingNext : awaiting > 0 ? t.careWaitingNext : t.careNone}</div>
+          {!discreet && Boolean(home?.care.coordinators?.length) && <div className="small">{t.careOwner} · {home?.care.coordinators?.join(', ')}</div>}
         </div>
       </div>
       <button className="btn soft block" style={{ marginTop: 12 }} onClick={() => open({ kind: 'voice', seed: t.suggest6 })}>

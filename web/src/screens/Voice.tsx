@@ -1,4 +1,4 @@
-import { Check, Mic, MicOff, Minimize2, PhoneOff, Zap } from 'lucide-react'
+import { Mic, MicOff, Minimize2, PhoneOff, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ActionCard } from '../components/ActionCard'
 import { Orb } from '../components/Orb'
@@ -16,7 +16,7 @@ function useTimer() {
 }
 
 export function Voice({ seed }: { seed?: string }) {
-  const { t, language, profile, config, close, open } = useApp()
+  const { route, t, language, profile, config, close, open } = useApp()
   const { convo, active, begin, end: endSession } = useVoiceSession()
   const started = useRef(false)
   const clock = useTimer()
@@ -53,6 +53,9 @@ export function Voice({ seed }: { seed?: string }) {
   const said = convo.phase === 'listening' && convo.heard ? convo.heard : lastUser?.kind === 'user' ? lastUser.text : ''
   const quote = lastAssistant?.kind === 'assistant' ? lastAssistant.text : ''
   const cards = convo.items.filter((item) => item.kind === 'card').slice(-2)
+  const example = route === 'cycle' ? t.suggest4 : route === 'visits' ? t.suggest2 : route === 'reminders' ? t.suggest3
+    : route === 'care' ? t.suggest6 : t.voiceExample
+  const typeInstead = () => { convo.stopAll(); open({ kind: 'chat' }) }
   const notices = convo.items.filter((item) => item.kind === 'notice').slice(-1)
 
   const end = () => {
@@ -68,11 +71,6 @@ export function Voice({ seed }: { seed?: string }) {
           <span className="eyebrow grow" style={{ marginLeft: 10 }}>
             {t.voiceEyebrow}
           </span>
-          {convo.latency !== null && (
-            <span className="speed" title="Time to first spoken word">
-              <Zap size={12} /> {(convo.latency / 1000).toFixed(1)}s
-            </span>
-          )}
           <button className="icon-btn" onClick={() => open(null)} aria-label={t.minimise}>
             <Minimize2 size={21} />
           </button>
@@ -94,7 +92,7 @@ export function Voice({ seed }: { seed?: string }) {
           </div>
         )}
         <div className={`voice-quote ${quote ? '' : 'dim'}`} style={said ? { marginTop: 10 } : undefined} aria-live="polite">
-          {quote ? `“${quote}”` : t.voiceExample}
+          {quote ? `“${quote}”` : example}
         </div>
         {notices.map((item) =>
           item.kind === 'notice' ? (
@@ -127,12 +125,13 @@ export function Voice({ seed }: { seed?: string }) {
           </button>
           <button
             className="round"
-            onClick={() => open({ kind: 'chat' })}
+            onClick={typeInstead}
             aria-label={t.openChat}
           >
-            <Check size={22} />
+            <MessageCircle size={22} />
           </button>
         </div>
+        <button type="button" className="btn ghost sm" onClick={typeInstead}>{t.typeInstead}</button>
         <p className="tiny center" style={{ marginTop: 14 }}>
           {t.voiceFoot}
         </p>

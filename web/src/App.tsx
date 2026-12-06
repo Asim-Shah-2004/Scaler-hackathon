@@ -11,7 +11,7 @@ import { fmt } from './lib/i18n'
 import { read, write } from './lib/storage'
 import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
-import { guides, homeSteps, pageSteps } from './lib/guides'
+import { guides, homeSteps } from './lib/guides'
 import { useVoiceSession, VoiceSessionProvider } from './lib/voiceSession'
 import { Asha } from './screens/Asha'
 import { CareTeam } from './screens/CareTeam'
@@ -19,7 +19,7 @@ import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
 import { Coordinator } from './screens/Coordinator'
 import { Cycle, type CycleRequest } from './screens/Cycle'
-import { Home } from './screens/Home'
+import { Home, type FirstTask } from './screens/Home'
 import { Language } from './screens/Language'
 import { Login } from './screens/Login'
 import { Onboarding } from './screens/Onboarding'
@@ -29,7 +29,7 @@ import { Splash } from './screens/Splash'
 import { Visits } from './screens/Visits'
 import { Voice } from './screens/Voice'
 import type { WorkspaceRequest } from './screens/Workspace'
-import { linkedWorkspacePanel, useApp, type Route } from './state'
+import { linkedWorkspacePanel, useApp } from './state'
 
 const loadWorkspace = () => import('./screens/Workspace')
 const Workspace = lazy(() => loadWorkspace().then((module) => ({ default: module.Workspace })))
@@ -37,28 +37,7 @@ const Workspace = lazy(() => loadWorkspace().then((module) => ({ default: module
 function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void }) {
   const { t, route, overlay } = useApp()
   const { active } = useVoiceSession()
-  const [page, setPage] = useState<Route | null>(null)
-
-  useEffect(() => {
-    setPage(null)
-    if (tour || overlay || active || guides.seen(route)) return
-    const timer = window.setTimeout(() => setPage(route), 500)
-    return () => window.clearTimeout(timer)
-  }, [route, tour, overlay, active])
-
-  if (overlay) return null
-  if (tour && route === 'home') return <Tour key="home" steps={homeSteps(t)} onDone={onTourDone} />
-  if (page && page === route && !active)
-    return (
-      <Tour
-        key={page}
-        steps={pageSteps(t, page)}
-        onDone={() => {
-          guides.done(page)
-          setPage(null)
-        }}
-      />
-    )
+  if (tour && route === 'home' && !overlay && !active) return <Tour key="home" steps={homeSteps(t)} onDone={onTourDone} />
   return null
 }
 
@@ -70,9 +49,30 @@ function PatientApp() {
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
   const [workspaceRequest, setWorkspaceRequest] = useState<WorkspaceRequest | null>(() => {
     const mode = linkedWorkspacePanel()
-    return mode ? { mode } : null
+    return mode ? { mode, fromOutside: true } : null
   })
   const [workspaceOpened, setWorkspaceOpened] = useState(false)
+  const [cycleOpened, setCycleOpened] = useState(false)
+  const [chatOpened, setChatOpened] = useState(false)
+
+  const openTool = useCallback((mode: WorkspaceRequest['mode']) => {
+    setWorkspaceRequest({ mode, fromOutside: getView().route !== 'workspace' })
+    selectWorkspacePanel(mode)
+    selectBodyRegion()
+    go('workspace')
+    open(null)
+  }, [getView, go, open, selectBodyRegion, selectWorkspacePanel])
+  const openTask = useCallback((task: FirstTask) => {
+    if (task === 'doctor' || task === 'report') {
+      openTool(task === 'doctor' ? 'providers' : 'documents')
+      return
+    }
+    go('cycle')
+    setCycleRequest(task === 'period' ? { type: 'open_period_log' } : { type: 'open_cycle_view', panel: 'checkin' })
+  }, [go, openTool])
+
+  useEffect(() => { if (route === 'cycle') setCycleOpened(true) }, [route])
+  useEffect(() => { if (overlay?.kind === 'chat') setChatOpened(true) }, [overlay])
 
   useEffect(() => {
     if (route === 'workspace') {
@@ -109,7 +109,7 @@ function PatientApp() {
           : action.type === 'find_providers' ? { mode: 'providers', city: action.city, specialty: action.specialty }
             : action.type === 'open_research' ? { mode: 'research', topic: action.topic, lessonStep: action.step }
               : { mode: action.type === 'open_document_review' ? 'documents' : 'summary' }
-        setWorkspaceRequest(request)
+        setWorkspaceRequest({ ...request, fromOutside: getView().route !== 'workspace' })
         selectWorkspacePanel(request.mode)
         selectBodyRegion(action.type === 'show_body_map' ? action.region ?? undefined : undefined)
         go('workspace')
@@ -151,9 +151,9 @@ function PatientApp() {
     return (
       <AuthFrame>
         <Onboarding
-          onDone={() => {
+          onDone={task => {
             setOnboarding(false)
-            startTour()
+            if (task) openTask(task)
           }}
         />
       </AuthFrame>
@@ -161,18 +161,14 @@ function PatientApp() {
   return (
     <VoiceSessionProvider onUi={onUi}>
     <div className={`frame ${profile?.discreet ? 'discreet' : ''}`}>
-      <Sidebar />
+      <Sidebar onFindDoctor={() => openTool('providers')} />
       <main className="content">
-      {route === 'home' && <Home onExplore={() => {
-        setWorkspaceRequest({ mode: 'research' })
-        selectWorkspacePanel('research')
-        go('workspace')
-      }} />}
-      {route === 'visits' && <Visits />}
+      {route === 'home' && <Home onExplore={() => openTool('research')} onTask={openTask} />}
+      {route === 'visits' && <Visits onFindDoctor={() => openTool('providers')} />}
       {route === 'reminders' && <Reminders />}
-      {route === 'cycle' && <Cycle requested={cycleRequest} onRequestShown={cycleRequestShown} />}
+      {(route === 'cycle' || cycleOpened) && <div hidden={route !== 'cycle'}><Cycle requested={cycleRequest} onRequestShown={cycleRequestShown} /></div>}
       {route === 'care' && <CareTeam />}
-      {route === 'clinics' && <Clinics />}
+      {route === 'clinics' && <Clinics onFindDoctor={() => openTool('providers')} />}
       {route === 'profile' && <Profile onTour={startTour} />}
       {(route === 'workspace' || workspaceOpened) && (
         <div hidden={route !== 'workspace'}>
@@ -181,7 +177,7 @@ function PatientApp() {
       )}
       </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
-      {overlay?.kind === 'chat' && <Chat seed={overlay.seed} />}
+      {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} /></div>}
       <Guides tour={tour} onTourDone={endTour} />
       {route !== 'workspace' && <MiniVoice />}
     </div>

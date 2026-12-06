@@ -1,4 +1,4 @@
-import { Mic, PhoneOff } from 'lucide-react'
+import { MessageCircle, Mic, PhoneOff } from 'lucide-react'
 import { haptic } from '../lib/haptics'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
@@ -45,9 +45,12 @@ export function MiniVoice({ docked = false, inline = false, compact = false }: {
         </span>
         {caption && <span className="mini-caption">{caption}</span>}
       </button>
-      <span className="mini-wave" aria-hidden="true">
+      {last?.kind === 'notice' ? <button className="round mini-btn" type="button" aria-label={t.typeInstead} onClick={() => {
+        convo.stopAll()
+        open({ kind: 'chat' })
+      }}><MessageCircle size={16} /></button> : <span className="mini-wave" aria-hidden="true">
         {[.48, .88, .6, 1].map((height, index) => <i key={index} style={{ height: `${3 + convo.level * height * 13}px` }} />)}
-      </span>
+      </span>}
       <button
         className={`round mini-btn ${convo.phase === 'listening' ? 'sage' : ''}`}
         onClick={convo.tap}

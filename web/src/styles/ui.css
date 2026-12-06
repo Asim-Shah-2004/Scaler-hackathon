@@ -621,3 +621,25 @@
 .dot.risk-low {
   background: var(--leaf);
 }
+
+.home-first-tasks { margin-top: 18px; }
+.home-first-tasks h2 { margin: 0 0 9px; font-size: 16px; }
+.home-first-tasks > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.home-first-tasks button { display: grid; align-content: start; justify-items: start; gap: 7px; min-height: 88px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--forest); font-weight: 650; font-size: 12px; text-align: start; overflow-wrap: anywhere; }
+.home-first-tasks button:first-child { background: var(--mist); }
+.home-next { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; width: 100%; padding: 10px; border-radius: 12px; background: var(--sand); font-size: 12px; margin-top: 12px; text-align: start; }
+.home-next span:first-child { flex: 1; font-weight: 700; }
+.first-task-picker .btn { justify-content: flex-start; min-height: 48px; border-radius: 14px; white-space: normal; text-align: start; }
+.shared-phone-choice { display: flex; align-items: flex-start; gap: 10px; padding: 18px 4px; }
+.shared-phone-choice small { display: block; font-size: 12px; }
+.settings-group { color: var(--forest); font-size: 13px; margin: 12px 0 5px; }
+.document-steps { list-style: none; padding: 0; margin: 0 0 12px; display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.document-steps li { padding: 5px 9px; border-radius: 10px; background: var(--mist); font-size: 12px; }
+.document-steps li[aria-current="step"] { background: var(--forest); color: white; }
+.summary-items label { display: flex; align-items: start; gap: 8px; margin-block: 7px; }
+.summary-items input { width: auto; min-width: auto; }
+.summary-items span { overflow-wrap: anywhere; }
+.cycle-diary-extra summary { cursor: pointer; padding-block: 10px; color: var(--forest); font-weight: 650; }
+.cycle-diary-extra > label { margin-block: 9px; }
+.cycle-quick-actions { justify-content: flex-start; }
+.cycle-quick-actions .btn { padding-inline: 12px; min-height: 42px; }
