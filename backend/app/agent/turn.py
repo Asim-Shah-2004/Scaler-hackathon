@@ -67,6 +67,16 @@ class Turn:
     async def run(self) -> AsyncIterator[Event]:
         self.snapshot_task = asyncio.create_task(home.snapshot(self.c.store, self.user))
         self.memory_task = asyncio.create_task(self._memory())
+        try:
+            async for event in self._run():
+                yield event
+        finally:
+            for task in (self.memory_task, self.snapshot_task, *self.audio_tasks):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(self.memory_task, self.snapshot_task, *self.audio_tasks, return_exceptions=True)
+
+    async def _run(self) -> AsyncIterator[Event]:
         text = await self._transcript()
         if text is None:
             yield {"type": "error", "code": "stt_failed", "message": "Could not hear clearly. Please speak again."}
@@ -91,6 +101,29 @@ class Turn:
         return result.text
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
+        flag = safety.detect(text)
+        history = None
+        if not self.data.external_chat and not flag:
+            visible_screen = self.underlying_screen if self.screen == "chat" else self.screen
+            open_log = commands.period_log_request(text, visible_screen or "home")
+            if (
+                not open_log
+                and commands.LOG_GUIDE.search(text)
+                and (commands.LOG_TARGET.search(text) or commands.LOG_REFERENCE.search(text))
+            ):
+                history = await self._history()
+                last_reply = history[-1]["text"] if history and history[-1]["role"] == "assistant" else ""
+                open_log = commands.period_log_request(text, visible_screen or "home", last_reply)
+            if open_log:
+                async for event in self._ui(act.OpenPeriodLog(type="open_period_log")):
+                    yield event
+                spoken = fastpath.PERIOD_GUIDE[self.language.code]
+                async for event in self._say([spoken]):
+                    yield event
+                async for event in self._drain():
+                    yield event
+                await self._remember(text, spoken)
+                return
         edit = commands.workspace_action(text, self.data.workspace_panel) if self.screen == "workspace" else None
         for action in [edit] if edit else commands.detect(text):
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
@@ -99,7 +132,6 @@ class Turn:
             async for event in events:
                 yield event
         self.agreement = fastpath.agrees(text)
-        flag = safety.detect(text)
         self.flagged = flag is not None
         if flag:
             card = (
@@ -115,7 +147,7 @@ class Turn:
             async for event in self._fast(text, quick, snapshot["pending_cards"][0]):
                 yield event
             return
-        async for event in self._converse(text, snapshot):
+        async for event in self._converse(text, snapshot, history):
             yield event
 
     async def _fast(self, text: str, kind: str, card: Doc) -> AsyncIterator[Event]:
@@ -133,29 +165,44 @@ class Turn:
             yield event
         await self._remember(text, spoken)
 
-    async def _converse(self, text: str, snapshot: Doc) -> AsyncIterator[Event]:
+    async def _history(self) -> list[Doc]:
+        messages = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
+        return sorted(messages, key=lambda message: message.get("ts", 0))
+
+    async def _converse(self, text: str, snapshot: Doc, history: list[Doc] | None) -> AsyncIterator[Event]:
         if not self.c.groq.configured:
-            yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
+            if self.ui_done:
+                async for event in self._acknowledge_ui(text):
+                    yield event
+            else:
+                yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
-        history = (
-            [] if self.data.external_chat else await self.c.store.find("messages", user_id=self.user["id"], limit=10)
-        )
-        recent = [m["text"] for m in sorted(history, key=lambda m: m.get("ts", 0)) if m["role"] == "user"][-1:]
+        if history is None:
+            history = [] if self.data.external_chat else await self._history()
+        recent = [m["text"] for m in history if m["role"] == "user"][-1:]
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
         payload = self._payload(text, snapshot, history, await self.memory_task)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
-            async for delta in self.c.groq.stream_chat(payload):
-                self.clock.mark("llm_first_token")
-                speech = splitter.feed(delta)
-                if splitter.actions_pending():
-                    self.clock.mark("actions")
-                    async for event in self._apply(act.parse(splitter.actions())):
+            async with asyncio.timeout(10):
+                async for delta in self.c.groq.stream_chat(payload):
+                    self.clock.mark("llm_first_token")
+                    speech = splitter.feed(delta)
+                    if splitter.actions_pending():
+                        self.clock.mark("actions")
+                        async for event in self._apply(act.parse(splitter.actions())):
+                            yield event
+                    async for event in self._say(sentences.feed(speech)):
                         yield event
-                async for event in self._say(sentences.feed(speech)):
+        except (ProviderUnavailable, TimeoutError):
+            if self.audio_tasks:
+                async for event in self._drain():
                     yield event
-        except ProviderUnavailable:
-            yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
+            elif self.ui_done:
+                async for event in self._acknowledge_ui(text):
+                    yield event
+            else:
+                yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
             return
         self.clock.mark("llm_done")
         async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
@@ -167,12 +214,20 @@ class Turn:
             yield event
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
         if not self.audio_tasks:
-            if not self.saved_now:
+            if not (self.saved_now or self.ui_done):
                 yield {"type": "error", "code": "llm_unavailable", "message": "Assistant is busy. Please try again."}
                 return
             spoken = fastpath.reply("yes", self.language.code)
             async for event in self._say([spoken]):
                 yield event
+        async for event in self._drain():
+            yield event
+        await self._remember(text, spoken)
+
+    async def _acknowledge_ui(self, text: str) -> AsyncIterator[Event]:
+        spoken = fastpath.reply("yes", self.language.code)
+        async for event in self._say([spoken]):
+            yield event
         async for event in self._drain():
             yield event
         await self._remember(text, spoken)
@@ -222,7 +277,12 @@ class Turn:
             self.sent_audio += 1
 
     async def _voice(self, sentence: str) -> bytes | None:
-        return await self.c.tts.speak(sentence, self.language.code) if self.data.speak else None
+        if not self.data.speak:
+            return None
+        try:
+            return await asyncio.wait_for(self.c.tts.speak(sentence, self.language.code), timeout=5)
+        except (ProviderUnavailable, ProviderNotConfigured, TimeoutError):
+            return None
 
     async def _drain(self) -> AsyncIterator[Event]:
         while self.sent_audio < len(self.audio_tasks):
@@ -240,7 +300,7 @@ class Turn:
         if any(done["type"] == action.type for done in self.ui_done):
             return
         if isinstance(action, (act.Navigate, act.OpenResearch)) and any(
-            done["type"] == "find_providers" for done in self.ui_done
+            done["type"] in {"find_providers", "open_period_log"} for done in self.ui_done
         ):
             return
         if self.data.external_chat:
@@ -269,6 +329,8 @@ class Turn:
             if action.screen == "chat" and self.screen != "chat":
                 self.underlying_screen = self.screen
             self.screen = action.screen
+        if isinstance(action, act.OpenPeriodLog):
+            self.screen = "cycle"
         if isinstance(
             action, (act.ShowBodyMap, act.OpenDocumentReview, act.OpenResearch, act.FindProviders, act.OpenCareSummary)
         ):
@@ -316,6 +378,8 @@ class Turn:
         asking = "?" in spoken
         held, self.held = self.held, []
         for action in held:
+            if isinstance(action, act.LogPeriod) and any(done["type"] == "open_period_log" for done in self.ui_done):
+                continue
             if not (action.agreed or self.agreement or self.requested or not asking):
                 continue
             action.agreed = True

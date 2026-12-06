@@ -215,6 +215,7 @@ export type ProviderDetails = { phone: string | null; website: string | null; ho
 
 export type UiAction =
   | { type: 'navigate'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' }
+  | { type: 'open_period_log' }
   | { type: 'show_body_map'; region?: BodyRegion | null }
   | { type: 'edit_body_map'; operation: BodyEdit }
   | { type: 'open_document_review' }

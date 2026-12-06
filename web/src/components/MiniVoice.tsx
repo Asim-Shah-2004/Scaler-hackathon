@@ -35,7 +35,7 @@ export function MiniVoice({ docked = false, inline = false, compact = false }: {
   const status = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }[
     convo.phase
   ]
-  const last = [...convo.items].reverse().find((item) => item.kind === 'assistant' || item.kind === 'user')
+  const last = [...convo.items].reverse().find((item) => item.kind !== 'card')
   const caption = convo.phase === 'listening' ? convo.heard : last && 'text' in last ? last.text : ''
   return (
     <div className={`mini-voice ${docked ? 'docked' : ''}${inline ? ' inline-voice' : ''}`} role="region" aria-label={t.voiceEyebrow} aria-live="polite">

@@ -18,4 +18,14 @@ describe('SpeechPlayer', () => {
     player.reset()
     expect(player.busy).toBe(false)
   })
+
+  it('finishes a reply when its audio never arrives', async () => {
+    const player = new SpeechPlayer()
+    const idle = vi.fn()
+    player.onIdle = idle
+    player.text(0, 'The period log is open.')
+    player.finish()
+    await vi.waitFor(() => expect(idle).toHaveBeenCalledOnce())
+    expect(player.busy).toBe(false)
+  })
 })

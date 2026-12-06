@@ -133,7 +133,7 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
       if (event.type === 'text' && !speak && event.index === 0) setLatency(Math.round(performance.now() - started))
       if (event.type === 'card') upsertCard(event.card)
       if (event.type === 'profile') onProfile(event.profile)
-      if (event.type === 'error') notice(errorText(t, event.code, event.message))
+      if (event.type === 'error') notice(errorText(t, event.code, event.message), true)
       if (event.type === 'ui') {
         if (event.action.type === 'set_language') {
           context.current.language = event.action.language
@@ -160,10 +160,21 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
       const assistantId = key()
       const started = performance.now()
       let spoke = false
+      let ended = false
       const getCurrentView = context.current.getView
       const view = getCurrentView?.()
       let viewRevision = view?.revision
       const filler = speak && input.audio ? window.setTimeout(() => player.current.playFiller(), 380) : 0
+      const deadline = window.setTimeout(() => {
+        if (controller.signal.aborted) return
+        controller.abort()
+        notice(t.networkProblem, true)
+        if (spoke && speak) player.current.finish()
+        else {
+          player.current.reset()
+          setPhase('idle')
+        }
+      }, 18000)
       try {
         for await (const event of streamTurn(
           {
@@ -183,7 +194,8 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
           if (input.text && event.type === 'transcript') continue
           if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
           if (event.type === 'text') spoke = true
-          if (event.type === 'ui' && ['navigate', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers'].includes(event.action.type)) {
+          if (event.type === 'done' || event.type === 'error') ended = true
+          if (event.type === 'ui' && ['navigate', 'open_period_log', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details'].includes(event.action.type)) {
             if (getCurrentView?.().revision !== viewRevision) continue
             handle(event, assistantId, started)
             viewRevision = getCurrentView?.().revision
@@ -191,15 +203,20 @@ export function useConversation({ language, t, speak, realtime, onProfile, onUi,
           }
           handle(event, assistantId, started)
         }
+        if (!ended && !controller.signal.aborted) notice(t.networkProblem, true)
       } catch (error) {
-        window.clearTimeout(filler)
         if ((error as Error).name === 'AbortError') return
-        notice(t.networkProblem, true)
+        if (!controller.signal.aborted) notice(t.networkProblem, true)
+      } finally {
+        window.clearTimeout(filler)
+        window.clearTimeout(deadline)
       }
-      window.clearTimeout(filler)
       if (controller.signal.aborted) return
       if (spoke && speak) player.current.finish()
-      else setPhase('idle')
+      else {
+        player.current.reset()
+        setPhase('idle')
+      }
     },
     [handle, notice, speak, t.networkProblem],
   )

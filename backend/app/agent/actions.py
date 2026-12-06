@@ -189,6 +189,10 @@ class Navigate(_Action):
     screen: Screen
 
 
+class OpenPeriodLog(_Action):
+    type: Literal["open_period_log"]
+
+
 class SetLanguage(_Action):
     type: Literal["set_language"]
     language: str
@@ -209,6 +213,7 @@ class EndConversation(_Action):
 
 UI_TYPES = (
     Navigate,
+    OpenPeriodLog,
     SetLanguage,
     SetDiscreet,
     StartTour,
@@ -239,6 +244,7 @@ Action = Annotated[
     | CancelCard
     | UndoLast
     | Navigate
+    | OpenPeriodLog
     | SetLanguage
     | SetDiscreet
     | StartTour

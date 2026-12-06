@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
 import { locale, todayIso, when } from '../lib/format'
@@ -47,11 +47,18 @@ function Strip({ last, average }: { last?: string; average: number }) {
   )
 }
 
-export function Cycle() {
+export function Cycle({ logRequest, onLogShown }: { logRequest: number; onLogShown: () => void }) {
   const { t, home, language, refresh, toast, open } = useApp()
   const [flow, setFlow] = useState<(typeof FLOWS)[number]>('medium')
   const [pain, setPain] = useState(3)
   const [date, setDate] = useState(todayIso())
+  const log = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!logRequest || !log.current) return
+    log.current.focus({ preventScroll: true })
+    log.current.scrollIntoView({ block: 'start' })
+    onLogShown()
+  }, [logRequest, onLogShown])
   const cycle = home?.cycle
   const flowLabel = { light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
 
@@ -111,7 +118,7 @@ export function Cycle() {
         </div>
       )}
       <div className="section" data-tour="cycle-log">
-        <div className="eyebrow" style={{ marginBottom: 10 }}>{t.logPeriod}</div>
+        <h2 ref={log} tabIndex={-1} className="eyebrow" style={{ margin: '0 0 10px', scrollMarginTop: 16 }}>{t.logPeriod}</h2>
         <div className="card stack" style={{ gap: 16 }}>
           <label className="row">
             <span className="grow strong">{t.startDate}</span>

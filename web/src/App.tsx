@@ -63,6 +63,8 @@ function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void })
 }
 
 function PatientApp() {
+  const [periodLogRequest, setPeriodLogRequest] = useState(0)
+  const periodLogShown = useCallback(() => setPeriodLogRequest(0), [])
   const { profile, route, overlay, go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel } = useApp()
   const [tour, setTour] = useState(read('cr.tour', false))
   const [onboarding, setOnboarding] = useState(!profile?.onboarded)
@@ -127,6 +129,11 @@ function PatientApp() {
           open(null)
         }
       }
+      if (action.type === 'open_period_log') {
+        go('cycle')
+        open(null)
+        setPeriodLogRequest(request => request + 1)
+      }
       if (action.type === 'set_language') setLanguage(action.language)
       if (action.type === 'set_discreet') refresh().catch(() => undefined)
       if (action.type === 'start_tour') {
@@ -163,7 +170,7 @@ function PatientApp() {
       }} />}
       {route === 'visits' && <Visits />}
       {route === 'reminders' && <Reminders />}
-      {route === 'cycle' && <Cycle />}
+      {route === 'cycle' && <Cycle logRequest={periodLogRequest} onLogShown={periodLogShown} />}
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics />}
       {route === 'profile' && <Profile onTour={startTour} />}

@@ -42,6 +42,28 @@ def test_voice_provider_search_keeps_the_provider_screen(api):
     ]
 
 
+def test_period_log_followup_opens_form_and_explains_without_the_model(api):
+    headers = api.login()
+    api.c.groq.replies.append(reply("There is a period tracker. Would you like to log a new period?"))
+    api.turn(headers, text="What all can I do here?")
+    events = api.turn(headers, text="Sure, open the page in front of me, open the log, log a new one and show me how.")
+    assert [event["action"] for event in events if event["type"] == "ui"] == [{"type": "open_period_log"}]
+    assert "सेव दबाएँ" in next(event["text"] for event in events if event["type"] == "text")
+    assert events[-1]["type"] == "done"
+    assert len(api.c.groq.payloads) == 1
+    assert api.client.get("/v1/home", headers=headers).json()["periods"] == []
+
+
+def test_voice_navigation_acknowledges_action_when_model_gives_no_speech(api):
+    api.c.groq.replies.append('{"actions":[]}###')
+    events = api.turn(api.login(), text="Open reminders")
+    assert [event["action"] for event in events if event["type"] == "ui"] == [
+        {"type": "navigate", "screen": "reminders"}
+    ]
+    assert any(event["type"] == "text" for event in events)
+    assert events[-1]["type"] == "done"
+
+
 def test_voice_provider_search_near_me_does_not_invent_city(api):
     api.c.groq.replies.append(reply("Use your location or enter a city to find doctors."))
     events = api.turn(api.login(), text="Find doctors near me")

@@ -83,7 +83,10 @@ export class SpeechPlayer {
 
   finish(): void {
     this.complete = true
-    if (!this.playing && this.next >= this.texts.size) this.onIdle()
+    for (const [index, text] of this.texts) {
+      if (index >= this.next && !this.segments.has(index)) this.segments.set(index, { audio: null, text })
+    }
+    void this.pump()
   }
 
   async playUrl(url: string): Promise<void> {

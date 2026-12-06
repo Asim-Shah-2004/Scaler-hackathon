@@ -22,6 +22,27 @@ SCREENS: dict[str, str] = {
     "home": r"\bhome\b|main screen|होम|मुख्य",
 }
 SCREEN_PATTERNS = {screen: re.compile(pattern, re.IGNORECASE) for screen, pattern in SCREENS.items()}
+PERIOD = re.compile(r"\b(?:periods?|menstrual|cycle)\b|पीरियड|माहवारी|मासिक", re.I)
+LOG = re.compile(r"\b(?:log|entry|record)\b|दर्ज|लॉग", re.I)
+LOG_GUIDE = re.compile(r"\b(?:open|show|take me|new entry|how|guide)\b|खोल|दिखा|कैसे", re.I)
+LOG_TARGET = re.compile(r"\b(?:open|show(?: me)?|take me to)\s+(?:the\s+)?(?:page|form|log|entry)\b", re.I)
+LOG_REFERENCE = re.compile(r"\b(?:log|entry|record)(?:\s+(?:a new one|one|it))?\s*[.!?]*$", re.I)
+
+
+def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
+    if not LOG_GUIDE.search(text):
+        return False
+    if not (LOG.search(text) or LOG_TARGET.search(text)):
+        return False
+    if _screen(text) and not PERIOD.search(text):
+        return False
+    refers_to_offer = LOG_TARGET.search(text) or LOG_REFERENCE.search(text)
+    return bool(
+        PERIOD.search(text)
+        or screen == "cycle"
+        or (refers_to_offer and PERIOD.search(last_reply) and LOG.search(last_reply))
+    )
+
 
 LANGUAGE_NAMES: dict[str, str] = {
     "hi-IN": r"hindi|हिंदी|हिन्दी",
