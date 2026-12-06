@@ -178,7 +178,7 @@ export function Lessons({ request }: { request: LessonRequest | null }) {
       </div>
       <div className="anatomy-actions">
         <button className="btn sm ghost" type="button" onClick={() => {
-          setAction({ kind: 'mark' })
+          setAction({ kind: 'mark', focus: model === 'overview' ? (topic === 'fibroids' ? 'uterus' : 'bladder') : undefined })
           if (config?.voice.tts && convo.phase === 'idle') void convo.speakText(t[lesson.inspect])
         }}>{t.anatomyHighlight}</button>
         <button className="round sage" type="button" aria-label={t.askSakhi} onClick={() => { begin(); convo.tap() }}><Mic size={21} /></button>

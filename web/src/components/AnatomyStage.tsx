@@ -253,11 +253,19 @@ export function AnatomyStage({ model, tool, action, sketches, sketchKey, zoomLab
         const toward = camera.position.clone().sub(center).normalize()
         const projectedSize = Math.max(extent.x, extent.y, extent.z)
         center.addScaledVector(toward, projectedSize * .28)
+        const screen = center.clone().project(camera)
+        const depth = -center.clone().applyMatrix4(camera.matrixWorldInverse).z
+        const halfHeight = depth * Math.tan(camera.fov * Math.PI / 360)
+        const visibleRadius = Math.min(
+          (.94 - Math.abs(screen.x)) * halfHeight * camera.aspect,
+          (.94 - Math.abs(screen.y)) * halfHeight / .76,
+        )
+        const radius = Math.max(.06, Math.min(projectedSize * .59, visibleRadius / 1.06))
         const points = Array.from({ length: 43 }, (_, index) => {
           const angle = index / 42 * Math.PI * 2
-          const radius = (1 + .053 * Math.sin(angle * 7)) * Math.max(.11, projectedSize * .59)
-          return center.clone().addScaledVector(horizontal, Math.cos(angle) * radius)
-            .addScaledVector(vertical, Math.sin(angle) * radius * .76)
+          const roughRadius = (1 + .053 * Math.sin(angle * 7)) * radius
+          return center.clone().addScaledVector(horizontal, Math.cos(angle) * roughRadius)
+            .addScaledVector(vertical, Math.sin(angle) * roughRadius * .76)
         })
         const stroke = inkStroke(sakhiColor)
         stroke.geometry.setFromPoints(points)
