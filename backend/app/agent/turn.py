@@ -36,6 +36,7 @@ class TurnInput:
     cycle_panel: act.CyclePanel | None = None
     cycle_day: str | None = None
     cycle_editing: bool = False
+    touring: bool = False
     external_chat: bool = False
 
 
@@ -116,6 +117,20 @@ class Turn:
                     "voice": "live voice screen",
                 }.get(self.screen, self.screen)
                 async for event in self._acknowledge_ui(text, f"You're on the {label}."):
+                    yield event
+                return
+            feature = commands.feature_action(
+                text, self.screen if self.screen == "chat" else visible_screen or self.screen, self.data.touring
+            )
+            if feature:
+                async for event in self._ui(feature):
+                    yield event
+                spoken = (
+                    fastpath.FEATURE_GUIDE[self.language.code]
+                    if isinstance(feature, act.Navigate) and feature.tour == "start"
+                    else None
+                )
+                async for event in self._acknowledge_ui(text, spoken):
                     yield event
                 return
             cycle_action = commands.cycle_action(
@@ -278,7 +293,7 @@ class Turn:
         await self._remember(text, spoken)
 
     async def _acknowledge_ui(self, text: str, spoken: str | None = None) -> AsyncIterator[Event]:
-        spoken = spoken or fastpath.reply("yes", self.language.code)
+        spoken = spoken or fastpath.UI_ACKNOWLEDGMENT[self.language.code]
         async for event in self._say([spoken]):
             yield event
         async for event in self._drain():

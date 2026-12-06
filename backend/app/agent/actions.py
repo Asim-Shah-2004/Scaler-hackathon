@@ -101,7 +101,7 @@ class CancelCard(_Action):
     card_id: str
 
 
-Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace"]
+Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace", "nutrition"]
 BodyRegion = Literal["head", "left_side", "right_side", "lower_abdomen", "lower_back", "chest", "other"]
 WorkspacePanel = Literal["body", "documents", "research", "providers", "summary"]
 LessonTopic = Literal[
@@ -190,6 +190,10 @@ class UndoLast(_Action):
 class Navigate(_Action):
     type: Literal["navigate"]
     screen: Screen
+    tour: Literal["start", "next", "previous", "end"] | None = None
+    city: str | None = Field(None, min_length=2, max_length=75)
+    meal: Literal["breakfast", "lunch", "snack", "dinner"] | None = None
+    diet: Literal["vegetarian", "vegan", "eggs"] | None = None
 
 
 class OpenPeriodLog(_Action):

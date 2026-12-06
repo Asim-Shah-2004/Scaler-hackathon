@@ -3,7 +3,7 @@ import { Wordmark } from './Brand'
 import { Orb } from './Orb'
 import { useApp, type Route } from '../state'
 
-export function Sidebar({ onFindDoctor }: { onFindDoctor: () => void }) {
+export function Sidebar() {
   const { t, route, go, open } = useApp()
   const items: [Route, LucideIcon, string][] = [
     ['home', House, t.navHome],
@@ -11,7 +11,7 @@ export function Sidebar({ onFindDoctor }: { onFindDoctor: () => void }) {
     ['reminders', AlarmClock, t.toolReminders],
     ['cycle', CalendarHeart, t.toolCycle],
     ['care', HeartHandshake, t.toolCareTeam],
-    ['clinics', MapPinned, t.firstTaskDoctor],
+    ['clinics', MapPinned, t.featureClinicsLabel],
     ['workspace', Scan, t.careWorkspace],
     ['profile', UserRound, t.toolProfile],
   ]
@@ -30,7 +30,7 @@ export function Sidebar({ onFindDoctor }: { onFindDoctor: () => void }) {
       </button>
       <nav className="side-nav">
         {items.map(([key, Icon, label]) => (
-          <button key={key} className={`side-link ${route === key ? 'on' : ''}`} onClick={key === 'clinics' ? onFindDoctor : () => go(key)} aria-current={route === key}>
+          <button key={key} className={`side-link ${route === key ? 'on' : ''}`} onClick={() => go(key)} aria-current={route === key}>
             <Icon size={18} /> {label}
           </button>
         ))}

@@ -2,6 +2,7 @@ import { Download, RefreshCw } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AuthFrame } from './components/AuthFrame'
 import { Sheet } from './components/Sheet'
+import type { Feature } from './components/FeatureHub'
 import { MiniVoice } from './components/MiniVoice'
 import { Sidebar } from './components/Sidebar'
 import { Tour } from './components/Tour'
@@ -12,6 +13,7 @@ import { read, write } from './lib/storage'
 import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
 import { guides, homeSteps } from './lib/guides'
+import './styles/discover.css'
 import { useVoiceSession, VoiceSessionProvider } from './lib/voiceSession'
 import { Asha } from './screens/Asha'
 import { CareTeam } from './screens/CareTeam'
@@ -22,6 +24,7 @@ import { Cycle, type CycleRequest } from './screens/Cycle'
 import { Home, type FirstTask } from './screens/Home'
 import { Language } from './screens/Language'
 import { Login } from './screens/Login'
+import { Nutrition, type NutritionRequest } from './screens/Nutrition'
 import { Onboarding } from './screens/Onboarding'
 import { Profile } from './screens/Profile'
 import { Reminders } from './screens/Reminders'
@@ -54,6 +57,8 @@ function PatientApp() {
   const [workspaceOpened, setWorkspaceOpened] = useState(false)
   const [cycleOpened, setCycleOpened] = useState(false)
   const [chatOpened, setChatOpened] = useState(false)
+  const [clinicRequest, setClinicRequest] = useState<{ city?: string } | null>(null)
+  const [nutritionRequest, setNutritionRequest] = useState<NutritionRequest>(null)
 
   const openTool = useCallback((mode: WorkspaceRequest['mode']) => {
     setWorkspaceRequest({ mode, fromOutside: getView().route !== 'workspace' })
@@ -70,6 +75,21 @@ function PatientApp() {
     go('cycle')
     setCycleRequest(task === 'period' ? { type: 'open_period_log' } : { type: 'open_cycle_view', panel: 'checkin' })
   }, [go, openTool])
+
+  const openFeature = useCallback((feature: Feature) => {
+    if (feature === 'doctors' || feature === 'reports') {
+      openTool(feature === 'doctors' ? 'providers' : 'documents')
+      return
+    }
+    if (feature === 'body' || feature === 'research' || feature === 'summary') {
+      openTool(feature)
+      return
+    }
+    if (feature === 'clinics') setClinicRequest({})
+    if (feature === 'nutrition') setNutritionRequest(null)
+    go(feature)
+    open(null)
+  }, [go, open, openTool])
 
   useEffect(() => { if (route === 'cycle') setCycleOpened(true) }, [route])
   useEffect(() => { if (overlay?.kind === 'chat') setChatOpened(true) }, [overlay])
@@ -123,8 +143,10 @@ function PatientApp() {
         setWorkspaceRequest({ mode: 'body', edit: action.operation })
       }
       if (action.type === 'navigate') {
-        if (action.screen === 'chat') open({ kind: 'chat' })
+        if (action.screen === 'chat') open({ kind: 'chat', tour: action.tour, tourId: action.tour ? performance.now() : undefined })
         else {
+          if (action.screen === 'clinics') setClinicRequest({ city: action.city })
+          if (action.screen === 'nutrition') setNutritionRequest({ meal: action.meal, diet: action.diet })
           go(action.screen)
           open(null)
         }
@@ -160,15 +182,16 @@ function PatientApp() {
     )
   return (
     <VoiceSessionProvider onUi={onUi}>
-    <div className={`frame ${profile?.discreet ? 'discreet' : ''}`}>
-      <Sidebar onFindDoctor={() => openTool('providers')} />
+    <div className={`frame ${route === 'home' ? 'frame-landing' : ''} ${profile?.discreet ? 'discreet' : ''}`}>
+      {route !== 'home' && <Sidebar />}
       <main className="content">
-      {route === 'home' && <Home onExplore={() => openTool('research')} onTask={openTask} />}
+      {route === 'home' && <Home />}
       {route === 'visits' && <Visits onFindDoctor={() => openTool('providers')} />}
       {route === 'reminders' && <Reminders />}
       {(route === 'cycle' || cycleOpened) && <div hidden={route !== 'cycle'}><Cycle requested={cycleRequest} onRequestShown={cycleRequestShown} /></div>}
       {route === 'care' && <CareTeam />}
-      {route === 'clinics' && <Clinics onFindDoctor={() => openTool('providers')} />}
+      {route === 'clinics' && <Clinics request={clinicRequest} onFindDoctor={() => openTool('providers')} />}
+      {route === 'nutrition' && <Nutrition request={nutritionRequest} /> }
       {route === 'profile' && <Profile onTour={startTour} />}
       {(route === 'workspace' || workspaceOpened) && (
         <div hidden={route !== 'workspace'}>
@@ -177,9 +200,9 @@ function PatientApp() {
       )}
       </main>
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
-      {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} /></div>}
+      {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} tour={overlay?.tour} tourId={overlay?.tourId} onFeature={openFeature} /></div>}
       <Guides tour={tour} onTourDone={endTour} />
-      {route !== 'workspace' && route !== 'cycle' && <MiniVoice />}
+      {route !== 'workspace' && route !== 'cycle' && route !== 'home' && <MiniVoice />}
     </div>
     </VoiceSessionProvider>
   )

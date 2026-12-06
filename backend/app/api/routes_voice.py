@@ -43,6 +43,7 @@ async def turn(
     cycle_panel: Annotated[CyclePanel | None, Form()] = None,
     cycle_day: Annotated[date | None, Form()] = None,
     cycle_editing: Annotated[bool, Form()] = False,
+    touring: Annotated[bool, Form()] = False,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
@@ -66,6 +67,7 @@ async def turn(
         cycle_panel=cycle_panel,
         cycle_day=cycle_day.isoformat() if cycle_day else None,
         cycle_editing=cycle_editing,
+        touring=touring,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),

@@ -1,0 +1,75 @@
+.home-landing { max-width: 680px; margin-inline: auto; }
+.home-landing .mini-voice.inline-voice { position: static; width: 100%; transform: none; margin-top: 12px; }
+.frame.frame-landing { grid-template-columns: minmax(0, 1fr); }
+.frame-landing .content .home-landing { max-width: 790px; }
+.home-masthead { margin-bottom: 26px; }
+.home-masthead .wordmark { font-family: Georgia, 'Times New Roman', serif; color: #29432e; font-weight: 500; font-size: clamp(25px, 6.4vw, 34px); letter-spacing: -.064em; gap: 6px; }
+.home-masthead .wordmark svg { width: 30px; height: 30px; }
+.home-masthead .icon-btn { flex: none; }
+.home-notifications { position: relative; }
+.home-notifications i { position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: #ae533c; border: 2px solid var(--bg); }
+.home-intro { margin-bottom: 20px; }
+.home-intro h1 { font-size: clamp(28px, 8vw, 41px); line-height: 1.12; margin: 0; overflow-wrap: anywhere; }
+.home-intro p { margin: 8px 0 0; color: var(--muted); }
+.home-sakhi { text-align: center; display: grid; justify-items: center; padding: 22px 18px; border-radius: 32px; background: #e5eddf; background: radial-gradient(ellipse at 50% 0%,#fcfdf8,var(--mist) 80%); border: 1px solid #d9e3d3; }
+.home-sakhi-figure { min-height: 126px; display: grid; place-items: center; width: 100%; }
+.home-sakhi h2 { font-size: clamp(22px, 6vw, 30px); line-height: 1.18; margin: 8px 0 0; color: var(--forest); }
+.home-sakhi p { max-width: 290px; font-size: 13px; margin: 8px 0 20px; }
+.home-sakhi-actions { width: min(340px, 100%); display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.home-sakhi-actions .btn { padding-inline: 8px; white-space: normal; min-width: 0; }
+.home-sakhi-actions .btn svg { flex: none; }
+.home-sakhi-actions .ghost { background: #ffffff88; border-color: #cbd9ca; }
+.home-visit { width: 100%; margin-top: 14px; padding: 13px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; color: var(--forest); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; text-align: start; }
+.home-visit strong,.home-visit small { display: block; overflow-wrap: anywhere; }
+.home-landing .discreet-chip { margin-top: 12px; }
+.feature-hub { margin: 8px auto 6px; width: calc(100% - 32px); max-width: 580px; overflow: auto; max-height: min(58dvh, 530px); flex: 0 1 auto; padding: 14px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+.feature-hub h2 { margin: 0 0 12px; font-size: clamp(18px,5vw,23px); line-height: 1.22; color: var(--forest); }
+.feature-hub > .btn { margin-top: 12px; }
+.feature-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.feature-chips button { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 5px 9px; max-width: 100%; border: 1px solid #d3e1d0; border-radius: 999px; background: #eef3eb; color: var(--forest); font-size: 12px; line-height: 1.2; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
+.feature-chips button svg { flex: none; }
+.feature-chips button[aria-current] { background: var(--forest); color: #fff; }
+.feature-tour { margin-top: 12px; background: var(--mist); border-radius: 14px; padding: 10px 12px 12px; text-align: start; }
+.feature-tour h3 { margin: 0; }
+.feature-tour p { font-size: 13px; margin: 6px 0; }
+.feature-tour-actions { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; align-items: center; }
+.feature-tour-actions .btn { white-space: normal; }
+.chat-panel .chat-head .icon-btn { flex-shrink: 0; }
+.chat-panel .chat-log { min-height: 54px; }
+.clinic-page,.nutrition-page { display: grid; gap: 14px; align-content: start; }
+.doctor-results-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.clinic-card,.doctor-tile { --tone: #e7efdd; background: var(--tone); border: 1px solid #d9e1d6; border-radius: 18px; overflow: hidden; min-width: 0; }
+:is(.clinic-card,.doctor-tile)[data-colour="1"] { --tone: #f5e7db; }
+:is(.clinic-card,.doctor-tile)[data-colour="2"] { --tone: #e8e6f1; }
+.doctor-tile-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1.55; object-fit: cover; background: var(--tone); }
+.doctor-tile strong { margin: 7px 0 0; display: block; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.doctor-results-grid { min-width: 0; grid-column: 1 / -1; }
+.doctor-tile { display: block; padding: 0; text-align: start; }
+.doctor-tile[aria-pressed="true"] { outline: 2px solid var(--forest); outline-offset: -2px; }
+.doctor-tile-photo { position: relative; isolation: isolate; }
+.doctor-tile-photo span { position: absolute; left: 9px; bottom: 9px; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #ffffff8a; border-radius: 50%; background: var(--tone); color: var(--forest); font-weight: 700; }
+.provider-illustration { position: absolute; inset: auto 5px 5px auto; border-radius: 12px; background: #fff; color: #33443a; padding: 2px 6px; font-size: 10px; }
+.doctor-tile-copy { display: grid; gap: 4px; padding: 10px; }
+.doctor-tile-copy strong { margin: 0; }
+.doctor-tile-copy small,.doctor-tile-copy span { font-size: 11px; overflow-wrap: anywhere; }
+.nutrition-page h1 { margin: 0; }
+.nutrition-intro { display: flex; gap: 12px; align-items: start; padding: 16px; border-radius: 20px; background: var(--mist); color: var(--forest); }
+.nutrition-intro svg { flex: none; }
+.nutrition-intro :is(h2,p) { margin: 0; }
+.nutrition-intro p { font-size: 13px; margin-top: 4px; }
+.nutrition-preference { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--forest); }
+.nutrition-preference select { min-height: 44px; background: var(--surface); color: var(--ink); font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.nutrition-meals { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.nutrition-meals button { display: grid; justify-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; padding: 8px 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 11px; }
+.nutrition-meals button[aria-pressed="true"] { color: #fff; background: var(--forest); }
+.nutrition-results { min-width: 0; border-radius: 20px; overflow: hidden; background: #edf2e5; }
+.nutrition-photo { display: block; width: 100%; height: auto; aspect-ratio: 1.78; object-fit: cover; }
+.nutrition-recipe-list { padding: 10px; display: grid; gap: 6px; }
+.nutrition-recipe-list button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; width: 100%; color: var(--forest); background: var(--surface); border-radius: 13px; padding: 10px; text-align: start; }
+.nutrition-source { display: inline-flex; align-items: center; gap: 5px; color: var(--forest); font-size: 12px; }
+@media (min-width: 900px) {
+  .content .home-landing .home-top { display: inline-flex; }
+  .home-sakhi { padding-block: 36px; }
+  .doctor-results-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .doctor-tile strong { font-size: 17px; }
+}

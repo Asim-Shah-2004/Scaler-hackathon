@@ -14,7 +14,7 @@ async def apply(store: DocumentStore, user: Doc, action: act.Action) -> tuple[di
         )
     if isinstance(action, act.SetDiscreet):
         return action.model_dump(), await users.update(store, user, {"discreet": action.on})
-    if isinstance(action, act.OpenPeriodLog):
+    if isinstance(action, (act.Navigate, act.OpenPeriodLog)):
         return action.model_dump(mode="json", exclude_none=True), user
     if isinstance(action, act.OpenCycleView) and action.submit:
         return action.model_dump(exclude_none=True), user

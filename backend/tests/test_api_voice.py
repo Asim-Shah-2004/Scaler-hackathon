@@ -235,3 +235,23 @@ def test_cycle_controls_use_selected_date_without_the_language_model(api):
 def test_model_cannot_submit_the_open_cycle_editor(api):
     api.c.groq.replies.append(reply("Review your draft first.", {"type": "open_cycle_view", "submit": True}))
     assert not ui_events(api.turn(api.login(), text="What should I do with my diary?"))
+
+
+def test_feature_tour_and_meals_work_from_the_voice_screen(api):
+    headers = api.login()
+
+    def command(text, **updates):
+        data = {"text": text, "screen": "voice", "underlying_screen": "home", "language": "en-IN", "speak": "false"}
+        response = api.client.post("/v1/voice/turn", headers=headers, data={**data, **updates})
+        return ui_events([json.loads(line) for line in response.text.splitlines()])
+
+    assert command("What can I do in this app?") == [{"type": "navigate", "screen": "chat", "tour": "start"}]
+    assert command("Next feature", screen="chat", touring="true") == [
+        {"type": "navigate", "screen": "chat", "tour": "next"}
+    ]
+    assert command("Find a clinic") == [{"type": "navigate", "screen": "clinics"}]
+    assert command("Open report analysis") == [{"type": "open_document_review"}]
+    assert command("Show vegan lunch", underlying_screen="nutrition") == [
+        {"type": "navigate", "screen": "nutrition", "meal": "lunch", "diet": "vegan"}
+    ]
+    assert api.c.groq.payloads == []

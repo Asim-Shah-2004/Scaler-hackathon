@@ -96,7 +96,8 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Coordinator desk** | Priority queue, patient snapshot, one-tap call, voice-dictated notes, timeline updates |
 | **Safety first** | Red-flag phrases trigger 108, 102, 112, 14416 and 181 before the model replies |
 | **Privacy** | One-tap eye on Home blurs health details on every screen, neutral reminder words, delete-all, no audio stored |
-| **Onboarding** | Language preview, OTP with resend, and a choice of first task. Home opens period logging, doctor search, and report upload directly. Tours can be opened from Profile and Cycle |
+| **Onboarding** | Language preview, OTP with resend, and a choice of first task. Home opens Voice and Chat. Chat groups the care tools as shortcuts and includes a spoken walkthrough. Tours can be opened from Profile and Cycle |
+| **Meal plans** | General Indian meal ideas with dietary preferences, recipes and ICMR–NIN dietary guidance |
 | **Ask Sakhi anywhere** | A floating Sakhi button on every screen starts live voice without leaving the page; haptic feedback on taps, confirmations and voice turns |
 | **Updates** | Web releases reach installed apps automatically; new APKs are offered in-app |
 | **Desktop** | Sidebar layout on wide screens, split-screen sign-in, centred dialogs |

@@ -232,6 +232,12 @@ def test_provider_search_uses_public_listings_and_excludes_closed_places(api, mo
     body = json.loads(google_request.content)
     assert body == {"textQuery": "Gynaecologist near Bengaluru, India", "regionCode": "IN", "pageSize": 10}
     assert "Authorization" not in google_request.headers
+    clinics = api.client.post(
+        "/v1/providers/search", json={"city": "Bengaluru", "directory": "clinic"}, headers=headers
+    )
+    assert clinics.status_code == 200 and clinics.json() == result.json()
+    last_request = [request for request in seen if request.url.host == "places.googleapis.com"][-1]
+    assert json.loads(last_request.content)["textQuery"] == "Gynaecologist clinic near Bengaluru, India"
 
 
 def test_provider_search_caps_google_requests_across_users(api, mock_http, monkeypatch):

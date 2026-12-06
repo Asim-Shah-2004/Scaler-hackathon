@@ -21,6 +21,7 @@ SCREENS: dict[str, str] = {
     "profile": r"profile|settings|प्रोफ़ाइल|प्रोफाइल|सेटिंग",
     "chat": r"\bchat\b|typing|चैट",
     "workspace": r"care canvas|care workspace|केयर कैनवस",
+    "nutrition": r"nutrition|meal plan|diet plan|पोषण|डाइट",
     "home": r"\bhome\b|main screen|होम|मुख्य",
 }
 SCREEN_PATTERNS = {screen: re.compile(pattern, re.IGNORECASE) for screen, pattern in SCREENS.items()}
@@ -371,6 +372,61 @@ def workspace_action(text: str, panel: act.WorkspacePanel | None) -> act.Action 
             return act.OpenProviderDetails(
                 type="open_provider_details", index={"first": 0, "second": 1, "third": 2}.get(match[1], -1)
             )
+    return None
+
+
+def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
+    words = text.lower().strip(" .?!।")
+    if re.search(
+        r"\b(?:what (?:can (?:i|we|you) (?:do|help)|does (?:this|the) app do)|show (?:me )?(?:your|the|all) features|"
+        r"(?:app|feature) tour|how (?:can|do) i use (?:this|the) app)\b|इस ऐप में क्या|ऐप के फीचर",
+        words,
+    ):
+        return act.Navigate(type="navigate", screen="chat", tour="start")
+    if screen == "chat" and touring:
+        for command, phrases in (
+            ("next", {"next", "next feature", "आगे", "अगला"}),
+            ("previous", {"previous", "previous feature", "पिछला"}),
+            ("end", {"end tour", "exit tour", "टूर बंद करो"}),
+        ):
+            if words in phrases:
+                return act.Navigate(type="navigate", screen="chat", tour=command)
+    if screen == "nutrition" and VERB.search(words):
+        meal = re.search(r"\b(breakfast|lunch|snack|dinner)\b", words)
+        diet = re.search(r"\b(vegetarian|vegan|eggs)\b", words)
+        if meal or diet:
+            return act.Navigate(
+                type="navigate", screen="nutrition", meal=meal[1] if meal else None, diet=diet[1] if diet else None
+            )
+    direct = re.fullmatch(
+        r"(?:open|show(?: me)?) (?:the |my )?(period tracker|cycle tracker|meal plans?|nutrition|profile|"
+        r"reminders|visits|care team|care summary|anatomy lessons?)",
+        words,
+    )
+    if direct:
+        label = direct[1]
+        if label == "care summary":
+            return act.OpenCareSummary(type="open_care_summary")
+        if label.startswith("anatomy"):
+            return act.OpenResearch(type="open_research")
+        target = {
+            "period tracker": "cycle",
+            "cycle tracker": "cycle",
+            "meal plan": "nutrition",
+            "meal plans": "nutrition",
+            "care team": "care",
+        }.get(label, label)
+        return act.Navigate(type="navigate", screen=target)
+    if re.fullmatch(r"(?:find|show(?: me)?) (?:a |the )?(?:nearby )?doctors?(?: in .+)?", words):
+        return _providers(text)
+    if re.fullmatch(r"(?:open|show(?: me)?|find) (?:the |my |a )?(?:nearby )?clinics?(?: in .+)?", words):
+        location = PROVIDER_CITY.search(text.rstrip(" .!?।"))
+        city = location[1].strip() if location else None
+        return act.Navigate(type="navigate", screen="clinics", city=city if city and 2 <= len(city) <= 75 else None)
+    if VERB.search(words) and re.search(r"\b(?:3d (?:body|canvas|body map)|anatomy canvas)\b", words):
+        return act.ShowBodyMap(type="show_body_map")
+    if VERB.search(words) and re.search(r"\b(?:report analysis|reports?|clinic documents)\b", words):
+        return act.OpenDocumentReview(type="open_document_review")
     return None
 
 

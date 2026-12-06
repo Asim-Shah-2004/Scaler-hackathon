@@ -71,6 +71,7 @@ class FollowUp(BaseModel):
 
 
 class ProviderSearch(BaseModel):
+    directory: Literal["doctor", "clinic"] = "doctor"
     city: str | None = Field(None, min_length=2, max_length=75, pattern=r"\S")
     specialty: Specialty = "gynaecology"
     lat: float | None = Field(None, ge=-90, le=90)
@@ -259,6 +260,8 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
         raise HTTPException(429, "Please wait before starting another search")
     await _reserve_provider_search(c.store)
     specialty = facilities.SPECIALTIES[body.specialty]
+    if body.directory == "clinic":
+        specialty = f"{specialty} clinic"
     search = {
         "textQuery": f"{specialty} near {body.city.strip()}, India" if body.city else specialty,
         "regionCode": "IN",

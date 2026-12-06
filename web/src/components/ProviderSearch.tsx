@@ -10,7 +10,7 @@ import { ProviderMap } from './ProviderMap'
 
 const specialties: ProviderSpecialty[] = ['gynaecology', 'obstetrics', 'endocrinology', 'fertility', 'mental_health', 'nutrition', 'general']
 
-export function ProviderSearch({ request }: { request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number } | null }) {
+export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 'doctor' | 'clinic'; request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number } | null }) {
   const { t, profile, config } = useApp()
   const { convo: { phase, speakText }, active } = useVoiceSession()
   const profileCity = profile?.city ?? ''
@@ -44,7 +44,7 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
     setIndex(0)
     setExpanded(false)
     try {
-      const found = await api.searchProviders(typeof location === 'string' ? { city: location.trim() } : location, kind, controller.signal)
+      const found = await api.searchProviders(typeof location === 'string' ? { city: location.trim() } : location, kind, controller.signal, directory)
       if (controller.signal.aborted) return
       setResults(found)
       setStatus('ready')
@@ -52,7 +52,7 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
       if (controller.signal.aborted) return
       setStatus(error instanceof ApiError && error.status === 503 ? 'unavailable' : 'error')
     }
-  }, [])
+  }, [directory])
 
   useEffect(() => () => {
     searchGeneration.current += 1
@@ -128,8 +128,8 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
   }, [active, config?.voice.tts, phase, speakText, statusText])
 
   return (
-    <section className="provider-studio">
-      <p className="body">{t.findDoctorIntro}</p>
+    <section className="provider-studio" data-directory={directory}>
+      {directory === 'doctor' && <p className="body">{t.findDoctorIntro}</p>}
       <form className="provider-toolbar" onSubmit={event => { event.preventDefault(); void search(city, specialty) }}>
         <label className="workspace-field">
           {t.providerLocation}
@@ -149,7 +149,19 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
       <div role="status" className="provider-status">{statusText}</div>
       {(status === 'searching' || status === 'locating') && <div className="provider-radar" aria-hidden><span /><i /><i /><i /></div>}
       {results.length > 0 && <div className="provider-results">
-        <ProviderMap entries={results} current={current} onSelect={selectPin} />
+        <div className="doctor-results-grid">
+          {results.map((entry, position) => <button type="button" className={`doctor-tile ${directory === 'clinic' ? 'clinic-card' : ''}`} key={entry.id}
+            aria-pressed={position === index} onClick={() => selectPin(entry.id)} data-colour={position % 3}>
+            <div className="doctor-tile-photo">
+              <img src={`${import.meta.env.BASE_URL}discover/${directory}.webp`} width="320" height="215" alt="" loading="lazy" />
+              {directory === 'doctor' ? <span aria-hidden>{entry.name.replace(/^dr\.?\s+/i, '').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')}</span> : <small className="provider-illustration">{t.clinicIllustration}</small>}
+            </div>
+            <div className="doctor-tile-copy">
+              <small>{specialtyName(t, specialty)}</small><strong>{entry.name}</strong>
+              {entry.address && <span>{entry.address}</span>}
+            </div>
+          </button>)}
+        </div>
         {current && <article className="provider-result" key={current.id} onPointerDown={event => {
           if (!(event.target instanceof Element) || event.target.closest('button, a')) return
           touchStart.current = { x: event.clientX, y: event.clientY }
@@ -186,6 +198,7 @@ export function ProviderSearch({ request }: { request: { city?: string | null; s
             <button className="icon-btn" type="button" disabled={index === results.length - 1} aria-label={t.providerSkip} onClick={() => { setIndex(index + 1); setExpanded(false) }}><ArrowRight size={19} /></button>
           </div>
         </article>}
+        <ProviderMap entries={results} current={current} onSelect={selectPin} />
         {shortlist.length > 0 && <div className="provider-shortlist" aria-label={t.providerShortlist}>
           {results.filter(entry => shortlist.includes(entry.id)).map(entry => <button key={entry.id} type="button" onClick={() => selectPin(entry.id)}>{entry.name}<ArrowRight size={16} /></button>)}
         </div>}

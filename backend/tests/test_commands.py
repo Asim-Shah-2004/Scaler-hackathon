@@ -4,7 +4,7 @@ from app.agent import commands
 
 
 def kinds(text):
-    return [action.model_dump() for action in commands.detect(text)]
+    return [action.model_dump(exclude_none=action.type == "navigate") for action in commands.detect(text)]
 
 
 @pytest.mark.parametrize(

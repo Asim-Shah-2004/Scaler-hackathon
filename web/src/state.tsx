@@ -7,8 +7,8 @@ import { read, write } from './lib/storage'
 import type { AnatomyModel } from './lib/anatomy'
 import type { AppConfig, BodyRegion, CyclePanel, Home, LessonTopic, Profile, WorkspacePanel } from './lib/types'
 
-export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace'
-export type Overlay = { kind: 'voice' | 'chat'; seed?: string } | null
+export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace' | 'nutrition'
+export type Overlay = { kind: 'voice' | 'chat'; seed?: string; tour?: 'start' | 'next' | 'previous' | 'end'; tourId?: number } | null
 export type AppView = { route: Route; overlay: Overlay; revision: number; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean }
 
 function linkedRoute(): Route {
@@ -94,7 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }, [])
   const open = useCallback((next: Overlay) => {
-    if (view.current.overlay?.kind !== next?.kind || view.current.overlay?.seed !== next?.seed) {
+    if (view.current.overlay?.kind !== next?.kind || view.current.overlay?.seed !== next?.seed || view.current.overlay?.tourId !== next?.tourId) {
       view.current = { ...view.current, overlay: next, revision: view.current.revision + 1 }
     }
     setOverlay(next)
