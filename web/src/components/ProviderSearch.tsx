@@ -1,14 +1,26 @@
-import { ArrowLeft, ArrowRight, Crosshair, ExternalLink, MapPin, Phone, Search } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowRight, Bookmark, Crosshair, ExternalLink, MapPin, Phone, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from '../lib/api'
 import { fmt } from '../lib/i18n'
 import { specialty as specialtyName } from '../lib/labels'
 import { useVoiceSession } from '../lib/voiceSession'
 import type { ProviderDetails, ProviderListing, ProviderSpecialty } from '../lib/types'
 import { useApp } from '../state'
+import { Sheet } from './Sheet'
 import { ProviderMap } from './ProviderMap'
 
 const specialties: ProviderSpecialty[] = ['gynaecology', 'obstetrics', 'endocrinology', 'fertility', 'mental_health', 'nutrition', 'general']
+
+function directoryArtwork(entries: ProviderListing[], directory: 'doctor' | 'clinic') {
+  const used = new Set<number>()
+  return entries.map(entry => {
+    const hash = Array.from(entry.id).reduce((value, character) => Math.imul(value, 31) + character.charCodeAt(0), 0)
+    let slot = (hash >>> 0) % 12
+    while (used.has(slot) && used.size < 12) slot = (slot + 1) % 12
+    used.add(slot)
+    return `${import.meta.env.BASE_URL}discover/${directory}-${slot + 1}.webp`
+  })
+}
 
 export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 'doctor' | 'clinic'; request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number } | null }) {
   const { t, profile, config } = useApp()
@@ -20,16 +32,17 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
   const [shortlist, setShortlist] = useState<string[]>([])
   const [index, setIndex] = useState(0)
   const [expanded, setExpanded] = useState(false)
-  const [details, setDetails] = useState<ProviderDetails>()
-  const [detailsFailed, setDetailsFailed] = useState(false)
+  const [lookup, setLookup] = useState<{ id: string; details?: ProviderDetails; failed?: boolean }>()
   const [status, setStatus] = useState<'idle' | 'locating' | 'location-denied' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
   const cityField = useRef<HTMLInputElement>(null)
   const searchJob = useRef<AbortController | null>(null)
   const searchGeneration = useRef(0)
   const spoken = useRef('')
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
   const opening = useRef<typeof request>(null)
   const current = results[index]
+  const details = current && lookup?.id === current.id ? lookup.details : undefined
+  const detailsFailed = current && lookup?.id === current.id && lookup.failed
+  const artwork = useMemo(() => directoryArtwork(results, directory), [directory, results])
 
   const search = useCallback(async (location: string | { lat: number; lon: number }, kind: ProviderSpecialty) => {
     if (typeof location === 'string' && location.trim().length < 2) return
@@ -82,11 +95,10 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
   useEffect(() => {
     if (!expanded || !current) return
     const controller = new AbortController()
-    setDetails(undefined)
-    setDetailsFailed(false)
+    setLookup(undefined)
     void api.providerDetails(current.id, controller.signal).then(value => {
-      if (!controller.signal.aborted) setDetails(value)
-    }).catch(() => { if (!controller.signal.aborted) setDetailsFailed(true) })
+      if (!controller.signal.aborted) setLookup({ id: current.id, details: value })
+    }).catch(() => { if (!controller.signal.aborted) setLookup({ id: current.id, failed: true }) })
     return () => controller.abort()
   }, [current, expanded])
 
@@ -149,61 +161,47 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
       <div role="status" className="provider-status">{statusText}</div>
       {(status === 'searching' || status === 'locating') && <div className="provider-radar" aria-hidden><span /><i /><i /><i /></div>}
       {results.length > 0 && <div className="provider-results">
-        <div className="doctor-results-grid">
-          {results.map((entry, position) => <button type="button" className={`doctor-tile ${directory === 'clinic' ? 'clinic-card' : ''}`} key={entry.id}
-            aria-pressed={position === index} onClick={() => selectPin(entry.id)} data-colour={position % 3}>
-            <div className="doctor-tile-photo">
-              <img src={`${import.meta.env.BASE_URL}discover/${directory}.webp`} width="320" height="215" alt="" loading="lazy" />
-              {directory === 'doctor' ? <span aria-hidden>{entry.name.replace(/^dr\.?\s+/i, '').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')}</span> : <small className="provider-illustration">{t.clinicIllustration}</small>}
-            </div>
-            <div className="doctor-tile-copy">
-              <small>{specialtyName(t, specialty)}</small><strong>{entry.name}</strong>
-              {entry.address && <span>{entry.address}</span>}
-            </div>
+        <div className="provider-map-top">
+          <ProviderMap entries={results} current={current} onSelect={selectPin} />
+        </div>
+        <div className="provider-directory-list">
+          <p className="provider-directory-credit">{t.clinicIllustration} · <span translate="no">Google Maps</span></p>
+          {results.map((entry, position) => <button type="button" className="provider-directory-row" key={entry.id}
+            aria-haspopup="dialog" aria-expanded={expanded && position === index} onClick={() => selectPin(entry.id)}>
+            <img src={artwork[position]} width="112" height="84" alt="" loading={position > 2 ? 'lazy' : 'eager'} />
+            <strong>{entry.name}</strong>
+            {shortlist.includes(entry.id) && <Bookmark size={15} fill="currentColor" aria-label={t.providerShortlist} />}
+            <ArrowRight size={17} aria-hidden />
           </button>)}
         </div>
-        {current && <article className="provider-result" key={current.id} onPointerDown={event => {
-          if (!(event.target instanceof Element) || event.target.closest('button, a')) return
-          touchStart.current = { x: event.clientX, y: event.clientY }
-        }} onPointerCancel={() => { touchStart.current = null }} onPointerUp={event => {
-          const start = touchStart.current
-          touchStart.current = null
-          if (!start) return
-          const delta = event.clientX - start.x
-          if (Math.abs(delta) <= 50 || Math.abs(delta) <= Math.abs(event.clientY - start.y)) return
-          if (delta > 0) setShortlist(items => items.includes(current.id) || items.length === 2 ? items : [...items, current.id])
-          setIndex(next => Math.min(next + 1, results.length - 1))
-          setExpanded(false)
-        }}>
-          <small>{index + 1} / {results.length}</small>
-          <h2>{current.name}</h2>
-          {current.address && <p><MapPin size={16} /> {current.address}</p>}
-          <div className="workspace-actions">
-            <button className="btn sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{t.providerDetails}</button>
-            {current.maps_url && <a className="btn sm ghost" href={current.maps_url} target="_blank" rel="noreferrer">{t.providerOpenMaps} <ExternalLink size={14} /></a>}
+      </div>}
+      <Sheet open={Boolean(expanded && current)} onClose={() => setExpanded(false)} label={current?.name}>
+        {current && <article className="provider-listing-sheet">
+          <div className="provider-sheet-image">
+            <img src={artwork[index]} width="480" height="220" alt="" />
+            <small>{t.clinicIllustration}</small>
+            <button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label={t.back}><X size={20} /></button>
           </div>
-          {expanded && <div className="provider-detail" aria-live="polite">
+          <h2>{current.name}</h2>
+          {current.address && <p className="provider-sheet-address"><MapPin size={16} />{current.address}</p>}
+          <div className="provider-sheet-actions">
+            {details?.phone && <a className="btn sm" href={`tel:${details.phone.replace(/[^+\d]/g, '')}`}><Phone size={15} />{t.call}</a>}
+            {current.maps_url && <a className="btn sm soft" href={current.maps_url} target="_blank" rel="noreferrer"><MapPin size={15} />{t.providerOpenMaps}</a>}
+            <button className="icon-btn" type="button" aria-label={t.providerShortlist} aria-pressed={shortlist.includes(current.id)}
+              disabled={shortlist.length === 2 && !shortlist.includes(current.id)}
+              onClick={() => setShortlist(items => items.includes(current.id) ? items.filter(id => id !== current.id) : [...items, current.id])}>
+              <Bookmark size={19} fill={shortlist.includes(current.id) ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+          <div className="provider-detail" aria-live="polite">
             {!details && <span>{detailsFailed ? t.providerUnavailable : t.statusThinking}</span>}
-            {details?.phone && <a href={'tel:' + details.phone.replace(/[^+\d]/g, '')}><Phone size={15} /> {details.phone}</a>}
-            {details?.website && <a href={details.website} target="_blank" rel="noreferrer"><ExternalLink size={15} /> {t.providerWebsite}</a>}
-            {!!details?.hours?.length && <ul aria-label={t.providerHours}>{details.hours.map(day => <li key={day}>{day}</li>)}</ul>}
+            {details?.website && <a href={details.website} target="_blank" rel="noreferrer">{t.providerWebsite} <ExternalLink size={14} /></a>}
+            {!!details?.hours?.length && <details><summary>{t.providerHours}</summary><ul>{details.hours.map(day => <li key={day}>{day}</li>)}</ul></details>}
             {details?.wheelchair_entrance && <p>{t.providerAccessible}</p>}
             <small>{t.providerListingOnly}</small>
-          </div>}
-          <div className="provider-controls">
-            <button className="icon-btn" type="button" disabled={index === 0} aria-label={t.back} onClick={() => { setIndex(index - 1); setExpanded(false) }}><ArrowLeft size={19} /></button>
-            <button className="btn sm ghost" type="button" aria-pressed={shortlist.includes(current.id)}
-              disabled={shortlist.length === 2 && !shortlist.includes(current.id)}
-              onClick={() => setShortlist(items => items.includes(current.id) ? items.filter(id => id !== current.id) : [...items, current.id])}>{t.providerShortlist}</button>
-            <button className="icon-btn" type="button" disabled={index === results.length - 1} aria-label={t.providerSkip} onClick={() => { setIndex(index + 1); setExpanded(false) }}><ArrowRight size={19} /></button>
           </div>
         </article>}
-        <ProviderMap entries={results} current={current} onSelect={selectPin} />
-        {shortlist.length > 0 && <div className="provider-shortlist" aria-label={t.providerShortlist}>
-          {results.filter(entry => shortlist.includes(entry.id)).map(entry => <button key={entry.id} type="button" onClick={() => selectPin(entry.id)}>{entry.name}<ArrowRight size={16} /></button>)}
-        </div>}
-        <small translate="no">Google Maps</small>
-      </div>}
+      </Sheet>
     </section>
   )
 }

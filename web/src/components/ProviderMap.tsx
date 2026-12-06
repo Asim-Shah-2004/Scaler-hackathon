@@ -72,7 +72,7 @@ export function ProviderMap({ entries, current, onSelect }: {
       setMap(new Map(node.current, {
         center: { lat: 22.3, lng: 79.4 }, zoom: 4, maxZoom: 19,
         mapId: 'DEMO_MAP_ID', mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
-        gestureHandling: 'greedy', zoomControl: true,
+        gestureHandling: 'cooperative', zoomControl: true,
       }))
     }).catch(() => { if (active) setUnavailable(true) })
     return () => { active = false }

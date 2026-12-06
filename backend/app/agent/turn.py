@@ -177,9 +177,10 @@ class Turn:
                     yield event
                 await self._remember(text, spoken)
                 return
+        workspace_panel = "providers" if visible_screen == "clinics" else self.data.workspace_panel
         edit = (
-            commands.workspace_action(text, self.data.workspace_panel)
-            if visible_screen == "workspace" and not flag
+            commands.workspace_action(text, workspace_panel)
+            if visible_screen in {"workspace", "clinics"} and not flag
             else None
         )
         for action in [edit] if edit else commands.detect(text):

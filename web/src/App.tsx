@@ -57,7 +57,7 @@ function PatientApp() {
   const [workspaceOpened, setWorkspaceOpened] = useState(false)
   const [cycleOpened, setCycleOpened] = useState(false)
   const [chatOpened, setChatOpened] = useState(false)
-  const [clinicRequest, setClinicRequest] = useState<{ city?: string } | null>(null)
+  const [clinicRequest, setClinicRequest] = useState<{ city?: string; providerIndex?: number } | null>(null)
   const [nutritionRequest, setNutritionRequest] = useState<NutritionRequest>(null)
 
   const openTool = useCallback((mode: WorkspaceRequest['mode']) => {
@@ -135,9 +135,14 @@ function PatientApp() {
         go('workspace')
         open(null)
       }
-      if (action.type === 'open_provider_details' && getView().route === 'workspace' && getView().workspacePanel === 'providers') {
-        setWorkspaceRequest({ mode: 'providers', providerIndex: action.index })
-        open(null)
+      if (action.type === 'open_provider_details') {
+        if (getView().route === 'clinics') {
+          setClinicRequest({ providerIndex: action.index })
+          open(null)
+        } else if (getView().route === 'workspace' && getView().workspacePanel === 'providers') {
+          setWorkspaceRequest({ mode: 'providers', providerIndex: action.index })
+          open(null)
+        }
       }
       if (action.type === 'edit_body_map' && getView().route === 'workspace' && getView().workspacePanel === 'body') {
         setWorkspaceRequest({ mode: 'body', edit: action.operation })
@@ -202,7 +207,7 @@ function PatientApp() {
       {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
       {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} tour={overlay?.tour} tourId={overlay?.tourId} onFeature={openFeature} /></div>}
       <Guides tour={tour} onTourDone={endTour} />
-      {route !== 'workspace' && route !== 'cycle' && route !== 'home' && <MiniVoice />}
+      {route !== 'workspace' && route !== 'cycle' && route !== 'home' && route !== 'clinics' && <MiniVoice />}
     </div>
     </VoiceSessionProvider>
   )

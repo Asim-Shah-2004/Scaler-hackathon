@@ -81,7 +81,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Document review** | Follow photo preparation and extraction, zoom the source photo, confirm extracted values, attach the source photo, compare reports with matching test names and units, and set a follow-up reminder |
 | **Care summary** | Review and edit a dated summary of confirmed body marks and care notes before copying it to share |
 | **WhatsApp** | With a configured sender, link your sign-in number and ask questions. Sakhi sends links to the app for reviews and account changes |
-| **Provider search** | Find listings by area and specialty, select pins on Google Maps, shortlist entries, and open listed hours and contact details. Appointment availability and fees require clinic confirmation |
+| **Provider search** | Find listings by area and specialty, select pins on Google Maps, shortlist entries, and open listed hours and contact details. Appointment availability and fees require clinic confirmation The map sits above the results and a listing opens its details in a sheet. |
 | **Pick another time** | Visit cards show the next free slots as chips; one tap moves the booking and its reminder |
 | **Instant acknowledgement** | A short spoken "hmm, okay" covers the wait while the answer is prepared |
 | **ASHA workers** | Community health workers dictate home visits; Sakhi files them to each woman, rates risk and alerts the coordinator |

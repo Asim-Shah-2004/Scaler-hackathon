@@ -250,8 +250,10 @@ def test_feature_tour_and_meals_work_from_the_voice_screen(api):
         {"type": "navigate", "screen": "chat", "tour": "next"}
     ]
     assert command("Find a clinic") == [{"type": "navigate", "screen": "clinics"}]
+    api.c.groq.replies.append(reply("I opened the second clinic."))
+    assert command("Open the second clinic", screen="clinics") == [{"type": "open_provider_details", "index": 1}]
     assert command("Open report analysis") == [{"type": "open_document_review"}]
     assert command("Show vegan lunch", underlying_screen="nutrition") == [
         {"type": "navigate", "screen": "nutrition", "meal": "lunch", "diet": "vegan"}
     ]
-    assert api.c.groq.payloads == []
+    assert len(api.c.groq.payloads) == 1

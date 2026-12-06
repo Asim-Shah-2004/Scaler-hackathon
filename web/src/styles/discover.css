@@ -15,22 +15,34 @@
 .feature-sheet-chips { padding-block: 3px 8px; }
 .chat-panel .chat-head .icon-btn { flex-shrink: 0; }
 .chat-panel .chat-log { min-height: 54px; }
+.clinic-page .inline-voice { position: static; inset: auto; width: 100%; transform: none; z-index: auto; }
+.clinic-page .voice-fab.inline-voice .fab-text { flex: 1; }
 .clinic-page,.nutrition-page { display: grid; gap: 14px; align-content: start; }
-.doctor-results-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.clinic-card,.doctor-tile { --tone: #e7efdd; background: var(--tone); border: 1px solid #d9e1d6; border-radius: 18px; overflow: hidden; min-width: 0; }
-:is(.clinic-card,.doctor-tile)[data-colour="1"] { --tone: #f5e7db; }
-:is(.clinic-card,.doctor-tile)[data-colour="2"] { --tone: #e8e6f1; }
-.doctor-tile-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1.55; object-fit: cover; background: var(--tone); }
-.doctor-tile strong { margin: 7px 0 0; display: block; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-.doctor-results-grid { min-width: 0; grid-column: 1 / -1; }
-.doctor-tile { display: block; padding: 0; text-align: start; }
-.doctor-tile[aria-pressed="true"] { outline: 2px solid var(--forest); outline-offset: -2px; }
-.doctor-tile-photo { position: relative; isolation: isolate; }
-.doctor-tile-photo span { position: absolute; left: 9px; bottom: 9px; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #ffffff8a; border-radius: 50%; background: var(--tone); color: var(--forest); font-weight: 700; }
-.provider-illustration { position: absolute; inset: auto 5px 5px auto; border-radius: 12px; background: #fff; color: #33443a; padding: 2px 6px; font-size: 10px; }
-.doctor-tile-copy { display: grid; gap: 4px; padding: 10px; }
-.doctor-tile-copy strong { margin: 0; }
-.doctor-tile-copy small,.doctor-tile-copy span { font-size: 11px; overflow-wrap: anywhere; }
+.provider-studio .provider-toolbar { gap: 9px 12px; }
+.provider-studio .provider-toolbar .workspace-field { min-width: 0; }
+.provider-map-top:empty { display: none; }
+.provider-map-top .provider-map { height: clamp(185px, 34dvh, 350px); border: 1px solid var(--line); border-radius: 19px; }
+.provider-directory-list { width: 100%; }
+.provider-directory-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 13px; align-items: center; width: 100%; padding: 10px 2px; text-align: start; border: 0; border-bottom: 1px solid var(--line); color: var(--forest); }
+.provider-directory-row:has(svg[aria-label]) { grid-template-columns: 78px minmax(0, 1fr) auto auto; }
+.provider-directory-row img { width: 78px; height: 58px; border-radius: 12px; object-fit: cover; background: var(--mist); }
+.provider-directory-row strong { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.provider-directory-credit { margin: 0 0 4px; color: var(--muted); font-size: 11px; }
+.provider-listing-sheet { display: grid; gap: 11px; min-width: 0; }
+.provider-sheet-image { position: relative; isolation: isolate; }
+.provider-sheet-image img { display: block; width: 100%; height: min(33dvh, 192px); object-fit: cover; border-radius: 15px; background: var(--mist); }
+.provider-sheet-image small,.provider-sheet-image button { position: absolute; background: var(--surface); color: var(--forest); }
+.provider-sheet-image small { inset: auto auto 7px 7px; border-radius: 10px; padding: 3px 7px; font-size: 10px; }
+.provider-sheet-image button { inset: 7px 7px auto auto; border-radius: 100%; }
+.provider-listing-sheet h2 { margin: 0; font-size: clamp(18px, 5.8vw, 24px); line-height: 1.16; overflow-wrap: anywhere; }
+.provider-sheet-address { display: flex; gap: 7px; align-items: start; color: var(--muted); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.provider-sheet-address svg { flex: none; margin-top: 1px; }
+.provider-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.provider-sheet-actions a { text-decoration: none; white-space: normal; }
+.provider-listing-sheet .provider-detail { font-size: 12px; }
+.provider-listing-sheet .provider-detail p { margin: 0; }
+.provider-listing-sheet .provider-detail a { color: var(--forest); }
+.provider-listing-sheet .provider-detail summary { cursor: pointer; }
 .nutrition-page h1 { margin: 0; }
 .nutrition-intro { display: flex; gap: 12px; align-items: start; padding: 16px; border-radius: 20px; background: var(--mist); color: var(--forest); }
 .nutrition-intro svg { flex: none; }
@@ -47,6 +59,5 @@
 .nutrition-recipe-list button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; width: 100%; color: var(--forest); background: var(--surface); border-radius: 13px; padding: 10px; text-align: start; }
 .nutrition-source { display: inline-flex; align-items: center; gap: 5px; color: var(--forest); font-size: 12px; }
 @media (min-width: 900px) {
-  .doctor-results-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .doctor-tile strong { font-size: 17px; }
+  .provider-directory-row strong { font-size: 16px; }
 }
