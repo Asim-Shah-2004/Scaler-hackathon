@@ -12,3 +12,9 @@
 .watch-metric small, .watch-help p { color: var(--muted); }
 .watch-help h2 { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 1rem; }
 .watch-help p { margin: 8px 0; }
+.watch-vitals { display:grid; gap:10px; }
+.watch-vitals h2 { font-size:1.12rem; margin:0; }
+.watch-vitals-grid { display:grid; gap:10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.watch-vitals-grid article { display:grid; gap:6px; padding:14px; background:var(--mist); border-radius:15px; color:var(--forest); }
+.watch-vitals-grid article strong { font-size:1.06rem; }
+.watch-vitals > small { color:var(--muted); }

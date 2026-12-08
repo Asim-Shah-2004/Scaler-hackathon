@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { offlineEnabled } from './offlineStore'
 import { isNative } from './notify'
 import { newer } from './version'
 
@@ -45,7 +46,7 @@ export function useUpdates(busy: boolean) {
     const info = await api.appVersion().catch(() => null)
     if (!info) return
     loaded.current ??= info.build
-    if (info.build !== loaded.current && info.build !== 'dev') {
+    if (!offlineEnabled && info.build !== loaded.current && info.build !== 'dev') {
       if (document.hidden && !busyRef.current) window.location.reload()
       else setWebReady(true)
     }

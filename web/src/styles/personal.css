@@ -1,0 +1,24 @@
+.patient-brief { display: grid; gap: 13px; color: #183f34; }
+.patient-brief header { display: flex; justify-content: space-between; align-items: center; }
+.patient-brief header > span { display: grid; place-items: center; border-radius: 14px; width: 46px; height: 46px; background: #e5eedc; }
+.patient-brief h2 { font: 500 clamp(26px, 5vw, 36px)/1.08 Georgia, serif; letter-spacing: -.04em; margin: 0; }
+.patient-brief p { margin: 0; color: #426056; line-height: 1.5; }
+.brief-hint { padding: 12px 14px; border-radius: 12px; background: #edf2e8; }
+.patient-brief textarea, .setup-answer textarea { width: 100%; resize: vertical; }
+.brief-sections { display: grid; gap: 6px; }
+.brief-sections label, .brief-sections details { display: flex; gap: 9px; align-items: center; padding: 9px 11px; border: 1px solid #dce7dd; border-radius: 12px; overflow-wrap: anywhere; }
+.brief-sections label small { color: #53786a; margin-left: 4px; }
+.brief-sections li { white-space: pre-line; margin: 6px 0; }
+.brief-actions, .brief-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.brief-counts > div { flex: 1 1 90px; padding: 10px; border-radius: 12px; background: #eaf2e5; font-size: .85rem; }
+.brief-counts strong { display: block; font-size: 1.3rem; }
+.brief-chart { padding: 10px; background: #f6efe0; border-radius: 12px; }
+.brief-chart > div { display: flex; align-items: end; gap: 9px; min-height: 96px; padding-top: 14px; }
+.brief-chart span { display: block; flex: 1; text-align: center; background: #c6deba; border-radius: 8px 8px 0 0; font-size: .7rem; }
+.provider-sheet-actions .provider-whatsapp { background: #dcf3e4; color: #164e3a; }
+.profile-language-picker { display: grid; gap: 13px; padding-bottom: 4px; }
+.profile-language-picker .lang-grid { gap: 8px; }
+.profile-language-picker .lang-tile { min-height: 58px; }
+.profile-language-heading { display: flex; align-items: center; gap: 12px; color: #174e3d; }
+.profile-language-heading h2 { margin: 0; font: 500 clamp(25px, 5vw, 35px)/1.1 Georgia, serif; }
+.lang-hear { justify-self: start; }

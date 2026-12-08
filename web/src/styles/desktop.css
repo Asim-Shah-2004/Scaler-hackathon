@@ -18,7 +18,7 @@
 
   .frame {
     display: grid;
-    grid-template-columns: 272px 1fr;
+    grid-template-columns: 272px minmax(0, 1fr);
     min-height: 100vh;
   }
 

@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import pkg from './package.json' with { type: 'json' }
 
 export default defineConfig({
-  base: '/app/',
+  base: process.env.CAP_LOCAL_BUILD === '1' ? '/' : '/app/',
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
@@ -13,6 +13,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
-    rollupOptions: { output: { manualChunks: { firebase: ['firebase/app', 'firebase/auth'] } } },
+    rollupOptions: { external: ['onnxruntime-node'], output: { manualChunks: { firebase: ['firebase/app', 'firebase/auth'] } } },
   },
 })

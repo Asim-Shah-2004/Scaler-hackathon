@@ -4,7 +4,7 @@ import { Orb } from './Orb'
 import { useApp, type Route } from '../state'
 
 export function Sidebar() {
-  const { t, route, go, open } = useApp()
+  const { t, route, go, open, profile } = useApp()
   const items: [Route, LucideIcon, string][] = [
     ['home', House, t.navHome],
     ['visits', CalendarCheck2, t.toolVisits],
@@ -29,7 +29,7 @@ export function Sidebar() {
         <PencilLine size={18} /> {t.preferType}
       </button>
       <nav className="side-nav">
-        {items.map(([key, Icon, label]) => (
+        {items.filter(([key]) => key !== 'cycle' || profile?.gender !== 'male').map(([key, Icon, label]) => (
           <button key={key} className={`side-link ${route === key ? 'on' : ''}`} onClick={() => go(key)} aria-current={route === key}>
             <Icon size={18} /> {label}
           </button>

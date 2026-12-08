@@ -17,7 +17,7 @@
 .chat-panel .chat-log { min-height: 54px; }
 .clinic-page .inline-voice { position: static; inset: auto; width: 100%; transform: none; z-index: auto; }
 .clinic-page .voice-fab.inline-voice .fab-text { flex: 1; }
-.clinic-page,.nutrition-page { display: grid; gap: 14px; align-content: start; }
+.clinic-page,.nutrition-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .provider-studio .provider-toolbar { gap: 9px 12px; }
 .provider-studio .provider-toolbar .workspace-field { min-width: 0; }
 .provider-map-top:empty { display: none; }
@@ -140,3 +140,25 @@
 .meal-photo figcaption { position: absolute; inset: auto 0 0; background: #fff; font-size: 10px; padding: 4px; text-align: center; }
 @keyframes meal-reveal { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .meal-draft article { animation: none; } }
+.provider-detail details > summary { padding:10px 0; font-weight:600; cursor:pointer; }
+.provider-preparation { display:grid; gap:8px; padding:10px 0; border-block:1px solid var(--line); }
+.provider-preparation .cycle-success { margin-top:6px; }
+.provider-preparation ul { padding-inline-start:20px; margin-block:8px; }
+
+.provider-map-caption { display: flex; align-items: center; gap: 8px; padding: 10px 13px; background: #e9f0e4; border-radius: 14px 14px 0 0; color: #22483a; }
+.provider-map-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-map-caption span { margin-left: auto; flex-shrink: 0; font-size: .75rem; }
+.provider-map-caption + .provider-map { border-radius: 0 0 19px 19px; }
+.provider-map-pin.is-current { background: #174e3d; color: white; outline: 3px solid #e1f1ce; outline-offset: 2px; }
+
+.frame-landing .content .home-choice { min-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+.home-choices-grid { display: block; width: min(100%, 560px); margin: auto auto max(18vh, 120px); }
+.home-choice .home-greeting { margin: clamp(34px, 6vh, 54px) 0 clamp(16px, 3vh, 28px); }
+.home-calendar { display: flex; justify-content: center; }
+.home-choice .home-voice-choice { min-height: 150px; }
+.profile-whatsapp-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; }
+.profile-whatsapp-row > .icon-btn { flex: 0 0 auto; background: transparent; border-color: transparent; }
+.whatsapp-shortcut { color: #256549; }
+.whatsapp-mark { position: relative; display: inline-flex; color: #256549; }
+.whatsapp-state { position: absolute; right: -7px; top: -4px; border: 1px solid white; border-radius: 50%; background: #376b4f; color: white; }
+.whatsapp-setup { display: grid; gap: 11px; }

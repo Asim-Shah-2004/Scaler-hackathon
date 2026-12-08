@@ -1,10 +1,13 @@
-import { Mic, MicOff, Minimize2, PhoneOff, MessageCircle } from 'lucide-react'
+import { Mic, MicOff, Minimize2, PhoneOff, MessageCircle, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ActionCard } from '../components/ActionCard'
+import { DocumentReview } from '../components/CareNotes'
+import { ConversationDocument } from '../components/ConversationDocument'
 import { Orb } from '../components/Orb'
 import { api } from '../lib/api'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
+import { DayAheadButton } from './Home'
 
 function useTimer() {
   const [seconds, setSeconds] = useState(0)
@@ -15,19 +18,38 @@ function useTimer() {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function Voice({ seed }: { seed?: string }) {
-  const { route, t, language, profile, config, close, open } = useApp()
-  const { convo, active, begin, end: endSession } = useVoiceSession()
+export function Voice({ seed, welcome = false }: { seed?: string; welcome?: boolean }) {
+  const { route, t, language, profile, config, close, open, refresh } = useApp()
+  const { convo, active, begin, end: endSession, uploadKind, closeUpload, documentDraft } = useVoiceSession()
   const started = useRef(false)
   const clock = useTimer()
+  const [typing, setTyping] = useState(false)
+  const [draft, setDraft] = useState('')
 
   useEffect(() => {
     if (started.current) return
     started.current = true
-    if (active && !seed) return
+    if (active && !seed && !welcome) return
     begin()
     if (seed) return void convo.send({ text: seed })
     convo.setHandsFree(true)
+    if (welcome) {
+      const closed = () => Boolean(window.sessionStorage.getItem('cr.voiceClosed'))
+      const words = profile?.onboarded ? t.voiceWelcomeReady : t.voiceWelcomeSetup
+      if (!config?.voice.tts) {
+        convo.addExchange('', words, [])
+        return convo.tap()
+      }
+      void api.speakUrl(words, language).then(async url => {
+        try { if (!closed()) await convo.playGreeting(url, words) }
+        finally { URL.revokeObjectURL(url) }
+      }).catch(() => {
+        if (closed()) return
+        convo.addExchange('', words, [])
+        convo.tap()
+      })
+      return
+    }
     if (!profile?.name && config?.voice.tts) {
       api
         .greetingText(language, true)
@@ -40,7 +62,7 @@ export function Voice({ seed }: { seed?: string }) {
       .opener(language)
       .then(async ({ text }) => (text ? convo.playGreeting(await api.speakUrl(text, language), text) : convo.tap()))
       .catch(() => convo.tap())
-  }, [convo, seed, profile?.name, config?.voice.tts, language, active, begin])
+  }, [convo, seed, profile?.name, config?.voice.tts, language, active, begin, welcome, profile?.onboarded, t.voiceWelcomeReady, t.voiceWelcomeSetup])
 
   const status = {
     idle: t.statusIdle,
@@ -55,8 +77,17 @@ export function Voice({ seed }: { seed?: string }) {
   const cards = convo.items.filter((item) => item.kind === 'card').slice(-2)
   const example = route === 'cycle' ? t.suggest4 : route === 'visits' ? t.suggest2 : route === 'reminders' ? t.suggest3
     : route === 'care' ? t.suggest6 : t.voiceExample
-  const typeInstead = () => { convo.stopAll(); open({ kind: 'chat' }) }
+  const typeInstead = () => {
+    if (welcome) setTyping(value => !value)
+    else open({ kind: 'chat' })
+  }
   const notices = convo.items.filter((item) => item.kind === 'notice').slice(-1)
+
+  const inlineTool = useRef<HTMLDivElement>(null)
+  const hasDocument = Boolean(documentDraft)
+  useEffect(() => {
+    if (uploadKind || documentDraft) inlineTool.current?.scrollIntoView({ block: 'nearest' })
+  }, [uploadKind, hasDocument])
 
   const end = () => {
     endSession()
@@ -64,21 +95,23 @@ export function Voice({ seed }: { seed?: string }) {
   }
 
   return (
-    <div className="voice" role="dialog" aria-modal="true" aria-label={t.voiceEyebrow}>
+    <div className={`voice ${welcome ? 'voice-arriving' : ''}`} role="dialog" aria-modal="true" aria-label={t.voiceEyebrow}>
       <div className="voice-panel">
         <div className="voice-head">
           <span className={`live-dot ${convo.phase === 'listening' ? 'on' : ''}`} />
           <span className="eyebrow grow" style={{ marginLeft: 10 }}>
             {t.voiceEyebrow}
           </span>
-          <button className="icon-btn" onClick={() => open(null)} aria-label={t.minimise}>
+          <DayAheadButton />
+          <button className="icon-btn" disabled={welcome} onClick={() => open(null)} aria-label={t.minimise}>
             <Minimize2 size={21} />
           </button>
         </div>
+        <div className="voice-scroll">
         <div className="voice-headline" style={{ whiteSpace: 'pre-line' }}>
           {t.voiceHeadline}
         </div>
-        <button className="orb-stage" style={{ marginTop: 26 }} onClick={convo.tap} aria-label={status}>
+        <button className="orb-stage voice-orb" onClick={convo.tap} aria-label={status}>
           <Orb size={cards.length ? 170 : 220} level={convo.level} speaking={convo.phase === 'speaking'} />
         </button>
         <div className="voice-timer">{clock}</div>
@@ -111,6 +144,14 @@ export function Voice({ seed }: { seed?: string }) {
             {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact /> : null))}
           </div>
         )}
+        {(uploadKind || documentDraft) && <div className="voice-inline-tool" ref={inlineTool}>
+          {uploadKind && <section>
+            <button className="btn ghost sm" onClick={closeUpload}>{t.cancelVisit}</button>
+            <DocumentReview key={uploadKind} initialKind={uploadKind} onSaved={() => { void refresh().catch(() => undefined) }} />
+          </section>}
+          {documentDraft && <ConversationDocument />}
+        </div>}
+        </div>
         <div className="voice-controls">
           <button
             className={`round ${convo.phase === 'listening' ? 'sage' : ''}`}
@@ -126,12 +167,24 @@ export function Voice({ seed }: { seed?: string }) {
           <button
             className="round"
             onClick={typeInstead}
-            aria-label={t.openChat}
+            aria-label={welcome ? t.typeInstead : t.openChat}
+            aria-expanded={welcome ? typing : undefined}
           >
             <MessageCircle size={22} />
           </button>
         </div>
-        <button type="button" className="btn ghost sm" onClick={typeInstead}>{t.typeInstead}</button>
+        {typing ? <form className="voice-setup-form" onSubmit={event => {
+          event.preventDefault()
+          if (!draft.trim()) return
+          void convo.send({ text: draft.trim() })
+          setDraft('')
+        }}>
+          <input aria-label={t.typeInstead} placeholder={t.typeInstead} value={draft}
+            onChange={event => setDraft(event.target.value)} autoFocus />
+          <button className="icon-btn" type="submit" aria-label={t.send} disabled={!draft.trim() || convo.phase === 'thinking'}>
+            <Send size={19} />
+          </button>
+        </form> : <button type="button" className="btn ghost sm" onClick={typeInstead}>{t.typeInstead}</button>}
         <p className="tiny center" style={{ marginTop: 14 }}>
           {t.voiceFoot}
         </p>

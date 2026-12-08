@@ -4,6 +4,7 @@ import { CycleCheckIn, CycleHighlights, CycleMoodChart, CyclePeriodChart, CycleP
 import { TopBar } from '../components/TopBar'
 import { Tour } from '../components/Tour'
 import { api } from '../lib/api'
+import { fmt } from '../lib/i18n'
 import { locale, todayIso, when } from '../lib/format'
 import { guides, pageSteps } from '../lib/guides'
 import { read, write } from '../lib/storage'
@@ -47,8 +48,8 @@ function monthDays(month: string, startsMonday: boolean) {
   })
 }
 
-export function Cycle({ requested, onRequestShown }: { requested: CycleRequest | null; onRequestShown: () => void }) {
-  const { t, home, language, refresh, toast, setCycleView, open } = useApp()
+export function Cycle({ requested, onRequestShown }: { requested: CycleRequest | null; onRequestShown: (ok?: boolean) => void }) {
+  const { t, home, language, refresh, toast, setProfile, setCycleView, open, go } = useApp()
   const today = todayIso()
   const [day, setDay] = useState(today)
   const [month, setMonth] = useState(() => shiftMonth(today, 0))
@@ -57,7 +58,12 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
   const [showFertility, setShowFertility] = useState(() => read('cr.cycle.fertility', true))
   const [startsMonday, setStartsMonday] = useState(() => read('cr.cycle.monday', true))
   const [metric, setMetric] = useState<(typeof CHART_METRICS)[number]>('pain')
-  const [voiceDraft, setVoiceDraft] = useState<{ day: string; values: Partial<CycleDayDraft> } | null>(null)
+  const [voiceDraft, setVoiceDraft] = useState<{ day: string; values: Partial<CycleDayDraft>; removeSymptom?: string } | null>(null)
+  const [sampleCount, setSampleCount] = useState<number>()
+  const [sample, setSample] = useState<Awaited<ReturnType<typeof api.cycleSample>>['entries']>([])
+  const [samplePreview, setSamplePreview] = useState<typeof sample>([])
+  const [sampleBusy, setSampleBusy] = useState(false)
+  const [sampleFailed, setSampleFailed] = useState(false)
   const [entries, setEntries] = useState<CycleDay[]>([])
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -69,10 +75,13 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
   const [saving, setSaving] = useState(false)
   const log = useRef<HTMLHeadingElement>(null)
   const screen = useRef<HTMLDivElement>(null)
+  const submitted = useRef<CycleRequest | null>(null)
   const [periodRecord, setPeriodRecord] = useState<Period | undefined>()
   const cycle = home?.cycle
-  const fertility = showFertility && !home?.profile.pregnant && cycle && cycle.logged >= 3 && !cycle.irregular ? cycle.fertile_window : undefined
-  const forecastDate = home?.profile.pregnant ? undefined : cycle?.next_start
+  const stage = home?.profile.cycle_stage ?? 'tracking'
+  const [periodAlert, setPeriodAlert] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
+  const fertility = stage !== 'menopause' && showFertility && !home?.profile.pregnant && cycle && cycle.logged >= 3 && !cycle.irregular ? cycle.fertile_window : undefined
+  const forecastDate = home?.profile.pregnant || stage === 'menopause' ? undefined : cycle?.next_start
   const estimate = fertility && new Date((dayDate(fertility[0]).getTime() + dayDate(fertility[1]).getTime()) / 2)
   const ovulation = estimate && iso(estimate) >= today ? iso(estimate) : undefined
   const periods = home?.periods ?? []
@@ -91,17 +100,43 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
 
   useEffect(() => {
     let current = true
+    api.cycleSample().then(result => { if (current) setSample(result.entries) }).catch(() => undefined)
     api.cycleDays().then(list => { if (current) setEntries(list) })
       .catch(() => { if (current) setFailed(true) })
       .finally(() => { if (current) setLoaded(true) })
     return () => { current = false }
   }, [])
 
+  useEffect(() => {
+    if (!sampleCount) return
+    let current = true
+    api.cycleSample(sampleCount)
+      .then(result => { if (current) setSamplePreview(result.entries) })
+      .catch(() => { if (current) setSampleFailed(true) })
+    return () => { current = false }
+  }, [sampleCount])
+
   useLayoutEffect(() => { setCycleView(panel, day, editing) }, [panel, day, editing, setCycleView])
   useEffect(() => () => setCycleView(), [setCycleView])
 
+  const refreshed = useRef<CycleRequest | null>(null)
+  useEffect(() => {
+    if (!requested || refreshed.current === requested) return
+    refreshed.current = requested
+    void refresh().catch(() => undefined)
+  }, [requested, refresh])
+
   useEffect(() => {
     if (!requested) return
+    if (requested.type === 'open_cycle_view' && requested.sample_days) {
+      if (sampleCount !== requested.sample_days) setSamplePreview([])
+      setSampleCount(requested.sample_days)
+      setPanel('diary')
+      setEditing(false)
+      setSampleFailed(false)
+      onRequestShown()
+      return
+    }
     if (requested.type === 'open_period_log') {
       const target = requested.day && requested.day <= today ? requested.day : day
       const existing = periods.find(period => target >= period.start_date && target <= (period.end_date ?? period.start_date))
@@ -123,18 +158,37 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
       }
       setEditing(true)
     } else if (requested.submit) {
-      const form = screen.current?.querySelector<HTMLFormElement>(editing ? '.cycle-period-form' : '.cycle-diary')
+      if (submitted.current === requested) return
+      if ((panel === 'diary' && !loaded) || (sampleCount && samplePreview.length < sampleCount && !sampleFailed)) return
+      const form = screen.current?.querySelector<HTMLFormElement>(sampleCount ? '.cycle-sample-form' : editing ? '.cycle-period-form' : '.cycle-diary')
       const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
-      if (submit && !submit.disabled) form?.requestSubmit(submit)
+      if ((requested.day && requested.day !== day) || !form || !submit || submit.disabled || !form.reportValidity()) {
+        toast(t.actionContextChanged)
+        onRequestShown(false)
+        return
+      }
+      submitted.current = requested
+      form.requestSubmit(submit)
+      return
     } else {
       setEditing(false)
-      setPanel(requested.draft ? 'diary' : requested.panel ?? 'calendar')
+      setPanel(requested.draft || requested.remove_symptom ? 'diary' : requested.panel ?? 'calendar')
       if (requested.month) moveMonth(requested.month === 'next' ? 1 : -1)
       if (requested.day && requested.day.length === 10 && !Number.isNaN(dayDate(requested.day).getTime())) pick(requested.day)
-      if (requested.draft) setVoiceDraft({ day: requested.day ?? day, values: requested.draft })
+      if (requested.draft || requested.remove_symptom) {
+        const target = requested.day ?? day
+        setVoiceDraft(previous => {
+          const prior = (previous?.day === target ? previous.values.symptoms : undefined)
+            ?? entries.find(entry => entry.day === target)?.symptoms ?? []
+          const values = { ...(previous?.day === target ? previous.values : undefined), ...requested.draft }
+          if (requested.remove_symptom) values.symptoms = (values.symptoms ?? prior)
+            .filter(symptom => symptom.toLowerCase() !== requested.remove_symptom)
+          return { day: target, values, removeSymptom: requested.remove_symptom ?? undefined }
+        })
+      }
     }
     onRequestShown()
-  }, [requested, onRequestShown, day, today, month, periods, editing])
+  }, [requested, onRequestShown, day, today, month, periods, editing, loaded, panel, sampleCount, samplePreview.length, sampleFailed, entries, t.actionContextChanged, toast])
 
   useEffect(() => {
     if (editing && panel === 'calendar') {
@@ -171,14 +225,23 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
     setPeriodPain(period?.pain ?? null)
   }
 
+  function reportSave(ok: boolean) {
+    if (requested && submitted.current === requested) {
+      submitted.current = null
+      onRequestShown(ok)
+    }
+  }
+
   async function savePeriod() {
     setSaving(true)
     try {
       await api.logPeriod({ start_date: periodStart, end_date: periodEnd || null, flow: periodFlow, pain: periodPain })
+      reportSave(true)
       await refresh()
       pick(periodStart)
       toast(t.saved)
     } catch {
+      reportSave(false)
       toast(t.networkProblem)
     } finally {
       setSaving(false)
@@ -202,6 +265,68 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
         })}
       </nav>
       </header>
+      <section className="cycle-support">
+        <label className="workspace-field">{t.cycleStageLabel}
+          <select value={stage} onChange={async event => {
+            try {
+              setProfile(await api.updateMe({ cycle_stage: event.target.value as typeof stage }))
+              await refresh()
+            } catch { toast(t.networkProblem) }
+          }}>
+            <option value="tracking">{t.toolCycle}</option>
+            <option value="perimenopause">{t.cyclePerimenopause}</option>
+            <option value="menopause">{t.cycleMenopause}</option>
+          </select>
+        </label>
+        {stage !== 'tracking' && <p>{t.cycleStageSupport}</p>}
+        {cycle?.irregular && stage !== 'menopause' && <p>{t.cycleIrregularSupport}</p>}
+        {forecastDate && forecastDate > today && <div className="stack">
+          <span>{fmt(t.cycleNextEstimate, { date: forecastDate })}</span>
+          <small>{t.cyclePeriodKit}</small>
+          <button className="btn ghost sm" type="button" disabled={periodAlert === 'busy' || periodAlert === 'done'} onClick={async () => {
+            setPeriodAlert('busy')
+            const earlier = dayDate(forecastDate)
+            earlier.setUTCDate(earlier.getUTCDate() - 1)
+            const reminderDay = iso(earlier) > today ? iso(earlier) : forecastDate
+            try {
+              await api.addReminder({ title: t.cyclePeriodKit, day: reminderDay, time: '09:00' })
+              setPeriodAlert('done')
+              void refresh().catch(() => undefined)
+            } catch { setPeriodAlert('error') }
+          }}>{t.cycleSetAlert}</button>
+          {periodAlert === 'done' && <div className="cycle-success" role="status">
+            <strong>{t.reminderCreated}</strong><button className="link" onClick={() => go('reminders')}>{t.toolReminders}</button>
+          </div>}
+          {periodAlert === 'error' && <small role="alert">{t.networkProblem}</small>}
+        </div>}
+      </section>
+      {(sampleCount || sample.length > 0) && <section className="card stack" aria-label={t.sampleDiaryTitle}>
+        <h2>{t.sampleDiaryTitle}</h2>
+        <p>{t.sampleDiaryPrivacy}</p>
+        {sampleCount && <form className="row cycle-sample-form" onSubmit={async event => {
+            event.preventDefault()
+            if (sampleBusy || samplePreview.length !== sampleCount) return
+            setSampleBusy(true)
+            setSampleFailed(false)
+            try {
+              const result = await api.saveCycleSample(sampleCount)
+              setSample(result.entries)
+              setSampleCount(undefined)
+              reportSave(true)
+              toast(t.saved)
+            } catch { reportSave(false); setSampleFailed(true) }
+            finally { setSampleBusy(false) }
+          }}>
+          <strong>{sampleCount} {t.sampleDiaryDays}</strong>
+          <button type="submit" className="btn" disabled={sampleBusy || samplePreview.length !== sampleCount}>{sampleBusy ? t.statusThinking : t.save}</button>
+          <button type="button" className="btn ghost" disabled={sampleBusy} onClick={() => setSampleCount(undefined)}>{t.back}</button>
+        </form>}
+        {sampleFailed && <p role="alert">{t.networkProblem}</p>}
+        {(sampleCount ? samplePreview : sample).length > 0 && <details key={sampleCount ? 'preview' : 'saved'} open={Boolean(sampleCount)}>
+          <summary>{sampleCount ? t.review : t.saved} · {(sampleCount ? samplePreview : sample).length} {t.sampleDiaryDays}</summary>
+          <ol className="cycle-sample-rows">{(sampleCount ? samplePreview : sample).map(item => <li key={item.day}>{item.day} · {t.pain} {item.pain}/10 · {t.cycleSleep} {item.sleep_hours} h</li>)}</ol>
+        </details>}
+      </section>}
       {panel === 'calendar' && <>
         <section className="cycle-calendar private" aria-label={t.cycleCalendar} data-tour="cycle-calendar">
           <div className="row cycle-month">
@@ -287,8 +412,8 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
         <h2>{t.cycleDiary}</h2>
         <label>{t.cycleSelectedDate}<input type="date" value={day} max={today} onChange={event => { if (event.target.value) pick(event.target.value) }} /></label>
         {day <= today && loaded && !failed && <CycleDiary key={day} day={day} existing={dayEntry}
-          suggestion={voiceDraft?.day === day ? voiceDraft.values : undefined} showFertility={showFertility}
-          onSaved={entry => { setEntries(current => [...current.filter(item => item.day !== entry.day), entry]); setVoiceDraft(null) }} />}
+          suggestion={voiceDraft?.day === day ? voiceDraft.values : undefined} removeSymptom={voiceDraft?.day === day ? voiceDraft.removeSymptom : undefined} showFertility={showFertility}
+          onSaveResult={reportSave} onSaved={entry => { setEntries(current => [...current.filter(item => item.day !== entry.day), entry]); setVoiceDraft(null) }} />}
         {failed && <p role="alert">{t.networkProblem}</p>}
       </section>}
       {panel === 'pregnancy' && <CyclePregnancy today={today} />}
@@ -325,15 +450,29 @@ export function Cycle({ requested, onRequestShown }: { requested: CycleRequest |
 
 }
 
-function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day: string; existing?: CycleDay; suggestion?: Partial<CycleDayDraft>; showFertility: boolean; onSaved: (entry: CycleDay) => void }) {
+function CycleDiary({ day, existing, suggestion, removeSymptom, showFertility, onSaved, onSaveResult }: { day: string; existing?: CycleDay; suggestion?: Partial<CycleDayDraft>; removeSymptom?: string; showFertility: boolean; onSaved: (entry: CycleDay) => void; onSaveResult: (ok: boolean) => void }) {
   const { t, toast } = useApp()
-  const [draft, setDraft] = useState<CycleDayDraft>(() => ({ ...EMPTY, ...existing }))
+  const applySuggestion = (current: CycleDayDraft): CycleDayDraft => ({
+    ...current,
+    ...suggestion,
+    symptoms: [...new Set([...current.symptoms, ...(suggestion?.symptoms ?? [])])]
+      .filter(value => value.toLowerCase() !== removeSymptom).slice(0, 16),
+  })
+  const [edit, setEdit] = useState(() => ({
+    value: applySuggestion({ ...EMPTY, ...existing }),
+    suggestion,
+    removeSymptom,
+  }))
+  const changed = Boolean(suggestion) && (edit.suggestion !== suggestion || edit.removeSymptom !== removeSymptom)
+  const draft = changed ? applySuggestion(edit.value) : edit.value
+  const setDraft = (update: CycleDayDraft | ((current: CycleDayDraft) => CycleDayDraft)) => {
+    setEdit({ value: typeof update === 'function' ? update(draft) : update, suggestion, removeSymptom })
+  }
   const [symptom, setSymptom] = useState('')
   const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    if (!suggestion) return
-    setDraft(current => ({ ...current, ...suggestion, symptoms: [...new Set([...current.symptoms, ...(suggestion.symptoms ?? [])])].slice(0, 16) }))
-  }, [suggestion])
+  useLayoutEffect(() => {
+    if (changed) setEdit({ value: draft, suggestion, removeSymptom })
+  }, [changed, draft, suggestion, removeSymptom])
   const moods = [t.cycleCalm, t.cycleLow, t.cycleAnxious, t.cycleIrritable, t.cycleHappy]
   const flow = { none: t.cycleNone, spotting: t.cycleSpotting, light: t.flowLight, medium: t.flowMedium, heavy: t.flowHeavy }
   const resultLabels = [t.cycleNegative, t.cyclePositive, t.cycleUnclear]
@@ -357,8 +496,10 @@ function CycleDiary({ day, existing, suggestion, showFertility, onSaved }: { day
       onSaved(await api.saveCycleDay(day, { ...draft, symptoms }))
       setDraft(current => ({ ...current, symptoms }))
       setSymptom('')
+      onSaveResult(true)
       toast(t.saved)
     } catch {
+      onSaveResult(false)
       toast(t.networkProblem)
     } finally {
       setSaving(false)

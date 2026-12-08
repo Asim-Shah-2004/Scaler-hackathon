@@ -25,13 +25,15 @@ The model may only name these numbers: 108, 102, 112, 14416, 181.
 | Data | Stored | Deletable by user |
 | --- | --- | --- |
 | Audio | No | n/a |
+| Images explicitly shared for analysis and their saved notes | Yes | Yes |
+| Sample cycle diary | Yes, separate from personal cycle records | Yes |
 | Transcripts and replies | Yes, for conversation context | Yes |
 | Cards, appointments, reminders, periods, referrals, timeline | Yes | Yes |
 | Phone number | Yes, for coordinator callbacks; masked in patient views | Account remains |
 
 ## Android Health Connect
 
-- Watch data requests read access to steps, sleep sessions and heart rate.
+- Watch data requests read access to steps, sleep sessions, heart rate, exercise, active calories, resting heart rate, heart rate variability and weight.
 - The page reads records written by the COROS Android app.
 - Sakhi displays readings locally and does not send them to the server or store them in the app.
 - Health Connect controls whether any permission is granted or revoked.
@@ -47,3 +49,16 @@ The model may only name these numbers: 108, 102, 112, 14416, 181.
 - Patients can only read and change their own records; card ownership is checked on every confirm and dismiss.
 - Coordinator routes require the coordinator role, assigned from `COORDINATOR_PHONES`.
 - Firebase ID tokens are verified against Google's signing keys, audience and issuer, and must come from phone sign-in.
+
+## Personal setup and sharing
+
+- Optional onboarding answers and saved preference bullets belong to the signed-in profile. Sakhi uses confirmed preferences in app conversations.
+- The profile brief groups saved preferences, cycle entries, symptom locations, documents and visit questions. Sample cycle data and a user's private cycle word are excluded.
+- A doctor or clinic handoff shows the exact WhatsApp draft and allows the patient to choose which sections to include. The patient sends the message and attaches any downloaded brief in WhatsApp.
+- The PDF is generated locally. Android uses the device's document picker for its save destination.
+
+## Offline Android data
+
+- The Android bundle stores the cached home view, cycle diary, recent server chat history, and pending offline changes in app-private storage encrypted with a key in Android Keystore. The vault is excluded from Android backup.
+- The offline command path processes microphone audio on the device. Only supported saved changes are sent to the authenticated backend on reconnect. The Qwen worker reads model files locally and processes drafts on device.
+- Sync checks the version the user edited against the server record. Conflicting edits remain in the encrypted vault for review.

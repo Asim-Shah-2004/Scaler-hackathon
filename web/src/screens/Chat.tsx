@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowUp, AudioLines, Camera, Copy, LayoutGrid, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FeatureHub, featureCount, featureSteps, primaryFeatureCount, type Feature } from '../components/FeatureHub'
+import { ConversationDocument } from '../components/ConversationDocument'
+import { ArrowLeft, ArrowUp, AudioLines, Camera, Copy, History, LayoutGrid, Mic, RefreshCw, Square, SquarePen, Volume2 } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { FeatureHub, featureSteps, primaryFeatureCount, type Feature } from '../components/FeatureHub'
 import { Tour } from '../components/Tour'
 import { ActionCard } from '../components/ActionCard'
 import { MiniVoice } from '../components/MiniVoice'
@@ -21,23 +22,29 @@ export function Chat({ seed, tour, tourId, onFeature }: {
   tourId?: number
   onFeature: (feature: Feature) => void
 }) {
-  const { t, language, profile, config, setProfile, close, open, toast, getView } = useApp()
+  const { t, language, profile, config, setProfile, close, open, toast, getView, setChatTour, overlay } = useApp()
   const session = useVoiceSession()
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const started = useRef(false)
   const [showHub, setShowHub] = useState(true)
   const [moreOpen, setMoreOpen] = useState(false)
-  const steps = useMemo(() => featureSteps(t), [t])
+  const showCycle = profile?.gender !== "male"
+  const steps = useMemo(() => featureSteps(t, showCycle), [t, showCycle])
   const [tourIndex, setTourIndex] = useState<number | null>(null)
   const appliedTour = useRef<number | undefined>(undefined)
-  const narrated = useRef<number | null>(null)
+  const narrated = useRef<string | null>(null)
   const handledSeed = useRef<string | undefined>(undefined)
   const onProfile = useCallback(
     (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
     [profile, setProfile],
   )
-  const convo = useConversation({ language, t, speak: false, realtime: config?.voice.realtime, onProfile, onUi: session.onUi, getView })
+  const hasDocument = Boolean(session.documentDraft)
+  useEffect(() => {
+    if (hasDocument && tourIndex === null) setShowHub(false)
+  }, [hasDocument, tourIndex])
+
+  const typed = useConversation({ language, t, speak: false, realtime: config?.voice.realtime, onProfile, onUi: session.onUi, getView, getDocument: session.getDocument })
   useEffect(() => {
     if (!tour) {
       setTourIndex(null)
@@ -46,35 +53,44 @@ export function Chat({ seed, tour, tourId, onFeature }: {
     }
     if (tourId === appliedTour.current) return
     appliedTour.current = tourId
-    setShowHub(true)
+    setShowHub(tour !== 'end')
     setMoreOpen(false)
+    if (tour === 'start') narrated.current = null
     setTourIndex(current => tour === 'start' ? 0 : tour === 'end' ? null
-      : tour === 'next' ? Math.min(featureCount - 1, (current ?? -1) + 1) : Math.max(0, (current ?? 0) - 1))
-  }, [tour, tourId])
+      : tour === 'next' ? (current ?? -1) + 1 < steps.length ? (current ?? -1) + 1 : null : Math.max(0, (current ?? 0) - 1))
+  }, [tour, tourId, steps.length])
+
+  const step = tourIndex === null ? undefined : steps[tourIndex]
+  useLayoutEffect(() => {
+    if (overlay?.kind !== 'chat') return
+    setChatTour(step && tourIndex !== null && showHub ? { feature: step.target, step: tourIndex + 1, total: steps.length } : undefined)
+  }, [overlay?.kind, setChatTour, showHub, step, steps.length, tourIndex])
 
   useEffect(() => {
-    if (tourIndex === null) { narrated.current = null; return }
-    if (!session.active || !config?.voice.tts || session.convo.phase !== 'idle' || narrated.current === tourIndex) return
-    narrated.current = tourIndex
-    const step = steps[tourIndex]
-    void session.convo.speakText(`${step.title}. ${step.body}`)
-  }, [config?.voice.tts, session.active, session.convo.phase, session.convo.speakText, steps, tourIndex])
+    if (!step) { narrated.current = null; return }
+    if (overlay?.kind !== 'chat' || !showHub || !session.active || !config?.voice.tts || narrated.current === step.target) return
+    if (session.convo.announce(`${step.title}. ${step.body}`)) narrated.current = step.target
+  }, [config?.voice.tts, overlay?.kind, session.active, session.convo.announce, showHub, step])
 
-  const voiceFrom = useRef(session.convo.items.length)
-  const wasActive = useRef(session.active)
-  if (session.active && !wasActive.current) voiceFrom.current = session.convo.items.length
-  wasActive.current = session.active
-  const spoken = session.convo.items.slice(voiceFrom.current).filter((item) => !(item.kind === 'notice'))
+  const convo = session.active ? session.convo : typed
+  const spoken = session.convo.items
+  const latestVoiceItem = spoken.at(-1)?.id
+  useEffect(() => {
+    if (overlay?.kind === 'chat' && !tour && latestVoiceItem) setShowHub(false)
+    if (overlay?.kind === 'chat' && tour === 'end' && latestVoiceItem) setShowHub(false)
+  }, [latestVoiceItem, overlay?.kind, tour])
   const items = [
-    ...convo.items.map((item) => ({ item, decide: convo.decide })),
-    ...spoken.map((item) => ({ item, decide: session.convo.decide })),
+    ...typed.items.filter(item => !('past' in item && item.past && spoken.some(live =>
+      (live.kind === 'user' || live.kind === 'assistant') && live.kind === item.kind && live.text === item.text)))
+      .map(item => ({ item, decide: typed.decide })),
+    ...spoken.map(item => ({ item, decide: session.convo.decide })),
   ]
 
   useEffect(() => {
     if (started.current) return
     started.current = true
-    void convo.loadHistory()
-  }, [convo])
+    void typed.loadHistory()
+  }, [session.active, typed.loadHistory])
   useEffect(() => {
     if (seed && seed !== handledSeed.current) void convo.send({ text: seed })
     handledSeed.current = seed
@@ -82,18 +98,35 @@ export function Chat({ seed, tour, tourId, onFeature }: {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
-  }, [convo.items, convo.phase, spoken.length])
+  }, [convo.items, convo.phase, showHub, spoken.length])
 
   const photoInput = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
+  const [photoPreview, setPhotoPreview] = useState<string>()
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
   const sharePhoto = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || reading) return
+    setPhotoPreview(URL.createObjectURL(file))
+    const question = draft.trim()
+    setDraft('')
     setReading(true)
-    convo.addExchange(t.photoShared, '', [])
+    setShowHub(false)
+    convo.addExchange(question || t.photoShared, '', [])
     try {
-      const result = await api.photo(await shrink(file), language)
-      haptic.success()
-      convo.addExchange('', result.text || t.photoFailed, result.cards)
+      let image = await shrink(file, 1200, 0.72)
+      if (image.size > 600_000) image = await shrink(file, 900, 0.62)
+      const result = await api.photo(image, language, true, question)
+      if (!result.text) throw new Error(t.photoFailed)
+      const kind = result.kind === 'bill' || result.kind === 'prescription' ? result.kind : 'report'
+      try {
+        const saved = await api.saveCareNote({ id: crypto.randomUUID(), kind, text: result.text, measurements: result.measurements })
+        await api.attachCareSource(saved.id, image)
+        haptic.success()
+        toast(t.savedDocuments)
+      } catch {
+        toast(t.careSourceUnavailable)
+      }
+      convo.addExchange('', result.text, [])
     } catch {
       convo.addExchange('', t.photoFailed, [])
     } finally {
@@ -119,7 +152,7 @@ export function Chat({ seed, tour, tourId, onFeature }: {
           <button
             className="icon-btn"
             onClick={() => {
-              convo.stopAll()
+              if (!session.active) typed.stopAll()
               close()
             }}
             aria-label={t.back}
@@ -131,21 +164,26 @@ export function Chat({ seed, tour, tourId, onFeature }: {
           <button
             className="icon-btn"
             onClick={() => {
-              convo.stopAll()
+              if (!session.active) typed.stopAll()
               open({ kind: 'voice' })
             }}
             aria-label={t.talkTo}
           >
             <AudioLines size={21} />
           </button>
-          <button className="icon-btn" type="button" onClick={() => setShowHub(current => !current)}
+          <button className="icon-btn" type="button" onClick={() => { setTourIndex(null); setShowHub(current => !current) }}
             aria-label={t.featureTitle} aria-expanded={showHub}><LayoutGrid size={20} /></button>
-          <button className="icon-btn" onClick={() => { convo.reset(); setShowHub(true) }} aria-label={t.newChat}>
+          <button className="icon-btn" type="button" aria-label={t.history} onClick={() => {
+            setTourIndex(null)
+            setShowHub(false)
+            void typed.loadHistory()
+          }}><History size={20} /></button>
+          <button className="icon-btn" onClick={() => { setTourIndex(null); convo.reset(); session.setDocumentDraft(undefined); setShowHub(true) }} aria-label={t.newChat}>
             <SquarePen size={20} />
           </button>
         </div>
         <div className={`chat-log${showHub ? ' chat-discover' : ''}`} ref={logRef} aria-live="polite" aria-relevant="additions">
-          {showHub ? <FeatureHub t={t} more={tourIndex === null ? moreOpen : tourIndex >= primaryFeatureCount}
+          {showHub ? <FeatureHub t={t} showCycle={showCycle} more={tourIndex === null ? moreOpen : tourIndex >= primaryFeatureCount}
             onMore={setMoreOpen} onOpen={feature => {
               setMoreOpen(false)
               onFeature(feature)
@@ -196,6 +234,7 @@ export function Chat({ seed, tour, tourId, onFeature }: {
               </div>
             )
           })}
+          {session.documentDraft && <ConversationDocument />}
           {(convo.phase === 'thinking' || reading) && (
             <div className="msg-ai">
               <div className="who">
@@ -222,6 +261,9 @@ export function Chat({ seed, tour, tourId, onFeature }: {
         </div>
         <MiniVoice docked />
         <div className="composer">
+          {photoPreview && <button type="button" className="chat-photo-preview private" onClick={() => setPhotoPreview(undefined)} aria-label={t.back}>
+            <img src={photoPreview} alt={t.documentPreview} />
+          </button>}
           <input
             ref={photoInput}
             type="file"

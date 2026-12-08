@@ -1,7 +1,10 @@
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import { openWhatsApp } from '../components/WhatsappConnection'
+import { Orb } from '../components/Orb'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../state'
 import { haptic } from './haptics'
-import type { Profile, UiAction } from './types'
+import type { DocumentDraft, DocumentKind, Profile, UiAction } from './types'
 import { useConversation } from './useConversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -11,14 +14,35 @@ interface Session {
   active: boolean
   begin: () => void
   end: () => void
-  onUi: (action: UiAction) => void
+  onUi: (action: UiAction) => void | Promise<boolean>
+  documentDraft?: DocumentDraft
+  getDocument: () => DocumentDraft | undefined
+  setDocumentDraft: (draft?: DocumentDraft) => void
+  uploadKind?: DocumentKind
+  closeUpload: () => void
 }
+
+const VoicePreview = registerPlugin<{
+  setActive(input: { active: boolean }): Promise<{ available: boolean }>
+  enterPreview(): Promise<{ available: boolean }>
+  openWhatsApp(): Promise<{ available: boolean }>
+}>('VoicePreview')
 
 const Context = createContext<Session | null>(null)
 
-export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void }) {
-  const { t, language, profile, setProfile, getView, refresh, config } = useApp()
+export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void | Promise<boolean> }) {
+  const { t, language, profile, setProfile, getView, refresh, config, open, toast } = useApp()
   const [active, setActive] = useState(false)
+  const [floating, setFloating] = useState(false)
+  const [documentDraft, updateDocument] = useState<DocumentDraft>()
+  const documentRef = useRef<DocumentDraft | undefined>(undefined)
+  const [uploadKind, setUploadKind] = useState<DocumentKind>()
+  const closeUpload = useCallback(() => setUploadKind(undefined), [])
+  const setDocumentDraft = useCallback((draft?: DocumentDraft) => {
+    documentRef.current = draft
+    updateDocument(draft)
+  }, [])
+  const getDocument = useCallback(() => documentRef.current, [])
   const endAfterReply = useRef(false)
   const onProfile = useCallback(
     (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
@@ -27,19 +51,68 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   const handleUi = useCallback(
     (action: UiAction) => {
       haptic.press()
+      if (action.type === 'draft_document') {
+        closeUpload()
+        setDocumentDraft(action.document)
+        return
+      }
+      if (action.type === 'open_document_review' && action.upload_kind && getView().overlay?.kind === 'voice') {
+        setUploadKind(action.upload_kind)
+        return
+      }
       if (action.type === 'end_conversation') endAfterReply.current = true
-      onUi(action)
+      if (action.type === 'minimise_app') {
+        open(null)
+        if (Capacitor.getPlatform() === 'android') {
+          void VoicePreview.enterPreview().then(({ available }) => {
+            if (!available) toast(t.voicePreviewUnavailable)
+          }).catch(() => toast(t.voicePreviewUnavailable))
+        }
+        return
+      }
+      if (action.type === 'open_whatsapp') {
+        if (Capacitor.getPlatform() === 'android') {
+          void VoicePreview.openWhatsApp().then(async ({ available }) => {
+            if (!available) await openWhatsApp('https://web.whatsapp.com/')
+          }).catch(() => openWhatsApp('https://web.whatsapp.com/').catch(() => toast(t.networkProblem)))
+        } else void openWhatsApp('https://web.whatsapp.com/').catch(() => toast(t.networkProblem))
+        return
+      }
+      return onUi(action)
     },
-    [onUi],
+    [closeUpload, getView, onUi, open, setDocumentDraft, t.networkProblem, t.voicePreviewUnavailable, toast],
   )
-  const convo = useConversation({ language, t, speak: true, preloadFillers: active, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView })
+  const convo = useConversation({ language, t, speak: true, preloadFillers: active, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView, getDocument })
   const clear = convo.reset
 
+  const begin = useCallback(() => {
+    window.sessionStorage.removeItem('cr.voiceClosed')
+    setActive(true)
+  }, [])
+
   const end = useCallback(() => {
+    window.sessionStorage.setItem('cr.voiceClosed', 'true')
     endAfterReply.current = false
     clear()
+    closeUpload()
     setActive(false)
-  }, [clear])
+  }, [clear, closeUpload])
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return
+    void VoicePreview.setActive({ active }).catch(() => undefined)
+    return () => { void VoicePreview.setActive({ active: false }).catch(() => undefined) }
+  }, [active])
+
+  useEffect(() => {
+    const onWindow = (event: Event) => {
+      const mode = (event as CustomEvent<string>).detail
+      setFloating(mode === 'floating')
+      if (mode === 'hidden') end()
+    }
+    window.addEventListener('sakhi-voice-window', onWindow)
+    return () => window.removeEventListener('sakhi-voice-window', onWindow)
+  }, [end])
 
   const saved = convo.items.filter((item) => item.kind === 'card').length
   useEffect(() => {
@@ -52,10 +125,17 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [convo.phase, end, active])
 
   const value = useMemo<Session>(
-    () => ({ convo, active, begin: () => setActive(true), end, onUi }),
-    [convo, active, end, onUi],
+    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload }),
+    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload],
   )
-  return <Context.Provider value={value}>{children}</Context.Provider>
+  const label = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }
+  return <Context.Provider value={value}>
+    {children}
+    {floating && <div className="voice-floating-preview" role="status">
+      <Orb size={120} level={convo.level} speaking={convo.phase === 'speaking'} />
+      <p>{label[convo.phase]}</p>
+    </div>}
+  </Context.Provider>
 }
 
 export function useVoiceSession(): Session {

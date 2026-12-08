@@ -19,20 +19,25 @@ const features = [
 ] as const
 
 export type Feature = typeof features[number][0]
-export const featureCount = features.length
 export const primaryFeatureCount = 4
 
-export function featureSteps(t: Strings): TourStep[] {
-  return features.map(([id, , title, body]) => ({ target: `feature-${id}`, title: t[title], body: t[body] }))
+function visibleFeatures(showCycle: boolean) {
+  return features.filter(([id]) => showCycle || id !== "cycle")
 }
 
-export function FeatureHub({ t, more, onMore, onOpen, onTour }: {
+export function featureSteps(t: Strings, showCycle: boolean): TourStep[] {
+  return visibleFeatures(showCycle).map(([id, , title, body]) => ({ target: `feature-${id}`, title: t[title], body: t[body] }))
+}
+
+export function FeatureHub({ t, showCycle, more, onMore, onOpen, onTour }: {
   t: Strings
+  showCycle: boolean
   more: boolean
   onMore: (open: boolean) => void
   onOpen: (feature: Feature) => void
   onTour: () => void
 }) {
+  const available = visibleFeatures(showCycle)
   const renderChip = ([id, Icon, title]: typeof features[number]) => (
     <button type="button" key={id} data-feature={id} data-tour={`feature-${id}`} onClick={() => onOpen(id)}>
       <span className="feature-icon"><Icon size={16} aria-hidden /></span>{t[title]}
@@ -42,7 +47,7 @@ export function FeatureHub({ t, more, onMore, onOpen, onTour }: {
   return <section className="feature-hub" aria-label={t.featureTitle}>
     <h2>{t.featureTitle}</h2>
     <div className="feature-chips">
-      {features.slice(0, primaryFeatureCount).map(renderChip)}
+      {available.slice(0, primaryFeatureCount).map(renderChip)}
       <button type="button" onClick={() => onMore(true)} aria-haspopup="dialog" aria-expanded={more}>
         <span className="feature-icon"><Grid2X2 size={15} aria-hidden /></span>{t.featureMore}
       </button>
@@ -50,7 +55,7 @@ export function FeatureHub({ t, more, onMore, onOpen, onTour }: {
     <button type="button" className="feature-guide-link" onClick={onTour}>{t.featureTour}</button>
     <Sheet open={more} onClose={() => onMore(false)} label={t.featureMore}>
       <div className="feature-chips feature-sheet-chips">
-        {features.slice(primaryFeatureCount).map(renderChip)}
+        {available.slice(primaryFeatureCount).map(renderChip)}
       </div>
     </Sheet>
   </section>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ActionCard } from '../components/ActionCard'
+import { WhatsappConnection } from '../components/WhatsappConnection'
 import { Wordmark } from '../components/Brand'
 import { MiniVoice } from '../components/MiniVoice'
 import { Orb } from '../components/Orb'
@@ -25,10 +26,9 @@ import type { Card } from '../lib/types'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp, type Route } from '../state'
 
-function DayRow({ icon: Icon, children, route }: { icon: LucideIcon; children: ReactNode; route: Route }) {
-  const { go } = useApp()
+function DayRow({ icon: Icon, children, onSelect }: { icon: LucideIcon; children: ReactNode; onSelect: () => void }) {
   return (
-    <button className="list-row" onClick={() => go(route)}>
+    <button className="list-row" onClick={onSelect}>
       <Icon size={19} color="var(--forest)" />
       <div className="grow">{children}</div>
       <ChevronRight size={18} color="var(--faint)" />
@@ -36,19 +36,54 @@ function DayRow({ icon: Icon, children, route }: { icon: LucideIcon; children: R
   )
 }
 
-export type FirstTask = 'period' | 'doctor' | 'report' | 'late'
-
-export function Home() {
-  const { t, home, profile, language, open, go, refresh, toast, toggleDiscreet } = useApp()
-  const { active } = useVoiceSession()
-  const [reviewing, setReviewing] = useState(false)
-  const firstName = profile?.name?.split(' ')[0]
-  const pending = home?.pending_cards ?? []
+export function DayAheadButton() {
+  const { t, home, profile, language, go, open } = useApp()
+  const [expanded, setExpanded] = useState(false)
   const next = home?.appointments[0]
   const reminder = home?.reminders[0]
   const cycle = home?.cycle
   const discreet = Boolean(profile?.discreet)
-  const late = (cycle?.days_until_next ?? 0) < 0
+
+  function select(route: Route) {
+    setExpanded(false)
+    open(null)
+    go(route)
+  }
+
+  return <>
+    <button type="button" className="icon-btn" onClick={() => setExpanded(true)} aria-label={t.aheadTitle} title={t.aheadTitle} data-tour="ahead">
+      <CalendarCheck2 size={21} />
+    </button>
+    <Sheet open={expanded} onClose={() => setExpanded(false)} label={t.aheadTitle}>
+      <h2 className="subtitle">{t.aheadTitle}</h2>
+      <DayRow icon={CalendarCheck2} onSelect={() => select('visits')}>
+        {next ? <>
+          <div className="strong">{when(next.slot, language)}</div>
+          <div className="small ellipsis private">{discreet ? t.cardAppointment : specialty(t, next.specialty)}</div>
+        </> : <div className="small">{t.noVisitShort}</div>}
+      </DayRow>
+      <DayRow icon={AlarmClock} onSelect={() => select('reminders')}>
+        {reminder ? <>
+          <div className="strong">{time(reminder.times[0], language)}</div>
+          <div className="small ellipsis private">{discreet ? t.cardReminder : reminderTitle(t, reminder)}</div>
+        </> : <div className="small">{t.noRemindersShort}</div>}
+      </DayRow>
+      {profile?.gender !== 'male' && <DayRow icon={CalendarHeart} onSelect={() => select('cycle')}>
+        <div className="small private">{!cycle || cycle.status === 'empty' ? t.logPeriodHint
+          : (cycle.days_until_next ?? 0) < 0 ? fmt(t.periodLate, { n: -(cycle.days_until_next ?? 0) })
+            : fmt(t.periodIn, { n: cycle.days_until_next ?? 0 })}</div>
+      </DayRow>}
+    </Sheet>
+  </>
+}
+
+export function Home() {
+  const { t, home, profile, open, go, refresh, toast, toggleDiscreet } = useApp()
+  const { active } = useVoiceSession()
+  const [reviewing, setReviewing] = useState(false)
+  const firstName = profile?.name?.split(' ')[0]
+  const pending = home?.pending_cards ?? []
+  const discreet = Boolean(profile?.discreet)
 
   const decide = async (card: Card, decision: 'confirm' | 'dismiss') => {
     await api.decide(card.id, decision)
@@ -64,6 +99,7 @@ export function Home() {
           <Wordmark />
         </span>
         <span className="grow" />
+        <WhatsappConnection />
         <button
           className={`icon-btn ${discreet ? 'active' : ''}`}
           onClick={toggleDiscreet}
@@ -95,9 +131,7 @@ export function Home() {
           <button className="card meadow tap home-voice-choice" onClick={() => open({ kind: 'voice' })} data-tour="talk">
             <div className="row">
               <div className="grow">
-                <div className="eyebrow" style={{ fontSize: 10.5 }}>{t.heroEyebrow}</div>
                 <div className="title" style={{ marginTop: 10 }}>{t.talkTo}</div>
-                <p className="body" style={{ marginTop: 4 }}>{t.heroBody}</p>
                 <span className="row strong" style={{ gap: 8, marginTop: 16, fontSize: 14 }}>
                   <AudioLines size={18} /> {t.startConversation}
                 </span>
@@ -111,47 +145,10 @@ export function Home() {
             <PencilLine size={20} />
             <div className="grow">
               <div className="strong">{t.preferType}</div>
-              <div className="small">{t.preferTypeBody}</div>
             </div>
             <ArrowRight size={20} />
           </button>
-
-        </div>
-
-        <div className="section" data-tour="ahead">
-          <div className="eyebrow">{t.aheadEyebrow}</div>
-          <div className="title" style={{ fontSize: 20, margin: '4px 0 12px' }}>{t.aheadTitle}</div>
-          <div className="card" style={{ padding: '2px 18px' }}>
-            <DayRow icon={CalendarCheck2} route="visits">
-              {next ? (
-                <>
-                  <div className="strong">{when(next.slot, language)}</div>
-                  <div className="small ellipsis private">{discreet ? t.cardAppointment : specialty(t, next.specialty)}</div>
-                </>
-              ) : (
-                <div className="small">{t.noVisitShort}</div>
-              )}
-            </DayRow>
-            <DayRow icon={AlarmClock} route="reminders">
-              {reminder ? (
-                <>
-                  <div className="strong">{time(reminder.times[0], language)}</div>
-                  <div className="small ellipsis private">{discreet ? t.cardReminder : reminderTitle(t, reminder)}</div>
-                </>
-              ) : (
-                <div className="small">{t.noRemindersShort}</div>
-              )}
-            </DayRow>
-            <DayRow icon={CalendarHeart} route="cycle">
-              <div className="small private">
-                {!cycle || cycle.status === 'empty'
-                  ? t.logPeriodHint
-                  : late
-                    ? fmt(t.periodLate, { n: -(cycle.days_until_next ?? 0) })
-                    : fmt(t.periodIn, { n: cycle.days_until_next ?? 0 })}
-              </div>
-            </DayRow>
-          </div>
+          <div className="home-calendar"><DayAheadButton /></div>
         </div>
       </div>
 

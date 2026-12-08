@@ -1,11 +1,17 @@
-import { ChevronRight, Compass, Languages, LocateFixed, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ChevronRight, Compass, FileHeart, SlidersHorizontal, Languages, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { LanguageOptions } from '../components/LanguageOptions'
+import { PatientBrief } from '../components/PatientBrief'
+import { ProfilePreferences } from '../components/ProfilePreferences'
+import { CareHistoryEntry } from '../components/CareNotes'
+import type { CareNote, Profile as ProfileData } from '../lib/types'
 import { Orb } from '../components/Orb'
 import { Sheet } from '../components/Sheet'
 import { PageHead, TopBar } from '../components/TopBar'
 import { WhatsappConnection } from '../components/WhatsappConnection'
-import { api } from '../lib/api'
+import { api, offlineConflicts } from '../lib/api'
 import { fmt } from '../lib/i18n'
+import { offlineEnabled } from '../lib/offlineStore'
 import { APP_VERSION } from '../lib/version'
 import { haptic } from '../lib/haptics'
 import { useVoiceSession } from '../lib/voiceSession'
@@ -27,8 +33,30 @@ function Row({ icon, title, body, right, onClick }: { icon: ReactNode; title: st
 export function Profile({ onTour }: { onTour: () => void }) {
   const { t, profile, config, language, go, setLanguage, setProfile, refresh, toast, signOut, toggleDiscreet } = useApp()
   const voice = useVoiceSession()
+  const [syncStatus, setSyncStatus] = useState({ pending: 0, needsReview: 0 })
+  const [conflicts, setConflicts] = useState<Awaited<ReturnType<typeof offlineConflicts>>>([])
+  const [reviewing, setReviewing] = useState(false)
+  useEffect(() => {
+    if (!offlineEnabled) return
+    const onSync = (event: Event) => setSyncStatus((event as CustomEvent<typeof syncStatus>).detail)
+    window.addEventListener('sakhi-sync', onSync)
+    void offlineConflicts().then(items => setSyncStatus(status => ({ ...status, needsReview: items.length })))
+    return () => window.removeEventListener('sakhi-sync', onSync)
+  }, [])
+
+  const [personalSheet, setPersonalSheet] = useState<'brief' | 'preferences' | null>(null)
+  const [documents, setDocuments] = useState<CareNote[]>([])
+  const [gender, setGender] = useState<ProfileData['gender']>(profile?.gender)
+  const genders = { female: t.genderFemale, male: t.genderMale, other: t.genderOther, undisclosed: t.genderUndisclosed } as const
+  useEffect(() => {
+    if (profile?.discreet) return
+    let active = true
+    void api.careNotes().then(notes => { if (active) setDocuments(notes) }).catch(() => undefined)
+    return () => { active = false }
+  }, [profile?.discreet, profile?.id])
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [picker, setPicker] = useState(false)
+  const [chosenLanguage, setChosenLanguage] = useState(language)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [edit, setEdit] = useState(false)
   const [form, setForm] = useState({ name: profile?.name ?? '', age: String(profile?.age ?? ''), city: profile?.city ?? '' })
@@ -38,13 +66,6 @@ export function Profile({ onTour }: { onTour: () => void }) {
     setProfile(await api.updateMe(changes))
     await refresh()
   }
-
-  const locate = () =>
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => patch({ lat: pos.coords.latitude, lon: pos.coords.longitude }).then(() => toast(t.locationSaved)),
-      () => toast(t.locationTypeInstead),
-      { timeout: 8000 },
-    )
 
   const wipe = async () => {
     const { removed } = await api.forget()
@@ -67,35 +88,49 @@ export function Profile({ onTour }: { onTour: () => void }) {
           {t.edit}
         </button>
       </div>
+      <WhatsappConnection profileShortcut />
+      <section className="card" style={{ marginTop: 14, padding: '4px 18px' }}>
+        <Row icon={<FileHeart size={18} />} title={t.briefTitle} onClick={() => setPersonalSheet('brief')} />
+        <Row icon={<SlidersHorizontal size={18} />} title={t.setupPreferences} onClick={() => setPersonalSheet('preferences')} />
+      </section>
+      {personalSheet === 'brief' && <PatientBrief provider={{ name: '' }} onClose={() => setPersonalSheet(null)} />}
+      {personalSheet === 'preferences' && <ProfilePreferences onClose={() => setPersonalSheet(null)} />}
       <div className="card" style={{ marginTop: 14, padding: '4px 18px' }} data-tour="settings">
         <h2 className="settings-group">{t.language}</h2>
-        <Row icon={<Languages size={18} />} title={t.language} body={current?.native} onClick={() => setPicker(true)} />
+        <Row icon={<Languages size={18} />} title={t.language} body={current?.native} onClick={() => { setChosenLanguage(language); setPicker(true) }} />
         <h2 className="settings-group">{t.settingsPrivacy}</h2>
         <Row
           icon={<ShieldCheck size={18} />}
           title={t.discreet}
-          body={t.sharedPhoneHint}
           onClick={toggleDiscreet}
           right={<span className={`toggle ${profile?.discreet ? 'on' : ''}`} />}
         />
-        <Row icon={<LocateFixed size={18} />} title={t.location} body={profile?.lat ? t.locationSaved : t.locationBody} onClick={locate} />
         <Row icon={<Compass size={18} />} title={t.takeTour} onClick={onTour} />
       </div>
+      {offlineEnabled && (syncStatus.pending > 0 || syncStatus.needsReview > 0) && <section className="card">
+        {syncStatus.pending > 0 && <p role="status">{fmt(t.offlineWaiting, { n: syncStatus.pending })}</p>}
+        {syncStatus.needsReview > 0 && <button type="button" className="btn ghost" onClick={() => {
+          void offlineConflicts().then(items => { setConflicts(items); setReviewing(true) })
+        }}>{fmt(t.offlineReview, { n: syncStatus.needsReview })}</button>}
+      </section>}
+      <Sheet open={reviewing} label={t.offlineReviewLocal} onClose={() => setReviewing(false)}>
+        <h2 className="subtitle">{t.offlineReviewLocal}</h2>
+        <ul className="private">
+          {conflicts.map(edit => <li key={edit.operation}>
+            {edit.kind === 'rename' ? `${edit.before} → ${edit.title}`
+              : edit.kind === 'newReminder' ? edit.reminder.title
+                : edit.kind === 'period' ? `${edit.day} · ${edit.after.end_date ?? ''} ${edit.after.flow ?? ''}`
+                  : `${edit.day} · ${edit.after.note || edit.after.symptoms.join(', ') || edit.after.flow || t.cycleTitle}`}
+          </li>)}
+        </ul>
+      </Sheet>
       <div className="section">
         <h2 className="settings-group">{t.settingsConnectedApps}</h2>
         <Row icon={<Watch size={18} />} title={t.watchData} body={t.watchProfileHint} onClick={() => go('watch')} />
-        <WhatsappConnection />
-        <div className="eyebrow" style={{ marginBottom: 10 }}>{t.voiceStatus}</div>
-        <div className="card" style={{ padding: '4px 18px' }}>
-          {(['stt', 'assistant', 'tts'] as const).map((key) => (
-            <div key={key} className="list-row">
-              <span className="grow">{{ stt: t.speechRecognition, assistant: t.assistant, tts: t.spokenReplies }[key]}</span>
-              <span className={`pill-tag ${config?.voice[key] ? '' : 'clay'}`}>
-                {config?.voice[key] ? t.ready : t.keyNotSet}
-              </span>
-            </div>
-          ))}
-        </div>
+        {!profile?.discreet && documents.length > 0 && <details className="card private">
+          <summary>{t.savedDocuments} · {documents.length}</summary>
+          {documents.map(note => <CareHistoryEntry key={note.id} note={note} onUpdated={updated => setDocuments(rows => rows.map(row => row.id === updated.id ? updated : row))} />)}
+        </details>}
       </div>
       <div className="card" style={{ marginTop: 14, padding: '4px 18px' }}>
         <Row icon={<Trash2 size={18} />} title={t.deleteData} body={t.deleteBody} onClick={() => setConfirmDelete(true)} />
@@ -108,24 +143,13 @@ export function Profile({ onTour }: { onTour: () => void }) {
         {fmt(t.version, { v: APP_VERSION })}
       </p>
 
-      <Sheet open={picker} onClose={() => setPicker(false)}>
-        <div className="title" style={{ marginBottom: 14 }}>{t.langTitle}</div>
-        <div className="stack" style={{ gap: 8 }}>
-          {config?.languages.map((lang) => (
-            <button
-              key={lang.code}
-              className="card tap row"
-              style={{ padding: '12px 16px', borderColor: lang.code === language ? 'var(--sage)' : undefined }}
-              onClick={() => {
-                setLanguage(lang.code)
-                setPicker(false)
-              }}
-            >
-              <span className="grow strong">{lang.native}</span>
-              <span className="tiny">{lang.name}</span>
-            </button>
-          ))}
-        </div>
+      <Sheet open={picker} onClose={() => setPicker(false)} label={t.langTitle}>
+        {picker && <div className="profile-language-picker">
+          <div className="profile-language-heading"><Languages size={23} /><h2>{t.langTitle}</h2></div>
+          <p className="body">{t.langSubtitle}</p>
+          <LanguageOptions selected={chosenLanguage} onSelect={setChosenLanguage} />
+          <button type="button" className="btn block" onClick={() => { setLanguage(chosenLanguage); setPicker(false) }}>{t.save}</button>
+        </div>}
       </Sheet>
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <div className="title">{t.deleteData}</div>
@@ -167,10 +191,15 @@ export function Profile({ onTour }: { onTour: () => void }) {
               />
             </div>
           ))}
+          <label className="workspace-field">{t.genderLabel}
+            <select value={gender ?? 'undisclosed'} onChange={event => setGender(event.target.value as keyof typeof genders)}>
+              {Object.entries(genders).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+            </select>
+          </label>
           <button
             className="btn block"
             onClick={() =>
-              patch({ name: form.name || null, city: form.city || null, age: form.age ? Number(form.age) : null })
+              patch({ gender, name: form.name || null, city: form.city || null, age: form.age ? Number(form.age) : null })
                 .then(() => setEdit(false))
                 .catch(() => toast(t.invalidPhone))
             }

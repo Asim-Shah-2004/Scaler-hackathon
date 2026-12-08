@@ -17,6 +17,8 @@ export interface Profile {
   phone: string
   name?: string | null
   age?: number | null
+  gender?: 'female' | 'male' | 'other' | 'undisclosed' | null
+  cycle_stage?: 'tracking' | 'perimenopause' | 'menopause' | null
   city?: string | null
   lat?: number | null
   lon?: number | null
@@ -26,6 +28,8 @@ export interface Profile {
   discreet?: boolean | null
   onboarded?: boolean | null
   topics?: string[] | null
+  period_alias?: string | null
+  profile_preferences?: string[] | null
 }
 
 export interface Facility {
@@ -210,7 +214,7 @@ export interface Task {
   notes: { by: string; text: string }[]
 }
 
-export type BodyRegion = 'head' | 'left_side' | 'right_side' | 'lower_abdomen' | 'lower_back' | 'chest' | 'other'
+export type BodyRegion = 'head' | 'neck' | 'chest' | 'upper_abdomen' | 'lower_abdomen' | 'pelvis' | 'left_side' | 'right_side' | 'upper_back' | 'lower_back' | 'arm' | 'leg' | 'other'
 export type BodyPoint = { region: BodyRegion; x: number; y: number; z: number }
 export type BodyEdit = 'up' | 'down' | 'left' | 'right' | 'undo' | 'redo' | 'zoom_in' | 'zoom_out'
 export type LessonTopic = 'fibroids' | 'pcos' | 'anaemia' | 'endometriosis' | 'menopause' | 'cycle' | 'pelvis' | 'urinary' | 'pregnancy' | 'breast' | 'screening'
@@ -219,6 +223,7 @@ export type WorkspacePanel = 'body' | 'documents' | 'research' | 'providers' | '
 export type BodyMark = BodyPoint & { id: string; created_at: string }
 export type Measurement = { name: string; value: string; unit: string; source: string }
 export type CareNote = {
+  updated_at?: string
   id: string
   kind: 'prescription' | 'report' | 'bill' | 'question'
   text: string
@@ -228,6 +233,13 @@ export type CareNote = {
   visit_id?: string | null
 }
 export type ProviderSpecialty = 'gynaecology' | 'obstetrics' | 'endocrinology' | 'fertility' | 'mental_health' | 'nutrition' | 'general'
+export type ProviderSearchContext = {
+  directory: 'doctor' | 'clinic'
+  state: 'searching' | 'ready' | 'error'
+  city: string
+  count: number
+  names: string[]
+}
 export type ProviderListing = {
   id: string
   name: string
@@ -250,15 +262,31 @@ export type ProviderDetails = {
   reviews?: { name: string; rating: number; text?: { text: string }; authorAttribution: PlaceAuthor; relativePublishTimeDescription?: string }[]
 }
 
+export type DocumentKind = 'report' | 'prescription' | 'bill'
+export interface DocumentSection {
+  heading: string
+  text: string
+  columns: string[]
+  rows: string[][]
+}
+export interface DocumentDraft {
+  title: string
+  sections: DocumentSection[]
+}
+
 export type UiAction =
-  | { type: 'navigate'; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' }
+  | { type: 'navigate'; reminder_title?: string; reminder_day?: string; reminder_time?: string; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' | 'watch' }
   | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
-  | { type: 'open_cycle_view'; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null }
+  | { type: 'open_cycle_view'; sample_days?: number; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null; remove_symptom?: 'cramps' | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }
   | { type: 'edit_body_map'; operation: BodyEdit }
-  | { type: 'open_document_review' }
+  | { type: 'open_document_review'; upload_kind?: DocumentKind }
+  | { type: 'draft_document'; document: DocumentDraft }
   | { type: 'open_research'; topic?: LessonTopic | null; step?: AnatomyAction | null }
   | { type: 'open_provider_details'; index: number }
+  | { type: 'minimise_app' }
+  | { type: 'open_whatsapp' }
+  | { type: 'draft_provider_message'; draft: string }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }
   | { type: 'set_language'; language: string }

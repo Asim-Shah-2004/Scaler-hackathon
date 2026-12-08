@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppView } from '../state'
 import { api, liveSpeech, streamTurn } from './api'
+import { offlineCommand } from './offlineCommands'
+import { isOfflineConnection, offlineEnabled } from './offlineStore'
+import { offlineCapture, offlineSpoken } from './offlineVoice'
+import { read } from './storage'
 import type { Strings } from './i18n'
 import { errorText } from './labels'
 import { SpeechPlayer } from './player'
 import { VoiceRecorder } from './recorder'
 import type { RealtimeSpeech } from './realtimeSpeech'
-import type { Card, Profile, TurnEvent, UiAction } from './types'
+import type { Card, DocumentDraft, Profile, TurnEvent, UiAction } from './types'
 
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
@@ -23,16 +27,35 @@ interface Options {
   realtime?: boolean
   preloadFillers?: boolean
   onProfile: (profile: Partial<Profile>) => void
-  onUi?: (action: UiAction) => void
+  onUi?: (action: UiAction) => void | Promise<boolean>
   getView?: () => AppView
+  getDocument?: () => DocumentDraft | undefined
 }
 
-type Input = { audio?: Blob; text?: string }
+type Input = { audio?: Blob; text?: string; local?: boolean }
 
 let counter = 0
 const key = () => `i${(counter += 1)}`
 
-export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView }: Options) {
+const routeClaims: [RegExp, string][] = [
+  [/\bprofile\b/i, 'profile'], [/\breminders?\b/i, 'reminders'],
+  [/\b(?:appointments|visits)\b/i, 'visits'], [/\b(?:cycle|calendar|diary)\b/i, 'cycle'],
+  [/\bchat\b/i, 'chat'], [/\b(?:clinics?|hospitals?)\b/i, 'clinics'],
+]
+const directDestination = /^(?:please )?(?:open|show(?: me)?|go to|switch to) (?:my |the )?(profile|reminders|calendar|period tracker|cycle tracker|chat|visits|clinics|home|meal plans|watch data)[.!? ]*$/i
+
+function requestedPage(text?: string) {
+  const name = text?.trim().match(directDestination)?.[1].toLowerCase()
+  if (name === 'calendar' || name === 'period tracker' || name === 'cycle tracker') return 'cycle'
+  if (name === 'meal plans') return 'nutrition'
+  if (name === 'watch data') return 'watch'
+  return name
+}
+
+const openingClaim = /^(?:I (?:have |just )?(?:opened|navigated|took you to|selected|switched to)\b|(?:your|the) .{1,45}? (?:is now|is) (?:open|showing)\b)/i
+const diarySaveClaim = /\bsaved\b.{0,45}\b(?:diary|period|cycle|entry)\b|\b(?:diary|period|cycle|entry)\b.{0,35}\b(?:has been|was|is) saved\b/i
+
+export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView, getDocument }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
@@ -47,13 +70,15 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   const listenRef = useRef<(duringPlayback?: boolean) => void>(() => undefined)
   const capture = useRef<'normal' | 'passive' | null>(null)
   const captureRun = useRef(0)
+  const userSpeaking = useRef(false)
   const streaming = useRef<RealtimeSpeech | null>(null)
+  const localCapture = useRef<Awaited<ReturnType<typeof offlineCapture>> | null>(null)
   const resumeTimer = useRef(0)
   const greetingRun = useRef(0)
   handsFreeRef.current = handsFree
   player.current.language = language
-  const context = useRef({ language, getView, onUi })
-  context.current = { language, getView, onUi }
+  const context = useRef({ language, getView, onUi, getDocument })
+  context.current = { language, getView, onUi, getDocument }
 
   useEffect(() => {
     if (!speak || !preloadFillers) return
@@ -96,6 +121,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       capture.current = null
       current.reset()
       rec.close()
+      localCapture.current?.close()
       streaming.current?.close()
       abort.current?.abort()
     }
@@ -140,7 +166,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
           context.current.language = event.action.language
           player.current.language = event.action.language
         }
-        context.current.onUi?.(event.action)
+        return context.current.onUi?.(event.action)
       }
     },
     [notice, onProfile, speak, t, upsertCard],
@@ -148,6 +174,12 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
 
   const send = useCallback(
     async (input: Input) => {
+      if (input.text && capture.current) {
+        captureRun.current += 1
+        capture.current = null
+        recorder.current.stop('cancel')
+        streaming.current?.close()
+      }
       abort.current?.abort()
       const controller = new AbortController()
       abort.current = controller
@@ -162,9 +194,58 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       const started = performance.now()
       let spoke = false
       let ended = false
+      let appliedNavigation = false
+      let skippedNavigation = false
+      let cycleSaveConfirmed = false
+      let confirmedRequest = requestedPage(input.text)
+      const suppressedAudio = new Set<number>()
       const getCurrentView = context.current.getView
       const view = getCurrentView?.()
+      const sentDocument = context.current.getDocument?.()
+      let navigationRevision = view?.navigationRevision
       let viewRevision = view?.revision
+      if (offlineEnabled && input.text && (input.local || await isOfflineConnection())) {
+        const showAnswer = (text: string) => {
+          setItems(list => {
+            const latest = { id: assistantId, kind: 'assistant' as const, text }
+            return list.some(item => item.id === assistantId)
+              ? list.map(item => item.id === assistantId ? latest : item)
+              : [...list, latest]
+          })
+        }
+        try {
+          if (controller.signal.aborted) return
+          const result = await offlineCommand(input.text, view, read<Profile | null>('cr.profile', null), t, controller.signal, showAnswer)
+          if (controller.signal.aborted) return
+          if (result.action && getCurrentView?.()?.revision === viewRevision) {
+            await handle({ type: 'ui', action: result.action }, assistantId, started)
+          }
+          showAnswer(result.text)
+          if (speak) {
+            setPhase('speaking')
+            try {
+              for await (const wav of offlineSpoken(result.text, context.current.language, controller.signal)) {
+                const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))
+                try {
+                  if (!controller.signal.aborted) await player.current.playUrl(url)
+                } finally {
+                  URL.revokeObjectURL(url)
+                }
+              }
+            } catch {
+              if (!controller.signal.aborted) notice(t.offlineSpeechUnavailable)
+            }
+          }
+        } catch {
+          if (!controller.signal.aborted) notice(t.networkProblem)
+        } finally {
+          if (!controller.signal.aborted) {
+            setPhase('idle')
+            if (handsFreeRef.current) resumeTimer.current = window.setTimeout(() => listenRef.current(), 300)
+          }
+        }
+        return
+      }
       const filler = speak && input.audio ? window.setTimeout(() => player.current.playFiller(), 380) : 0
       const deadline = window.setTimeout(() => {
         if (controller.signal.aborted) return
@@ -180,30 +261,87 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
         for await (const event of streamTurn(
           {
             ...input,
+            documentDraft: sentDocument,
             language: context.current.language,
             speak,
             screen: view?.overlay?.kind ?? view?.route,
             underlyingScreen: view?.route,
             bodyRegion: view?.route === 'workspace' ? view.bodyRegion : undefined,
             workspacePanel: view?.route === 'workspace' ? view.workspacePanel : undefined,
+            providerSearch: view?.route === 'clinics' ? view.providerSearches?.clinic
+              : view?.route === 'workspace' && view.workspacePanel === 'providers' ? view.providerSearches?.doctor
+                : view?.latestProviderDirectory ? view.providerSearches?.[view.latestProviderDirectory] : undefined,
             anatomyTopic: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyTopic : undefined,
             anatomyModel: view?.route === 'workspace' && view.workspacePanel === 'research' ? view.anatomyModel : undefined,
             cyclePanel: view?.route === 'cycle' ? view.cyclePanel : undefined,
             cycleDay: view?.route === 'cycle' ? view.cycleDay : undefined,
-            touring: view?.overlay?.kind === 'chat' && Boolean(view.overlay.tour && view.overlay.tour !== 'end'),
+            voiceSetup: view?.overlay?.kind === 'voice' && Boolean(view.overlay.welcome),
+            chatTour: view?.overlay?.kind === 'chat' ? view.chatTour : undefined,
             cycleEditing: view?.route === 'cycle' ? view.cycleEditing : undefined,
           },
           controller.signal,
         )) {
           if (controller.signal.aborted) break
-          if (input.text && event.type === 'transcript') continue
+          if (event.type === 'transcript') {
+            if (input.text) continue
+            confirmedRequest = requestedPage(event.text)
+          }
           if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
-          if (event.type === 'text') spoke = true
+          if (event.type === 'text') {
+            spoke = true
+            const claim = event.text.trim()
+            const expected = routeClaims.find(([pattern]) => pattern.test(claim))?.[1]
+            const visible = getCurrentView?.()
+            const wrongRoute = expected && expected !== (visible?.overlay?.kind ?? visible?.route)
+            if ((openingClaim.test(claim) && (!appliedNavigation || skippedNavigation || wrongRoute)) ||
+              (diarySaveClaim.test(claim) && !cycleSaveConfirmed)) {
+              suppressedAudio.add(event.index)
+              handle({ ...event, text: t.actionContextChanged }, assistantId, started)
+              if (speak) player.current.audio(event.index, null)
+              continue
+            }
+          }
+          if (event.type === 'audio' && suppressedAudio.has(event.index)) continue
           if (event.type === 'done' || event.type === 'error') ended = true
-          if (event.type === 'ui' && ['navigate', 'open_period_log', 'open_cycle_view', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details'].includes(event.action.type)) {
-            if (getCurrentView?.().revision !== viewRevision) continue
-            handle(event, assistantId, started)
-            viewRevision = getCurrentView?.().revision
+          if (event.type === 'ui' && event.action.type === 'draft_document' && context.current.getDocument?.() !== sentDocument) {
+            notice(t.actionContextChanged)
+            continue
+          }
+          if (event.type === 'ui' && ['navigate', 'open_period_log', 'open_cycle_view', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details', 'draft_provider_message', 'minimise_app', 'open_whatsapp'].includes(event.action.type)) {
+            const currentView = getCurrentView?.()
+            const destination = event.action.type === 'navigate' ? event.action.screen
+              : event.action.type === 'open_period_log' || event.action.type === 'open_cycle_view' ? 'cycle'
+                : undefined
+            if ((confirmedRequest && destination && destination !== confirmedRequest) ||
+              currentView?.navigationRevision !== navigationRevision) {
+              skippedNavigation = true
+              notice(t.actionContextChanged)
+              continue
+            }
+            const targetedEdit = event.action.type === 'edit_body_map'
+              || (event.action.type === 'open_cycle_view' && (event.action.submit || (event.action.draft && !event.action.day)))
+            if (targetedEdit && currentView?.revision !== viewRevision) {
+              skippedNavigation = true
+              notice(t.actionContextChanged)
+              continue
+            }
+            if (event.action.type === 'open_provider_details' && currentView?.route !== 'clinics' &&
+              !(currentView?.route === 'workspace' && currentView.workspacePanel === 'providers')) {
+              skippedNavigation = true
+              notice(t.actionContextChanged)
+              continue
+            }
+            const painted = handle(event, assistantId, started)
+            appliedNavigation = true
+            navigationRevision = getCurrentView?.().navigationRevision
+            const appliedRevision = navigationRevision
+            const applied = painted ? await painted : await new Promise<void>(resolve => window.setTimeout(resolve, 0))
+            if (applied === false) {
+              skippedNavigation = true
+              notice(t.actionContextChanged)
+            }
+            if (event.action.type === 'open_cycle_view' && event.action.submit) cycleSaveConfirmed = applied === true
+            if (getCurrentView?.().navigationRevision === appliedRevision) viewRevision = getCurrentView?.().revision
             continue
           }
           handle(event, assistantId, started)
@@ -221,9 +359,10 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       else {
         player.current.reset()
         setPhase('idle')
+        if (handsFreeRef.current) resumeTimer.current = window.setTimeout(() => listenRef.current(), 300)
       }
     },
-    [handle, notice, speak, t.networkProblem],
+    [handle, notice, speak, t],
   )
 
   const interruptReply = useCallback(() => {
@@ -247,20 +386,42 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       setHeard('')
       setPhase('listening')
     }
+    userSpeaking.current = false
     streaming.current?.close()
-    const live = realtime && typeof AudioWorkletNode !== 'undefined'
+    const local = await isOfflineConnection()
+    if (run !== captureRun.current) return
+    const live = !local && realtime && typeof AudioWorkletNode !== 'undefined'
       ? liveSpeech(context.current.language, text => {
         if (run === captureRun.current && capture.current === 'normal') setHeard(text)
       })
       : null
     streaming.current = live
+    let localStream: Awaited<ReturnType<typeof offlineCapture>> | undefined
     try {
+      if (local) {
+        try {
+          localStream = await offlineCapture(context.current.language, text => {
+            if (run === captureRun.current && capture.current === 'normal') setHeard(text)
+          })
+        } catch {
+          if (run === captureRun.current) {
+            capture.current = null
+            setPhase('idle')
+            setHandsFree(false)
+            notice(t.offlineSpeechUnavailable)
+          }
+          return
+        }
+        if (run !== captureRun.current) return
+        localCapture.current = localStream
+      }
       const { blob, end, spoke } = await recorder.current.record({
-        onAudio: live ? chunk => live.audio(chunk) : undefined,
+        onAudio: localStream ? chunk => localStream?.push(chunk) : live ? chunk => live.audio(chunk) : undefined,
         onLevel: (value) => {
           if (capture.current === 'normal') setLevel(value)
         },
         onSpeechStart: () => {
+          userSpeaking.current = true
           live?.start()
           if (capture.current !== 'passive') return
           capture.current = 'normal'
@@ -286,8 +447,14 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
         }
         return setPhase('idle')
       }
-      const finalText = live ? await live.finish() : ''
-      if (run === captureRun.current) await send(finalText ? { text: finalText } : { audio: blob })
+      const finalText = localStream ? await localStream.finish() : live ? await live.finish() : ''
+      if (run !== captureRun.current) return
+      if (local && !finalText) {
+        setPhase('idle')
+        notice(t.offlineCommandHelp)
+        return
+      }
+      await send(finalText ? { text: finalText, local } : { audio: blob })
     } catch {
       if (run !== captureRun.current) return
       const passive = capture.current === 'passive'
@@ -296,10 +463,12 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       setPhase('idle')
       notice(t.micBlocked)
     } finally {
+      localStream?.close()
+      if (localCapture.current === localStream) localCapture.current = null
       live?.close()
       if (streaming.current === live) streaming.current = null
     }
-  }, [interruptReply, notice, realtime, send, t.micBlocked, t.micMissing])
+  }, [interruptReply, notice, realtime, send, t.micBlocked, t.micMissing, t.offlineCommandHelp, t.offlineSpeechUnavailable])
   listenRef.current = (duringPlayback) => void listen(duringPlayback)
 
   const tap = useCallback(() => {
@@ -390,6 +559,19 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     [language, notice, t.networkProblem],
   )
 
+  const announce = useCallback((message: string) => {
+    if (phase !== 'idle' && (phase !== 'listening' || userSpeaking.current)) return false
+    if (capture.current) {
+      captureRun.current += 1
+      capture.current = null
+      recorder.current.stop('cancel')
+      streaming.current?.close()
+    }
+    setItems(items => [...items, { id: key(), kind: 'assistant', text: message }])
+    void speakText(message)
+    return true
+  }, [phase, speakText])
+
   const retry = useCallback(() => {
     if (!lastInput.current) return
     setItems((list) => list.filter((item) => !(item.kind === 'notice' && item.retry)))
@@ -399,9 +581,23 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   const loadHistory = useCallback(async () => {
     const past = await api.history().catch(() => [])
     const recent: Item[] = past
-      .slice(-8)
-      .map((m) => ({ id: key(), kind: m.role === 'user' ? 'user' : 'assistant', text: m.text, past: true }) as Item)
-    setItems((list) => [...recent, ...list])
+      .map((m) => ({ id: m.id, kind: m.role === 'user' ? 'user' : 'assistant', text: m.text, past: true }) as Item)
+    setItems(list => {
+      const current = list.filter(item => !('past' in item && item.past))
+      const duplicates = new Set<string>()
+      let latest = recent.length
+      for (const item of [...current].reverse()) {
+        if (item.kind !== 'user' && item.kind !== 'assistant') continue
+        for (let index = latest - 1; index >= 0; index -= 1) {
+          const saved = recent[index]
+          if (saved.kind !== item.kind || saved.text !== item.text) continue
+          duplicates.add(saved.id)
+          latest = index
+          break
+        }
+      }
+      return [...recent.filter(item => !duplicates.has(item.id)), ...current]
+    })
   }, [])
 
   const addExchange = useCallback((said: string, reply: string, cards: Card[]) => {
@@ -433,6 +629,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     decide,
     playGreeting,
     speakText,
+    announce,
     retry,
     loadHistory,
     addExchange,

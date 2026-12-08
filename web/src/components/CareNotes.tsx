@@ -39,9 +39,13 @@ function useNoteDraft(kind: CareNote['kind'], onSaved: (note: CareNote) => void)
   return { text, change, save, busy, status }
 }
 
-export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNote) => void; openLesson: (topic: LessonTopic) => void }) {
+export function DocumentReview({ onSaved, openLesson, initialKind = 'report' }: {
+  onSaved: (note: CareNote) => void
+  openLesson?: (topic: LessonTopic) => void
+  initialKind?: DocumentKind
+}) {
   const { t, language, home } = useApp()
-  const [kind, setKind] = useState<DocumentKind>('report')
+  const [kind, setKind] = useState<DocumentKind>(initialKind)
   const [photo, setPhoto] = useState('')
   const [stage, setStage] = useState<'preparing' | 'reading' | 'review' | null>(null)
   const [photoZoom, setPhotoZoom] = useState(100)
@@ -171,7 +175,7 @@ export function DocumentReview({ onSaved, openLesson }: { onSaved: (note: CareNo
       <div className="workspace-status" role="status">
         {draft.status === 'saved' ? t.saved : draft.status === 'error' ? t.networkProblem : ''}
       </div>
-      {topic && draft.status === 'saved' && <button className="btn ghost" type="button" onClick={() => openLesson(topic)}>{t.careResearch}</button>}
+      {topic && openLesson && draft.status === 'saved' && <button className="btn ghost" type="button" onClick={() => openLesson(topic)}>{t.careResearch}</button>}
       </div>}
     </section>
   )
@@ -255,15 +259,47 @@ export function CareSummary({ notes, marks, onDocuments }: { notes: CareNote[]; 
     </>}
   </section>
 }
-export function CareHistoryEntry({ note }: { note: CareNote }) {
-  const { t, refresh } = useApp()
+export function CareHistoryEntry({ note, onUpdated }: { note: CareNote; onUpdated?: (note: CareNote) => void }) {
+  const { t, refresh, toast, open: openOverlay } = useApp()
+  const [editing, setEditing] = useState<string>()
+  const [savingEdit, setSavingEdit] = useState(false)
   const [open, setOpen] = useState(false)
+  const [source, setSource] = useState<string>()
+  const [sourceError, setSourceError] = useState(false)
+  useEffect(() => () => { if (source) URL.revokeObjectURL(source) }, [source])
+  async function viewSource() {
+    if (source) { setSource(undefined); return }
+    try {
+      setSourceError(false)
+      setSource(URL.createObjectURL(await api.careSource(note.id)))
+    } catch { setSourceError(true) }
+  }
   const [title, setTitle] = useState(t.careFollowUp)
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
   const [status, setStatus] = useState<'idle' | 'busy' | 'saved' | 'error'>('idle')
   return <div className="workspace-evidence workspace-note">
-    <p>{note.text}</p>
+    {editing === undefined ? <p>{note.text}</p> : <form className="workspace-field" onSubmit={event => {
+      event.preventDefault()
+      if (!editing.trim() || savingEdit) return
+      setSavingEdit(true)
+      void api.updateCareNote(note, editing.trim()).then(updated => {
+        onUpdated?.(updated)
+        setEditing(undefined)
+      }).catch(() => toast(t.networkProblem)).finally(() => setSavingEdit(false))
+    }}>
+      <textarea aria-label={t.careReviewText} maxLength={2000} rows={4} value={editing}
+        onChange={event => setEditing(event.target.value)} disabled={savingEdit} />
+      <div className="row">
+        <button type="submit" className="btn sm" disabled={savingEdit || !editing.trim()}>{t.careConfirmNote}</button>
+        <button type="button" className="btn ghost sm" disabled={savingEdit} onClick={() => setEditing(undefined)}>{t.cancelVisit}</button>
+      </div>
+    </form>}
+    {onUpdated && editing === undefined && <button className="btn ghost sm" type="button" onClick={() => setEditing(note.text)}>{t.careReviewText}</button>}
+    {note.has_source && <button type="button" className="btn ghost sm" aria-expanded={Boolean(source)} onClick={() => void viewSource()}>{t.documentPreview}</button>}
+    {source && <img className="profile-document-image" src={source} alt={t.documentPreview} />}
+    {sourceError && <small role="alert">{t.careSourceUnavailable}</small>}
+    <button type="button" className="btn ghost sm" onClick={() => openOverlay({ kind: 'voice', seed: `${t.reviewDocumentSeed} ${note.text.slice(0, 800)}` })}>{t.openDocumentVoice}</button>
     <button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{t.careAddFollowUp}</button>
     {open && <form className="workspace-field" onSubmit={event => {
       event.preventDefault()

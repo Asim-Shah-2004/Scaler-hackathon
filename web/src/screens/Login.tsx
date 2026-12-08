@@ -4,9 +4,12 @@ import { Orb } from '../components/Orb'
 import { api, ApiError } from '../lib/api'
 import { fmt } from '../lib/i18n'
 import { haptic } from '../lib/haptics'
-import { confirmCode, prewarm, sendCode } from '../lib/phoneAuth'
+import { confirmCode, onAutoVerified, prewarm, sendCode } from '../lib/phoneAuth'
 import { listenForCode } from '../lib/smsCode'
 import { useApp } from '../state'
+import { Capacitor } from '@capacitor/core'
+
+const nativePhone = Capacitor.getPlatform() === 'android'
 
 function OtpInput({ label, value, onChange, onDone }: { label: string; value: string; onChange: (v: string) => void; onDone: () => void }) {
   return (
@@ -27,7 +30,7 @@ function OtpInput({ label, value, onChange, onDone }: { label: string; value: st
   )
 }
 
-export function Login({ onBack }: { onBack: () => void }) {
+export function Login({ onBack, androidChallenge, reuseSession }: { onBack: () => void; androidChallenge?: string; reuseSession?: boolean }) {
   const { t, config, signIn } = useApp()
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
@@ -35,24 +38,27 @@ export function Login({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false)
   const [cooldown, setCooldown] = useState(0)
   const [errorText, setErrorText] = useState('')
+  const [otpMode, setOtpMode] = useState<'demo' | 'firebase' | null>(null)
+  const [androidCode, setAndroidCode] = useState<string | null>(null)
+  const [useNumber, setUseNumber] = useState(false)
   const firebase = config?.firebase ?? null
-  const demoNumbers = config?.demo_phones ?? []
   const full = `+91${phone}`
-  const demo = config?.demo_login !== false && (demoNumbers.includes(full) || (!firebase && demoNumbers.length === 0))
+  const verifiedCode = useRef<{ phone: string; code: string; idToken: string } | null>(null)
 
   const friendly = (error: unknown) => {
     const text = String((error as { code?: string })?.code ?? (error as Error)?.message ?? '')
     if (text.includes('invalid-verification-code') || text.includes('Incorrect')) return t.wrongCode
     if (text.includes('too-many-requests')) return t.tooManyTries
     if (text.includes('invalid-phone-number')) return t.invalidPhone
-    return error instanceof ApiError ? error.message : t.networkProblem
+    if (/session-expired|code-expired|Request a new code/i.test(text)) return t.loginCodeExpired
+    return error instanceof ApiError && error.status < 500 ? error.message : t.loginConnectionProblem
   }
 
   const verifying = useRef(false)
 
   useEffect(() => {
-    if (firebase) prewarm(firebase)
-  }, [firebase])
+    if (firebase && (!reuseSession || useNumber)) prewarm(firebase)
+  }, [firebase, reuseSession, useNumber])
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -65,7 +71,17 @@ export function Login({ onBack }: { onBack: () => void }) {
     setBusy(true)
     setErrorText('')
     try {
-      if (!demo && firebase) await sendCode(firebase, full)
+      const settings = config ?? await api.config()
+      const numbers = settings.demo_phones ?? []
+      const useDemo = !androidChallenge && settings.demo_login !== false &&
+        (numbers.includes(full) || (!settings.firebase && numbers.length === 0))
+      if (!useDemo && !settings.firebase) {
+        setErrorText(t.loginConnectionProblem)
+        return
+      }
+      if (!useDemo && settings.firebase) await sendCode(settings.firebase, full)
+      verifiedCode.current = null
+      setOtpMode(useDemo ? 'demo' : 'firebase')
       setStage('otp')
       setCode('')
       setCooldown(30)
@@ -78,18 +94,38 @@ export function Login({ onBack }: { onBack: () => void }) {
   }
 
   const verify = async (value = code) => {
-    if (verifying.current || value.length !== 6) return
+    if (verifying.current || value.length !== 6 || !otpMode) return
     setErrorText('')
     verifying.current = true
     setBusy(true)
     try {
-      const session = demo ? await api.demoLogin(full, value) : await api.firebaseLogin(await confirmCode(value))
+      let session
+      if (otpMode === 'demo') {
+        session = await api.demoLogin(full, value)
+      } else {
+        const cached = verifiedCode.current
+        const idToken = cached?.phone === full && cached.code === value ? cached.idToken : await confirmCode(value)
+        verifiedCode.current = { phone: full, code: value, idToken }
+        if (androidChallenge) {
+          const { code: returnCode } = await api.authorizeAndroidLogin(idToken, androidChallenge)
+          setAndroidCode(returnCode)
+          verifiedCode.current = null
+          haptic.success()
+          return
+        }
+        session = await api.firebaseLogin(idToken)
+      }
+      verifiedCode.current = null
       haptic.success()
       signIn(session.token, session.user)
     } catch (error) {
       haptic.warning()
-      setCode('')
-      setErrorText(friendly(error))
+      const message = friendly(error)
+      if (message === t.wrongCode || message === t.loginCodeExpired || (error instanceof ApiError && error.status === 401)) {
+        setCode('')
+        verifiedCode.current = null
+      }
+      setErrorText(message)
     } finally {
       verifying.current = false
       setBusy(false)
@@ -102,18 +138,90 @@ export function Login({ onBack }: { onBack: () => void }) {
   }
 
   useEffect(() => {
-    if (stage !== 'otp' || demo) return
+    if (stage !== 'otp' || otpMode !== 'firebase' || androidChallenge) return
+    return onAutoVerified(async (idToken) => {
+      if (verifying.current) return
+      verifying.current = true
+      setBusy(true)
+      setErrorText('')
+      try {
+        const session = await api.firebaseLogin(idToken)
+        haptic.success()
+        signIn(session.token, session.user)
+      } catch (error) {
+        setErrorText(friendly(error))
+      } finally {
+        verifying.current = false
+        setBusy(false)
+      }
+    })
+  }, [stage, otpMode, androidChallenge])
+
+  useEffect(() => {
+    if (stage !== 'otp' || otpMode !== 'firebase' || androidCode || nativePhone) return
     return listenForCode((found) => {
       const value = found.slice(0, 6)
       setCode(value)
       void verify(value)
     })
-  }, [stage, demo])
+  }, [stage, otpMode, androidCode])
+
+  const changeNumber = () => {
+    verifiedCode.current = null
+    setOtpMode(null)
+    setCode('')
+    setStage('phone')
+    setErrorText('')
+  }
+
+  if (androidCode) return (
+    <div className="page fill">
+      <div className="head">
+        <Orb size={88} />
+        <p className="body">{t.androidLoginReady}</p>
+      </div>
+      <div className="spacer" />
+      <div className="sticky-cta">
+        <a className="btn block" href={`intent://login?code=${encodeURIComponent(androidCode)}#Intent;scheme=sakhirelay;package=com.carerelay.app;end`}>
+          {t.androidLoginReturn}
+        </a>
+      </div>
+    </div>
+  )
+
+  if (androidChallenge && reuseSession && !useNumber) return (
+    <div className="page fill">
+      <div className="topbar">
+        <button className="icon-btn" onClick={onBack} disabled={busy} aria-label={t.back}><ArrowLeft size={22} /></button>
+      </div>
+      <div className="head">
+        <Orb size={88} />
+        <p className="body">{t.androidLoginSession}</p>
+      </div>
+      {errorText && <p className="notice" role="alert">{errorText}</p>}
+      <div className="spacer" />
+      <div className="sticky-cta">
+        <button className="btn block" disabled={busy} onClick={async () => {
+          setBusy(true)
+          setErrorText('')
+          try {
+            const { code } = await api.authorizeAndroidSession(androidChallenge)
+            setAndroidCode(code)
+          } catch (error) {
+            setErrorText(friendly(error))
+          } finally {
+            setBusy(false)
+          }
+        }}>{busy ? <span className="spinner" /> : t.androidLoginContinue}</button>
+        <button className="btn ghost block" disabled={busy} onClick={() => { setUseNumber(true); setErrorText('') }}>{t.androidLoginOtherNumber}</button>
+      </div>
+    </div>
+  )
 
   return (
     <div className="page fill">
       <div className="topbar">
-        <button className="icon-btn" onClick={stage === 'otp' ? () => setStage('phone') : onBack} aria-label={t.back}>
+        <button className="icon-btn" disabled={busy} onClick={stage === 'otp' ? changeNumber : onBack} aria-label={t.back}>
           <ArrowLeft size={22} />
         </button>
       </div>
@@ -157,7 +265,7 @@ export function Login({ onBack }: { onBack: () => void }) {
             <button type="button" className="btn ghost block" disabled={busy || cooldown > 0} onClick={() => void start()}>
               {cooldown ? fmt(t.resendWait, { n: cooldown }) : t.resendCode}
             </button>
-            <button className="btn ghost block" disabled={busy} onClick={() => { setStage('phone'); setErrorText('') }}>
+            <button className="btn ghost block" disabled={busy} onClick={changeNumber}>
               {t.changeNumber}
             </button>
           </>

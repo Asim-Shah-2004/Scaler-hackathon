@@ -4,7 +4,7 @@ import { MiniVoice } from '../components/MiniVoice'
 import { ProviderSearch } from '../components/ProviderSearch'
 import { useApp } from '../state'
 
-export function Clinics({ onFindDoctor, request }: { onFindDoctor: () => void; request: { city?: string; providerIndex?: number } | null }) {
+export function Clinics({ onFindDoctor, request }: { onFindDoctor: () => void; request: { city?: string; providerIndex?: number; whatsappDraft?: string } | null }) {
   const { t } = useApp()
   return <div className="page clinic-page">
     <TopBar />

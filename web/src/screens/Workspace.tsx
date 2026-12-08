@@ -11,9 +11,10 @@ import type { BodyEdit, BodyMark, BodyPoint, BodyRegion, CareNote, ProviderSpeci
 import { useApp } from '../state'
 import '../styles/workspace.css'
 
-export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number; fromOutside?: boolean }
+export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number; whatsappDraft?: string; fromOutside?: boolean }
 
-const regions = ['head', 'chest', 'lower_abdomen', 'left_side', 'right_side', 'lower_back'] as const
+const regions = ['head', 'neck', 'chest', 'upper_abdomen', 'lower_abdomen', 'pelvis', 'left_side', 'right_side', 'upper_back', 'lower_back', 'arm', 'leg'] as const
+const backRegions: string[] = ['upper_back', 'lower_back']
 const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | null, future: [] as (BodyPoint | null)[] }
 
 type History = typeof initial
@@ -95,7 +96,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     if (requested.mode === 'research') setLessonRequest(requested)
     if (requested.region) {
       pick(regionPoint(requested.region))
-      setBack(requested.region === 'lower_back')
+      setBack(backRegions.includes(requested.region))
     } else if (requested.edit === 'undo' || requested.edit === 'redo') {
       navigateHistory(requested.edit)
     } else if (requested.edit === 'zoom_in' || requested.edit === 'zoom_out') {
@@ -160,7 +161,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         {regions.map((region) => (
           <button key={region} className="chip" type="button" aria-pressed={history.point?.region === region} onClick={() => {
             pick(regionPoint(region))
-            setBack(region === 'lower_back')
+            setBack(backRegions.includes(region))
           }}>{regionLabel(t, region)}</button>
         ))}
       </div>
@@ -217,7 +218,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         <section className="workspace-history" aria-label={t.careConfirmedNotes}>
           <ReportComparison notes={notes} />
           <h2>{t.careConfirmedNotes}</h2>
-          {notes.map((note) => <CareHistoryEntry key={note.id} note={note} />)}
+          {notes.map((note) => <CareHistoryEntry key={note.id} note={note} onUpdated={addNote} />)}
         </section>
       )}
     </div>

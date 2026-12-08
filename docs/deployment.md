@@ -35,7 +35,9 @@ Image build and deploy:
 3. `cd android && JAVA_HOME=<jdk21> ./gradlew assembleRelease`
 4. Output: `web/android/app/build/outputs/apk/release/app-release.apk`.
 
-The APK loads the deployed web app at `/app/` (`CAP_SERVER_URL`, default the Cloud Run URL plus `/app/`), so web releases reach the app without reinstalling. Microphone and notification permissions are requested on first use.
+The APK bundles the app UI. Microphone and notification permissions are requested on first use. `CAP_SERVER_URL` is a hosted WebView override for development.
+
+Android 1.8.0 supports a square picture-in-picture preview on compatible devices while voice is active. The preview shows only voice status and the Sakhi orb. Closing the window ends the voice session.
 
 The body mesh is bundled into the Android package and made available to the hosted interface through the `BodyMesh` Capacitor plugin. Web clients and older APKs use the web asset. The mesh uses CC0 MakeHuman Community core assets and contains the external body surface.
 
@@ -45,7 +47,7 @@ The backend allows up to 100 directory requests across all users per IST calenda
 `SPEECH_REALTIME=true` enables live in-app transcription with Sarvam and falls back to clip-based transcription when the stream is unavailable.
 
 WhatsApp linking requires a dedicated Twilio WhatsApp sender in `WHATSAPP_NUMBER`, a public HTTPS `WHATSAPP_WEBHOOK_URL` ending in `/v1/whatsapp/inbound`, and `TWILIO_AUTH_TOKEN` from Secret Manager. Set the sender's incoming message webhook to the configured URL with POST. The app opens a prefilled message for the user to send and only links after a signed webhook from the same phone number. The link code expires after ten minutes. Profile supports disconnecting the channel.
-Linked WhatsApp messages can ask for help and receive links to relevant app views. Care record changes require confirmation in the app.
+Linked WhatsApp messages accept text, an image with an optional question, or a voice note. Send `TALK` to open voice inside the app. The inbound HTTPS route verifies the Twilio signature before processing messages. The optional delivery status callback is `POST /v1/whatsapp/status`. Photo originals up to 600 KB and their analysis can be saved to the linked profile. Care record changes requested through chat require confirmation in the app.
 
 ## Releasing an APK update
 
@@ -53,6 +55,15 @@ Linked WhatsApp messages can ask for help and receive links to relevant app view
 2. Build the APK as above.
 3. Upload `carerelay-vX.Y.Z.apk` and copy it to `carerelay-latest.apk` in `gs://carerelay-releases`.
 4. Update `latest.json` there with the new version, URL and notes (`Cache-Control: no-cache`).
-5. Installed apps show an update sheet within a few minutes. Web-only changes need no APK: installed apps load `/app/` and refresh themselves after each deploy.
+5. Installed apps show an update sheet after checking the manifest. Changes to the bundled UI or Android code require a new APK.
+
+Android 2.0.6 opens Sakhi sign-in in a browser tab. The user can approve an active browser session or verify their number with Firebase. The hosted page issues a one-time code tied to the installed app's random verifier. The code expires after three minutes and never carries a Sakhi session token. Approving a browser session preserves its expiration. Deploy the hosted web app and the Android authorization and redemption endpoints before publishing the APK.
 
 Provider maps use a separate Google Maps JavaScript browser key in `GOOGLE_MAPS_BROWSER_KEY`. Restrict it to the application origins and the Maps JavaScript API. The server-side Places key remains private. Search and on-demand listing details share the daily Places request limit.
+
+## Android offline build
+
+- `npm run cap:sync` from the web directory builds the app with a local asset root and copies it into Android. `CAP_SERVER_URL` can target a hosted WebView for development. `VITE_API_URL` selects the backend for a native build.
+- The bundled Android app uses the `https://localhost` WebView origin. The API must have the corresponding CORS allowlist entry and the `/v1/offline` endpoints before distributing the APK. Backend updates continue to update the hosted web app. Bundled Android UI updates require a new APK.
+- Android WorkManager downloads the selected voice pack and Qwen3.5-0.8B Q4 for llama.cpp on unmetered networks. Laya downloads on devices with WebGPU FP16 support.
+- Android WorkManager sends queued changes on reconnect, including while the app is backgrounded. Profile shows pending edits and changes held for review.

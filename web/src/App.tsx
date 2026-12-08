@@ -1,5 +1,5 @@
 import { Download, RefreshCw } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AuthFrame } from './components/AuthFrame'
 import { Sheet } from './components/Sheet'
 import type { Feature } from './components/FeatureHub'
@@ -14,6 +14,7 @@ import type { UiAction } from './lib/types'
 import { openDownload, useUpdates } from './lib/updates'
 import { guides, homeSteps } from './lib/guides'
 import './styles/discover.css'
+import './styles/personal.css'
 import { useVoiceSession, VoiceSessionProvider } from './lib/voiceSession'
 import { Asha } from './screens/Asha'
 import { CareTeam } from './screens/CareTeam'
@@ -21,13 +22,14 @@ import { Chat } from './screens/Chat'
 import { Clinics } from './screens/Clinics'
 import { Coordinator } from './screens/Coordinator'
 import { Cycle, type CycleRequest } from './screens/Cycle'
-import { Home, type FirstTask } from './screens/Home'
+import { Home } from './screens/Home'
 import { Language } from './screens/Language'
 import { Login } from './screens/Login'
+import { androidLogin } from './screens/AndroidLogin'
 import { Nutrition, type NutritionRequest } from './screens/Nutrition'
-import { Onboarding } from './screens/Onboarding'
+import { Arrival } from './screens/Arrival'
 import { Profile } from './screens/Profile'
-import { Reminders } from './screens/Reminders'
+import { Reminders, type ReminderDraft } from './screens/Reminders'
 import { Splash } from './screens/Splash'
 import { Visits } from './screens/Visits'
 import { Voice } from './screens/Voice'
@@ -45,12 +47,38 @@ function Guides({ tour, onTourDone }: { tour: boolean; onTourDone: () => void })
   return null
 }
 
+function BackgroundVoice() {
+  const { overlay, config } = useApp()
+  const { active, begin, convo } = useVoiceSession()
+  const started = useRef(false)
+  useEffect(() => {
+    if (active) { started.current = true; return }
+    if (started.current || overlay || !config?.voice.stt || window.sessionStorage.getItem('cr.voiceClosed')) return
+    started.current = true
+    begin()
+    convo.tap()
+  }, [active, begin, config?.voice.stt, convo, overlay])
+  return null
+}
+
 function PatientApp() {
   const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null)
-  const cycleRequestShown = useCallback(() => setCycleRequest(null), [])
+  const cycleRequestDone = useRef<((ok: boolean) => void) | null>(null)
+  const cycleRequestShown = useCallback((ok = true) => {
+    setCycleRequest(null)
+    const done = cycleRequestDone.current
+    cycleRequestDone.current = null
+    if (done) window.requestAnimationFrame(() => done(ok))
+  }, [])
   const { profile, route, overlay, go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel } = useApp()
   const [tour, setTour] = useState(read('cr.tour', false))
-  const [onboarding, setOnboarding] = useState(!profile?.onboarded)
+  const [arrival, setArrival] = useState(() => !overlay && route === 'home' &&
+    navigator.onLine && !window.sessionStorage.getItem(`cr.arrived.${profile?.id}`))
+  const finishArrival = useCallback(() => {
+    window.sessionStorage.setItem(`cr.arrived.${profile?.id}`, 'true')
+    open({ kind: 'voice', welcome: true })
+    setArrival(false)
+  }, [open, profile?.id])
   const [workspaceRequest, setWorkspaceRequest] = useState<WorkspaceRequest | null>(() => {
     const mode = linkedWorkspacePanel()
     return mode ? { mode, fromOutside: true } : null
@@ -58,7 +86,9 @@ function PatientApp() {
   const [workspaceOpened, setWorkspaceOpened] = useState(false)
   const [cycleOpened, setCycleOpened] = useState(false)
   const [chatOpened, setChatOpened] = useState(false)
-  const [clinicRequest, setClinicRequest] = useState<{ city?: string; providerIndex?: number } | null>(null)
+  const [clinicRequest, setClinicRequest] = useState<{ city?: string; providerIndex?: number; whatsappDraft?: string } | null>(null)
+  const [reminderDraft, setReminderDraft] = useState<ReminderDraft | null>(null)
+  const clearReminderDraft = useCallback(() => setReminderDraft(null), [])
   const [nutritionRequest, setNutritionRequest] = useState<NutritionRequest>(null)
 
   const openTool = useCallback((mode: WorkspaceRequest['mode']) => {
@@ -68,16 +98,8 @@ function PatientApp() {
     go('workspace')
     open(null)
   }, [getView, go, open, selectBodyRegion, selectWorkspacePanel])
-  const openTask = useCallback((task: FirstTask) => {
-    if (task === 'doctor' || task === 'report') {
-      openTool(task === 'doctor' ? 'providers' : 'documents')
-      return
-    }
-    go('cycle')
-    setCycleRequest(task === 'period' ? { type: 'open_period_log' } : { type: 'open_cycle_view', panel: 'checkin' })
-  }, [go, openTool])
-
   const openFeature = useCallback((feature: Feature) => {
+    if (profile?.gender === 'male' && feature === 'cycle') return
     if (feature === 'doctors' || feature === 'reports') {
       openTool(feature === 'doctors' ? 'providers' : 'documents')
       return
@@ -90,7 +112,7 @@ function PatientApp() {
     if (feature === 'nutrition') setNutritionRequest(null)
     go(feature)
     open(null)
-  }, [go, open, openTool])
+  }, [go, open, openTool, profile?.gender])
 
   useEffect(() => { if (route === 'cycle') setCycleOpened(true) }, [route])
   useEffect(() => { if (overlay?.kind === 'chat') setChatOpened(true) }, [overlay])
@@ -103,14 +125,10 @@ function PatientApp() {
   }, [getView, route, selectWorkspacePanel, workspaceRequest])
 
   useEffect(() => {
-    if (onboarding) return
+    if (arrival) return
     const timer = window.setTimeout(() => { void loadWorkspace().catch(() => undefined) }, 1000)
     return () => window.clearTimeout(timer)
-  }, [onboarding])
-
-  useEffect(() => {
-    if (profile && !profile.onboarded) setOnboarding(true)
-  }, [profile])
+  }, [arrival])
 
   const startTour = () => {
     guides.reset()
@@ -133,8 +151,20 @@ function PatientApp() {
         setWorkspaceRequest({ ...request, fromOutside: getView().route !== 'workspace' })
         selectWorkspacePanel(request.mode)
         selectBodyRegion(action.type === 'show_body_map' ? action.region ?? undefined : undefined)
-        go('workspace')
         open(null)
+        go('workspace')
+      }
+      if (action.type === 'draft_provider_message') {
+        const view = getView()
+        if (view.route === 'clinics') {
+          setClinicRequest({ whatsappDraft: action.draft })
+          open(null)
+        } else {
+          setWorkspaceRequest({ mode: 'providers', whatsappDraft: action.draft, fromOutside: view.route !== 'workspace' })
+          selectWorkspacePanel('providers')
+          open(null)
+          go('workspace')
+        }
       }
       if (action.type === 'open_provider_details') {
         if (getView().route === 'clinics') {
@@ -151,49 +181,55 @@ function PatientApp() {
       if (action.type === 'navigate') {
         if (action.screen === 'chat') open({ kind: 'chat', tour: action.tour, tourId: action.tour ? performance.now() : undefined })
         else {
+          if (action.screen === 'reminders') void refresh().catch(() => undefined)
+          if (action.screen === 'reminders' && action.reminder_title && action.reminder_day && action.reminder_time) {
+            setReminderDraft({ title: action.reminder_title, day: action.reminder_day, time: action.reminder_time })
+          }
           if (action.screen === 'clinics') setClinicRequest({ city: action.city })
           if (action.screen === 'nutrition') setNutritionRequest(action)
-          go(action.screen)
           open(null)
+          go(action.screen)
         }
       }
       if (action.type === 'open_period_log' || action.type === 'open_cycle_view') {
-        go('cycle')
         open(null)
-        setCycleRequest(action)
+        go('cycle')
+        return new Promise<boolean>(resolve => {
+          cycleRequestDone.current?.(false)
+          const timer = window.setTimeout(() => {
+            if (cycleRequestDone.current === finish) {
+              cycleRequestDone.current = null
+              setCycleRequest(null)
+            }
+            resolve(false)
+          }, action.type === 'open_cycle_view' && action.submit ? 14000 : 800)
+          const finish = (ok: boolean) => {
+            window.clearTimeout(timer)
+            resolve(ok)
+          }
+          cycleRequestDone.current = finish
+          setCycleRequest(action)
+        })
       }
       if (action.type === 'set_language') setLanguage(action.language)
       if (action.type === 'set_discreet') refresh().catch(() => undefined)
       if (action.type === 'start_tour') {
-        go('home')
-        open(null)
-        guides.reset()
-        write('cr.tour', true)
-        window.setTimeout(() => setTour(true), 450)
+        open({ kind: 'chat', tour: 'start', tourId: performance.now() })
       }
     },
     [go, open, setLanguage, refresh, getView, selectBodyRegion, selectWorkspacePanel],
   )
 
-  if (onboarding)
-    return (
-      <AuthFrame>
-        <Onboarding
-          onDone={task => {
-            setOnboarding(false)
-            if (task) openTask(task)
-          }}
-        />
-      </AuthFrame>
-    )
+  if (arrival) return <Arrival onDone={finishArrival} />
   return (
     <VoiceSessionProvider onUi={onUi}>
+    <BackgroundVoice />
     <div className={`frame ${route === 'home' ? 'frame-landing' : ''} ${profile?.discreet ? 'discreet' : ''}`}>
       {route !== 'home' && <Sidebar />}
       <main className="content">
       {route === 'home' && <Home />}
       {route === 'visits' && <Visits onFindDoctor={() => openTool('providers')} />}
-      {route === 'reminders' && <Reminders />}
+      {route === 'reminders' && <Reminders draft={reminderDraft} onDraftShown={clearReminderDraft} />}
       {(route === 'cycle' || cycleOpened) && <div hidden={route !== 'cycle'}><Cycle requested={cycleRequest} onRequestShown={cycleRequestShown} /></div>}
       {route === 'care' && <CareTeam />}
       {route === 'clinics' && <Clinics request={clinicRequest} onFindDoctor={() => openTool('providers')} />}
@@ -206,7 +242,7 @@ function PatientApp() {
         </div>
       )}
       </main>
-      {overlay?.kind === 'voice' && <Voice seed={overlay.seed} />}
+      {overlay?.kind === 'voice' && <Voice seed={overlay.seed} welcome={overlay.welcome} />}
       {(overlay?.kind === 'chat' || chatOpened) && <div hidden={overlay?.kind !== 'chat'}><Chat seed={overlay?.kind === 'chat' ? overlay.seed : undefined} tour={overlay?.tour} tourId={overlay?.tourId} onFeature={openFeature} /></div>}
       <Guides tour={tour} onTourDone={endTour} />
       {route !== 'workspace' && route !== 'home' && route !== 'clinics' && <MiniVoice />}
@@ -253,11 +289,17 @@ export function App() {
   const [minShown, setMinShown] = useState(false)
   const [langDone, setLangDone] = useState(read('cr.langDone', false))
   const signedIn = Boolean(profile) && hasSession()
+  const [androidChallenge, setAndroidChallenge] = useState(() => window.location.hash.match(/^#android-sign-in=([a-f0-9]{64})$/)?.[1])
+
+  useEffect(() => {
+    if (!androidChallenge) return
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  }, [androidChallenge])
 
   useEffect(() => {
     hideNativeSplash()
-    const min = window.setTimeout(() => setMinShown(true), 700)
-    const max = window.setTimeout(() => setSplash(false), 2500)
+    const min = window.setTimeout(() => setMinShown(true), 1500)
+    const max = window.setTimeout(() => setSplash(false), 3400)
     return () => {
       window.clearTimeout(min)
       window.clearTimeout(max)
@@ -269,7 +311,9 @@ export function App() {
   }, [minShown, config])
 
   let body
-  if (splash) body = <Splash />
+  if (androidChallenge && !androidLogin)
+    body = <AuthFrame><Login androidChallenge={androidChallenge} reuseSession={signedIn} onBack={() => setAndroidChallenge(undefined)} /></AuthFrame>
+  else if (splash) body = <Splash />
   else if (signedIn)
     body =
       profile?.role === 'coordinator' ? (
@@ -281,7 +325,7 @@ export function App() {
           <Asha />
         </div>
       ) : (
-        <PatientApp />
+        <PatientApp key={profile?.id} />
       )
   else if (!langDone)
     body = (
@@ -304,7 +348,7 @@ export function App() {
   return (
     <div className="shell">
       {body}
-      {!splash && <Updates />}
+      {!splash && !androidChallenge && <Updates />}
       {toastText && <div className="toast">{toastText}</div>}
     </div>
   )

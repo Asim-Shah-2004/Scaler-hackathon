@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, Crosshair, ExternalLink, MapPin, Phone, Search, Star, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowRight, Bookmark, ExternalLink, MapPin, MessageCircle, Phone, Search, Star, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from '../lib/api'
 import { fmt } from '../lib/i18n'
@@ -7,6 +7,8 @@ import { useVoiceSession } from '../lib/voiceSession'
 import type { ProviderDetails, ProviderListing, ProviderSpecialty } from '../lib/types'
 import { useApp } from '../state'
 import { Sheet } from './Sheet'
+import { PatientBrief } from './PatientBrief'
+import { whatsappNumber } from '../lib/patientBrief'
 import { ProviderMap } from './ProviderMap'
 
 const specialties: ProviderSpecialty[] = ['gynaecology', 'obstetrics', 'endocrinology', 'fertility', 'mental_health', 'nutrition', 'general']
@@ -17,26 +19,34 @@ function creditUrl(url?: string) {
   return url?.startsWith('https://') ? url : undefined
 }
 
-export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 'doctor' | 'clinic'; request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number } | null }) {
-  const { t, profile, config } = useApp()
-  const { convo: { phase, speakText }, active } = useVoiceSession()
+export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 'doctor' | 'clinic'; request: { city?: string | null; specialty?: ProviderSpecialty; providerIndex?: number; whatsappDraft?: string } | null }) {
+  const { t, profile, config, refresh, go, toast, route, getView, setProviderSearch } = useApp()
+  const { convo: { announce }, active } = useVoiceSession()
   const profileCity = profile?.city ?? ''
   const [city, setCity] = useState(profileCity)
+  const [mappedCity, setMappedCity] = useState('')
   const [specialty, setSpecialty] = useState<ProviderSpecialty>('gynaecology')
   const [results, setResults] = useState<ProviderListing[]>([])
   const [shortlist, setShortlist] = useState<string[]>([])
   const [index, setIndex] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [whatsapp, setWhatsapp] = useState<{ name: string; phone: string; draft?: string }>()
+  const [requestedDraft, setRequestedDraft] = useState<string>()
+  const [draftTarget, setDraftTarget] = useState<string>()
+  const [prepared, setPrepared] = useState<{ id: string; questions: string[] }>()
+  const [preparing, setPreparing] = useState(false)
+  const [prepareError, setPrepareError] = useState(false)
   const [filters, setFilters] = useState(false)
   const [minRating, setMinRating] = useState(0)
   const [maxPrice, setMaxPrice] = useState(-1)
   const [photo, setPhoto] = useState<{ name: string; url: string }>()
   const [lookup, setLookup] = useState<{ id: string; details?: ProviderDetails; failed?: boolean }>()
-  const [status, setStatus] = useState<'idle' | 'locating' | 'location-denied' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'searching' | 'ready' | 'unavailable' | 'error'>('idle')
   const cityField = useRef<HTMLInputElement>(null)
   const searchJob = useRef<AbortController | null>(null)
   const searchGeneration = useRef(0)
-  const spoken = useRef('')
+  const announced = useRef(0)
+  const inFlight = useRef<string | undefined>(undefined)
   const opening = useRef<typeof request>(null)
   const current = results[index]
   const details = current && lookup?.id === current.id ? lookup.details : undefined
@@ -63,35 +73,58 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
 
   const search = useCallback(async (location: string | { lat: number; lon: number }, kind: ProviderSpecialty) => {
     if (typeof location === 'string' && location.trim().length < 2) return
-    searchGeneration.current += 1
+    const key = JSON.stringify([location, kind])
+    if (inFlight.current === key) return
+    const generation = ++searchGeneration.current
+    inFlight.current = key
     searchJob.current?.abort()
     const controller = new AbortController()
     searchJob.current = controller
-    spoken.current = ''
+    const city = typeof location === 'string' ? location.trim() : ''
+    const report = (state: 'searching' | 'ready' | 'error', listings: ProviderListing[] = []) => {
+      setProviderSearch({ directory, city, state, count: listings.length, names: listings.slice(0, 5).map(entry => entry.name.slice(0, 140)) })
+    }
+    report('searching')
     setStatus('searching')
     setResults([])
     setShortlist([])
     setIndex(0)
     setExpanded(false)
+    setDraftTarget(undefined)
     try {
-      const found = await api.searchProviders(typeof location === 'string' ? { city: location.trim() } : location, kind, controller.signal, directory)
+      const found = await api.searchProviders(typeof location === 'string' ? { city: location.trim() } : location, kind, controller.signal, directory, undefined, true)
       if (controller.signal.aborted) return
+      setMappedCity(typeof location === 'string' ? location.trim() : '')
       setResults(found)
+      report('ready', found)
       setStatus('ready')
     } catch (error) {
       if (controller.signal.aborted) return
+      report('error')
       setStatus(error instanceof ApiError && error.status === 503 ? 'unavailable' : 'error')
+    } finally {
+      if (generation === searchGeneration.current) inFlight.current = undefined
     }
-  }, [directory])
+  }, [directory, setProviderSearch])
 
   useEffect(() => () => {
     searchGeneration.current += 1
     searchJob.current?.abort()
-  }, [])
+    if (inFlight.current) setProviderSearch(undefined, directory)
+  }, [directory, setProviderSearch])
 
   useEffect(() => {
     if (!request || request === opening.current) return
     opening.current = request
+    if (request.whatsappDraft !== undefined) {
+      setRequestedDraft(request.whatsappDraft)
+      if (current && expanded) setDraftTarget(current.id)
+      else if (!results.length) {
+        if (profile?.lat != null && profile?.lon != null) void search({ lat: profile.lat, lon: profile.lon }, specialty)
+        else if (profileCity) void search(profileCity, specialty)
+      }
+      return
+    }
     if (request.providerIndex !== undefined) {
       const selected = request.providerIndex === -1 ? index : request.providerIndex
       if (results[selected]) {
@@ -102,12 +135,16 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
     }
     const kind = request.specialty ?? 'gynaecology'
     setSpecialty(kind)
-    const location = request.city ?? profileCity
-    if (location) {
-      setCity(location)
-      void search(location, kind)
+    if (request.city) {
+      setCity(request.city)
+      void search(request.city, kind)
+    } else if (profile?.lat != null && profile?.lon != null) {
+      void search({ lat: profile.lat, lon: profile.lon }, kind)
+    } else if (profileCity) {
+      setCity(profileCity)
+      void search(profileCity, kind)
     }
-  }, [index, profileCity, request, results, search])
+  }, [current, expanded, index, profile?.lat, profile?.lon, profileCity, request, results, search, specialty])
 
   useEffect(() => {
     if (!expanded || !current) return
@@ -119,42 +156,37 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
     return () => controller.abort()
   }, [current, expanded])
 
+  useEffect(() => {
+    if (!current || requestedDraft === undefined || current.id !== draftTarget || lookup?.id !== draftTarget) return
+    if (!details && !lookup.failed) return
+    const phone = details?.phone
+    if (phone && whatsappNumber(phone)) setWhatsapp({ name: current.name, phone, draft: requestedDraft })
+    else toast(t.providerPhoneMissing)
+    setRequestedDraft(undefined)
+    setDraftTarget(undefined)
+  }, [current, details, draftTarget, lookup, requestedDraft, t.providerPhoneMissing, toast])
+
   const selectPin = useCallback((id: string) => {
     const selected = results.findIndex(item => item.id === id)
     if (selected >= 0) {
       setIndex(selected)
       setExpanded(true)
+      if (requestedDraft !== undefined) setDraftTarget(id)
     }
-  }, [results])
+  }, [requestedDraft, results])
 
-  const useLocation = () => {
-    const generation = ++searchGeneration.current
-    searchJob.current?.abort()
-    spoken.current = ''
-    setStatus('locating')
-    setResults([])
-    setShortlist([])
-    setExpanded(false)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (generation === searchGeneration.current) void search({ lat: coords.latitude, lon: coords.longitude }, specialty)
-      },
-      () => {
-        if (generation !== searchGeneration.current) return
-        setStatus('location-denied')
-        cityField.current?.focus()
-      }, { timeout: 8000 },
-    )
-  }
-
-  const statusText = status === 'location-denied' ? t.locationTypeInstead : status === 'locating' ? t.providerLocating : status === 'searching' ? t.providerSearching
+  const statusText = status === 'searching' ? t.providerSearching
     : status === 'unavailable' ? t.providerUnavailable : status === 'error' ? t.networkProblem
       : status === 'ready' ? results.length ? fmt(t.providerFound, { n: results.length }) : t.providerNoResults : ''
   useEffect(() => {
-    if (!active || !config?.voice.tts || phase !== 'idle' || !statusText || spoken.current === statusText) return
-    spoken.current = statusText
-    void speakText(statusText).catch(() => undefined)
-  }, [active, config?.voice.tts, phase, speakText, statusText])
+    const view = getView()
+    const visibleDirectory = directory === 'clinic' ? view.route === 'clinics'
+      : view.route === 'workspace' && view.workspacePanel === 'providers'
+    if (!visibleDirectory || !active || !config?.voice.tts || status === 'searching' || status === 'idle'
+      || announced.current === searchGeneration.current) return
+    const names = results.slice(0, 2).map(item => item.name.slice(0, 100)).join('. ')
+    if (announce(names ? `${statusText} ${names}.` : statusText)) announced.current = searchGeneration.current
+  }, [active, announce, config?.voice.tts, directory, getView, results, route, status, statusText])
 
   return (
     <section className="provider-studio" data-directory={directory}>
@@ -172,13 +204,17 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
         </label>
         <div className="workspace-actions">
           <button className="btn" type="submit" disabled={city.trim().length < 2}><Search size={17} />{t.providerSearch}</button>
-          {navigator.geolocation && <button type="button" className="btn ghost" onClick={useLocation}><Crosshair size={17} />{t.useLocation}</button>}
         </div>
       </form>
-      <div role="status" className="provider-status">{statusText}</div>
-      {(status === 'searching' || status === 'locating') && <div className="provider-radar" aria-hidden><span /><i /><i /><i /></div>}
+      <div role="status" className="provider-status">{requestedDraft !== undefined && !draftTarget ? t.whatsappChooseProvider : statusText}</div>
+      {status === 'searching' && <div className="provider-radar" aria-hidden><span /><i /><i /><i /></div>}
       {results.length > 0 && <div className="provider-results">
         <div className="provider-map-top">
+          {visible.some(entry => entry.location) && <div className="provider-map-caption">
+            <MapPin size={17} aria-hidden />
+            <strong>{mappedCity || t.useLocation}</strong>
+            <span>{fmt(t.providerFound, { n: visible.length })}</span>
+          </div>}
           <ProviderMap entries={visible} current={current} onSelect={selectPin} />
         </div>
         <div className="provider-directory-list">
@@ -205,7 +241,8 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
           </button>)}
         </div>
       </div>}
-      <Sheet open={Boolean(expanded && current)} onClose={() => setExpanded(false)} label={current?.name}>
+      {whatsapp && <PatientBrief key={whatsapp.phone} provider={whatsapp} draft={whatsapp.draft} onClose={() => setWhatsapp(undefined)} />}
+      <Sheet open={Boolean(expanded && current && !whatsapp)} onClose={() => setExpanded(false)} label={current?.name}>
         {current && <article className="provider-listing-sheet">
           <div className="provider-sheet-title">
             <h2>{current.name}</h2><button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label={t.back}><X size={20} /></button>
@@ -219,6 +256,9 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
           {current.address && <p className="provider-sheet-address"><MapPin size={16} />{current.address}</p>}
           <div className="provider-sheet-actions">
             {details?.phone && <a className="btn sm" href={`tel:${details.phone.replace(/[^+\d]/g, '')}`}><Phone size={15} />{t.call}</a>}
+            {details?.phone && whatsappNumber(details.phone) && <button type="button" className="btn sm provider-whatsapp" onClick={() => {
+              if (details.phone) setWhatsapp({ name: current.name, phone: details.phone, draft: requestedDraft })
+            }}><MessageCircle size={16} />{t.briefWhatsApp}</button>}
             {current.maps_url && <a className="btn sm soft" href={current.maps_url} target="_blank" rel="noreferrer"><MapPin size={15} />{t.providerOpenMaps}</a>}
             <button className="icon-btn" type="button" aria-label={t.providerShortlist} aria-pressed={shortlist.includes(current.id)}
               disabled={shortlist.length === 2 && !shortlist.includes(current.id)}
@@ -232,8 +272,28 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
             {!!details?.hours?.length && <details><summary>{t.providerHours}</summary><ul>{details.hours.map(day => <li key={day}>{day}</li>)}</ul></details>}
             {details?.wheelchair_entrance && <p>{t.providerAccessible}</p>}
             {details && <p>{range ? `${t.directoryBudget} · ${range}` : t.directoryAskFee}</p>}
-            {!!details?.reviews?.length && <section className="provider-reviews">
-              <h3>{t.directoryReviews} <small translate="no">Google Maps</small></h3>
+            {directory === 'doctor' && <section className="provider-preparation">
+              <button type="button" className="btn soft sm" disabled={preparing} onClick={async () => {
+                setPreparing(true)
+                setPrepareError(false)
+                try {
+                  const result = await api.prepareVisit(current.id, current.name)
+                  setPrepared({ id: current.id, questions: result.questions })
+                  void refresh().catch(() => undefined)
+                } catch { setPrepareError(true) }
+                finally { setPreparing(false) }
+              }}>{preparing ? t.statusThinking : t.prepareProviderVisit}</button>
+              {prepareError && <small role="alert">{t.networkProblem}</small>}
+              {prepared?.id === current.id && <div className="cycle-success" role="status">
+                <div>
+                  <strong>{t.providerPreparationSaved}</strong>
+                  <ul>{prepared.questions.map(question => <li key={question}>{question}</li>)}</ul>
+                  <button type="button" className="link" onClick={() => { setExpanded(false); go('reminders') }}>{t.toolReminders}</button>
+                </div>
+              </div>}
+            </section>}
+            {!!details?.reviews?.length && <details className="provider-reviews">
+              <summary>{t.directoryReviews} <small translate="no">Google Maps</small></summary>
               {details.reviews.map(review => <article key={review.name}>
                 <strong>{creditUrl(review.authorAttribution?.uri)
                   ? <a href={review.authorAttribution.uri} target="_blank" rel="noreferrer">{review.authorAttribution.displayName}</a>
@@ -241,7 +301,7 @@ export function ProviderSearch({ request, directory = 'doctor' }: { directory?: 
                 <small><Star size={13} /> {review.rating} {review.relativePublishTimeDescription}</small>
                 {review.text?.text && <p>{review.text.text}</p>}
               </article>)}
-            </section>}
+            </details>}
             <small>{t.providerListingOnly}</small>
           </div>
         </article>}

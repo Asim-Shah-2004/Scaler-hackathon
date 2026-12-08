@@ -18,7 +18,7 @@
 .cycle-weekday { text-align: center; font-size: 10px; font-weight: 600; color: var(--forest); }
 .cycle-grid button { position: relative; min-height: 39px; padding: 2px; border: 1px solid transparent; border-radius: 11px; font-size: 13px; }
 .cycle-grid button[data-outside="true"] { color: var(--muted); }
-.cycle-grid button[data-period="true"] { background: var(--forest); color: white; }
+.cycle-grid button[data-period="true"] { background: linear-gradient(135deg, #e0619c, #9a62d1); color: white; }
 .cycle-grid button[data-forecast="true"] { border-style: dashed; border-color: var(--sage); }
 .cycle-grid button[data-fertile="true"]:not([data-period="true"]) { background: var(--mist); }
 .cycle-grid button[data-diary="true"]::after { content: ''; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; background: var(--forest); border-radius: 50%; }
@@ -27,7 +27,7 @@
 .cycle-legend, .cycle-actions, .cycle-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cycle-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; }
 .cycle-legend i { width: 10px; height: 10px; border-radius: 50%; }
-.cycle-legend i[data-key="period"] { background: var(--forest); }
+.cycle-legend i[data-key="period"] { background: linear-gradient(135deg, #e0619c, #9a62d1); }
 .cycle-legend i[data-key="forecast"] { border: 1px dashed var(--sage); }
 .cycle-legend i[data-key="diary"] { background: var(--forest); width: 5px; height: 5px; }
 .cycle-legend i[data-key="fertility"] { background: var(--mist); }
@@ -85,7 +85,7 @@
 .cycle-date-summary small, .cycle-duration small { font-size: 11px; }
 .cycle-date-summary p { margin: 4px 0 0; font-size: 13px; }
 .cycle-duration { margin-inline-start: auto; display: grid; text-align: center; }
-.cycle-duration strong { font-size: 23px; line-height: 1; }
+.cycle-duration strong { font-size: 23px; line-height: 1; color: #b24c9a; }
 .cycle-tip { border: 1px solid var(--line); display: flex; gap: 12px; padding: 15px; background: var(--surface); border-radius: 18px; }
 .cycle-tip p, .cycle-visual p { margin: 5px 0; font-size: 13px; }
 .cycle-tip a, .cycle-visual a { font-size: 12px; font-weight: 650; color: var(--forest); }
@@ -97,8 +97,8 @@
 .cycle-chart-title svg, .cycle-symptoms svg { flex: none; }
 .cycle-bars { min-height: 128px; display: grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow: column; gap: 3px; align-items: end; }
 .cycle-bars button { display: grid; align-items: end; justify-items: center; gap: 4px; min-width: 0; padding: 0; }
-.cycle-bars strong { font-size: 13px; color: var(--forest); }
-.cycle-bars i { width: min(26px, 84%); border-radius: 8px 8px 3px 3px; background: linear-gradient(var(--sage),#a8bea0); }
+.cycle-bars strong { font-size: 13px; color: #8a3f9e; }
+.cycle-bars i { width: min(26px, 84%); border-radius: 8px 8px 3px 3px; background: linear-gradient(#e0619c, #9a62d1); }
 .cycle-bars small, .cycle-trend small { overflow: hidden; max-width: 100%; font-size: 9px; line-height: 1.15; }
 .cycle-mood-layout { display: grid; grid-template-columns: minmax(70px, 100px) minmax(0, 1fr); gap: 14px; align-items: center; }
 .cycle-donut { width: 100%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; }
@@ -133,3 +133,11 @@
   background: var(--bg);
 }
 .cycle-fixed-head .cycle-title { margin: 0; }
+
+.cycle-support { display:grid; gap: 12px; padding:16px; background:var(--mist); border-radius:18px; }
+.cycle-support p { margin:0; }
+.cycle-success { display:flex; align-items:center; justify-content:space-between; gap: 12px; padding:12px; border-radius:12px; background:var(--bg); }
+
+.cycle-sample-rows { max-height: 11rem; overflow: auto; }
+
+.cycle-period-chart .cycle-chart-title svg { color: #c4559a; }

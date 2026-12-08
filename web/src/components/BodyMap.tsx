@@ -16,13 +16,33 @@ void source.then((url) => useLoader.preload(GLTFLoader, url))
 
 const anchors = {
   head: [0, 0.89, 0.09],
+  neck: [0, 0.72, 0.08],
   chest: [0, 0.53, 0.16],
+  upper_abdomen: [0, 0.33, 0.16],
   lower_abdomen: [0, 0.15, 0.15],
-  left_side: [0.15, 0.13, 0.07],
-  right_side: [-0.15, 0.13, 0.07],
+  pelvis: [0, 0.01, 0.12],
+  left_side: [0.15, 0.2, 0.07],
+  right_side: [-0.15, 0.2, 0.07],
+  upper_back: [0, 0.55, -0.1],
   lower_back: [0, 0.2, -0.14],
+  arm: [0.33, 0.45, 0.02],
+  leg: [0.1, -0.45, 0.1],
   other: [0, 0, 0],
 } satisfies Record<BodyRegion, [number, number, number]>
+
+export function regionAt(x: number, y: number, z: number): BodyRegion {
+  const ax = Math.abs(x)
+  if (y > 0.77) return 'head'
+  if (y > 0.66) return ax < 0.13 ? 'neck' : 'arm'
+  if (y > 0.02 && ax > 0.24) return 'arm'
+  if (y < -0.1) return 'leg'
+  if (z < 0 && y > 0.4) return 'upper_back'
+  if (z < 0 && y > -0.1) return 'lower_back'
+  if (y > 0.4) return 'chest'
+  if (y < 0.05) return 'pelvis'
+  if (ax > 0.1) return x > 0 ? 'left_side' : 'right_side'
+  return y > 0.27 ? 'upper_abdomen' : 'lower_abdomen'
+}
 
 export function regionPoint(region: BodyRegion): BodyPoint {
   const [x, y, z] = anchors[region]
@@ -32,6 +52,12 @@ export function regionPoint(region: BodyRegion): BodyPoint {
 export function regionLabel(t: Strings, region: BodyRegion) {
   return {
     head: t.bodyHead,
+    neck: t.bodyNeck,
+    upper_abdomen: t.bodyUpperAbdomen,
+    pelvis: t.bodyPelvis,
+    upper_back: t.bodyUpperBack,
+    arm: t.bodyArm,
+    leg: t.bodyLeg,
     chest: t.bodyChest,
     lower_abdomen: t.bodyAbdomen,
     left_side: t.bodyLeft,
@@ -63,16 +89,7 @@ function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => v
   const select = (event: ThreeEvent<MouseEvent>) => {
     if (!onSelect || event.delta > 5) return
     event.stopPropagation()
-    const { x, y, z } = event.point
-    let region: BodyRegion = 'other'
-    if (y > 0.75) region = 'head'
-    else if (Math.abs(x) < 0.25 && y > 0.35 && y < 0.68 && z > 0) region = 'chest'
-    else if (Math.abs(x) < 0.23 && y > 0.02 && y < 0.35) {
-      if (z < 0) region = 'lower_back'
-      else if (x > 0.09) region = 'left_side'
-      else if (x < -0.09) region = 'right_side'
-      else region = 'lower_abdomen'
-    }
+    const region = regionAt(event.point.x, event.point.y, event.point.z)
     const location = event.point.clone().addScaledVector(event.face?.normal ?? new Vector3(), 0.016)
     onSelect({ region, x: location.x, y: Math.max(-1, Math.min(1, location.y)), z: location.z })
   }
