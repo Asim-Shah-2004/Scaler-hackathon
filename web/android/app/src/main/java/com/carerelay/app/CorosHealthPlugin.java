@@ -9,6 +9,12 @@ import android.health.connect.HealthConnectManager;
 import android.health.connect.ReadRecordsRequestUsingFilters;
 import android.health.connect.ReadRecordsResponse;
 import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.datatypes.ActiveCaloriesBurnedRecord;
+import android.health.connect.datatypes.ExerciseSessionRecord;
+import android.health.connect.datatypes.HeartRateVariabilityRmssdRecord;
+import android.health.connect.datatypes.InstantRecord;
+import android.health.connect.datatypes.RestingHeartRateRecord;
+import android.health.connect.datatypes.WeightRecord;
 import android.health.connect.datatypes.AggregationType;
 import android.health.connect.datatypes.DataOrigin;
 import android.health.connect.datatypes.HeartRateRecord;
@@ -34,11 +40,14 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 @CapacitorPlugin(name = "CorosHealth", permissions = {
     @Permission(alias = "steps", strings = {HealthReads.READ_STEPS}),
     @Permission(alias = "sleep", strings = {HealthReads.READ_SLEEP}),
-    @Permission(alias = "heartRate", strings = {HealthReads.READ_HEART_RATE})
+    @Permission(alias = "heartRate", strings = {HealthReads.READ_HEART_RATE}),
+    @Permission(alias = "activity", strings = {HealthReads.READ_EXERCISE, HealthReads.READ_ACTIVE_CALORIES_BURNED}),
+    @Permission(alias = "vitals", strings = {HealthReads.READ_RESTING_HEART_RATE, HealthReads.READ_HEART_RATE_VARIABILITY, HealthReads.READ_WEIGHT})
 })
 public class CorosHealthPlugin extends Plugin {
     private static final String COROS = "com.yf.smart.coros.dist";
@@ -49,8 +58,7 @@ public class CorosHealthPlugin extends Plugin {
             && getContext().getSystemService(HealthConnectManager.class) != null;
     }
 
-    private boolean trustedPage() {
-        String url = getBridge().getWebView().getUrl();
+    static boolean trustedPage(String url) {
         if (url == null) return false;
         Uri page = Uri.parse(url);
         return "https".equals(page.getScheme()) && SAKHI.equals(page.getHost())
@@ -60,7 +68,7 @@ public class CorosHealthPlugin extends Plugin {
 
     private void trustedCall(PluginCall call, Runnable work) {
         getActivity().runOnUiThread(() -> {
-            if (!trustedPage()) {
+            if (!trustedPage(getBridge().getWebView().getUrl())) {
                 call.reject("Health data is available only in Sakhi.");
                 return;
             }
@@ -84,7 +92,7 @@ public class CorosHealthPlugin extends Plugin {
                 call.resolve(connectionStatus());
                 return;
             }
-            requestPermissionForAliases(new String[]{"steps", "sleep", "heartRate"}, call, "permissionResult");
+            requestPermissionForAliases(new String[]{"steps", "sleep", "heartRate", "activity", "vitals"}, call, "permissionResult");
         });
     }
 
@@ -116,6 +124,13 @@ public class CorosHealthPlugin extends Plugin {
         status.put("available", ready);
         status.put("stepsAllowed", ready && granted(HealthReads.READ_STEPS));
         status.put("sleepAllowed", ready && granted(HealthReads.READ_SLEEP));
+        status.put("extendedAvailable", true);
+        status.put("extendedAllowed", ready && (granted(HealthReads.READ_EXERCISE)
+            || granted(HealthReads.READ_ACTIVE_CALORIES_BURNED) || granted(HealthReads.READ_RESTING_HEART_RATE)
+            || granted(HealthReads.READ_HEART_RATE_VARIABILITY) || granted(HealthReads.READ_WEIGHT)));
+        status.put("activityAllowed", ready && granted(HealthReads.READ_EXERCISE) && granted(HealthReads.READ_ACTIVE_CALORIES_BURNED));
+        status.put("vitalsAllowed", ready && granted(HealthReads.READ_RESTING_HEART_RATE)
+            && granted(HealthReads.READ_HEART_RATE_VARIABILITY) && granted(HealthReads.READ_WEIGHT));
         status.put("heartAllowed", ready && granted(HealthReads.READ_HEART_RATE));
         return status;
     }
@@ -148,7 +163,28 @@ public class CorosHealthPlugin extends Plugin {
         }
         if (granted(HealthReads.READ_HEART_RATE)) {
             jobs.add(aggregate(manager, coros, weekStart, now, HeartRateRecord.BPM_AVG,
-                data, "heartWeekAverage", HealthReads.READ_HEART_RATE));
+                data, "heartWeekAverage", HealthReads.READ_HEART_RATE, Function.identity()));
+        }
+        if (granted(HealthReads.READ_EXERCISE)) {
+            jobs.add(aggregate(manager, coros, midnight, now, ExerciseSessionRecord.EXERCISE_DURATION_TOTAL,
+                data, "exerciseMinutes", HealthReads.READ_EXERCISE, millis -> millis / 60000));
+        }
+        if (granted(HealthReads.READ_ACTIVE_CALORIES_BURNED)) {
+            jobs.add(aggregate(manager, coros, midnight, now, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                data, "activeCalories", HealthReads.READ_ACTIVE_CALORIES_BURNED,
+                value -> Math.round(value.getInCalories() / 1000)));
+        }
+        if (granted(HealthReads.READ_RESTING_HEART_RATE)) {
+            jobs.add(latest(manager, coros, weekStart, now, RestingHeartRateRecord.class, data, "restingHeart",
+                HealthReads.READ_RESTING_HEART_RATE, RestingHeartRateRecord::getBeatsPerMinute));
+        }
+        if (granted(HealthReads.READ_HEART_RATE_VARIABILITY)) {
+            jobs.add(latest(manager, coros, weekStart, now, HeartRateVariabilityRmssdRecord.class, data, "hrv",
+                HealthReads.READ_HEART_RATE_VARIABILITY, HeartRateVariabilityRmssdRecord::getHeartRateVariabilityMillis));
+        }
+        if (granted(HealthReads.READ_WEIGHT)) {
+            jobs.add(latest(manager, coros, now.minus(Duration.ofDays(29)), now, WeightRecord.class, data,
+                "weight", HealthReads.READ_WEIGHT, value -> value.getWeight().getInGrams() / 1000));
         }
         if (granted(HealthReads.READ_SLEEP)) {
             jobs.add(query(data, "sleep", handler -> {
@@ -227,16 +263,32 @@ public class CorosHealthPlugin extends Plugin {
     }
 
     @RequiresApi(34)
-    private CompletableFuture<Void> aggregate(HealthConnectManager manager, DataOrigin origin, Instant start,
-        Instant end, AggregationType<Long> metric, JSObject data, String key, String permission) {
+    private <T> CompletableFuture<Void> aggregate(HealthConnectManager manager, DataOrigin origin, Instant start,
+        Instant end, AggregationType<T> metric, JSObject data, String key, String permission, Function<T, ?> convert) {
         if (!start.isBefore(end)) return CompletableFuture.completedFuture(null);
         return query(data, key, handler -> {
-            var request = new AggregateRecordsRequest.Builder<Long>(range(start, end))
+            var request = new AggregateRecordsRequest.Builder<T>(range(start, end))
                 .addAggregationType(metric).addDataOriginsFilter(origin).build();
             manager.aggregate(request, getContext().getMainExecutor(), outcome(handler,
-                (AggregateRecordsResponse<Long> response) -> {
-                    Long value = response.get(metric);
-                    if (value != null && granted(permission)) data.put(key, value);
+                (AggregateRecordsResponse<T> response) -> {
+                    T value = response.get(metric);
+                    if (value != null && granted(permission)) data.put(key, convert.apply(value));
+                }));
+        });
+    }
+
+    @RequiresApi(34)
+    private <T extends InstantRecord> CompletableFuture<Void> latest(HealthConnectManager manager, DataOrigin origin,
+        Instant start, Instant end, Class<T> type, JSObject data, String key, String permission, Function<T, ?> convert) {
+        return query(data, key, handler -> {
+            var request = new ReadRecordsRequestUsingFilters.Builder<>(type)
+                .addDataOrigins(origin).setTimeRangeFilter(range(start, end))
+                .setAscending(false).setPageSize(1).build();
+            manager.readRecords(request, getContext().getMainExecutor(), outcome(handler,
+                (ReadRecordsResponse<T> response) -> {
+                    if (!granted(permission)) return;
+                    response.getRecords().stream().filter(record -> origin.equals(record.getMetadata().getDataOrigin()))
+                        .findFirst().ifPresent(record -> data.put(key, convert.apply(record)));
                 }));
         });
     }
@@ -283,6 +335,16 @@ final class HealthReads {
     static final String READ_STEPS = "android.permission.health.READ_STEPS";
     static final String READ_SLEEP = "android.permission.health.READ_SLEEP";
     static final String READ_HEART_RATE = "android.permission.health.READ_HEART_RATE";
+
+    static final String READ_EXERCISE = "android.permission.health.READ_EXERCISE";
+
+    static final String READ_ACTIVE_CALORIES_BURNED = "android.permission.health.READ_ACTIVE_CALORIES_BURNED";
+
+    static final String READ_RESTING_HEART_RATE = "android.permission.health.READ_RESTING_HEART_RATE";
+
+    static final String READ_HEART_RATE_VARIABILITY = "android.permission.health.READ_HEART_RATE_VARIABILITY";
+
+    static final String READ_WEIGHT = "android.permission.health.READ_WEIGHT";
 
     private HealthReads() {}
 }
