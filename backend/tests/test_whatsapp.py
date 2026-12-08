@@ -8,6 +8,7 @@ from tests.fakes import reply
 
 def configured(api):
     routes_whatsapp.LINK_LIMIT._buckets.clear()
+    routes_whatsapp.CHAT_LIMIT._buckets.clear()
     settings = api.c.settings
     settings.whatsapp_number = "+919000000004"
     settings.whatsapp_webhook_url = "https://example.com/v1/whatsapp/inbound"
@@ -15,10 +16,12 @@ def configured(api):
     return settings
 
 
-def deliver(api, settings, sender, body, signature=None, *, sid=None):
+def deliver(api, settings, sender, body, signature=None, *, sid=None, media=None):
     data = {"From": f"whatsapp:{sender}", "To": f"whatsapp:{settings.whatsapp_number}", "Body": body}
     if sid:
         data["MessageSid"] = sid
+    if media:
+        data.update(media)
     if signature is None:
         signed = settings.whatsapp_webhook_url + "".join(key + data[key] for key in sorted(data))
         signature = base64.b64encode(hmac.digest(settings.twilio_auth_token.encode(), signed.encode(), "sha1")).decode()
@@ -45,7 +48,7 @@ def test_whatsapp_requires_signed_confirmation_from_same_phone(api):
     assert "WhatsApp is connected" in confirmed.text
     assert api.client.get("/v1/whatsapp", headers=headers).json()["connected"]
     assert "WhatsApp is connected" in deliver(api, settings, owner, "STATUS").text
-    assert "https://example.com/app/?open=summary" in deliver(api, settings, owner, "SUMMARY").text
+    assert "<Message>Upcoming visits: 0\nReminders: 0</Message>" in deliver(api, settings, owner, "SUMMARY").text
     assert deliver(api, settings, owner, body).text == "<Response></Response>"
     api.client.delete("/v1/whatsapp/link", headers=headers)
     assert deliver(api, settings, owner, "SUMMARY").text == "<Response></Response>"
@@ -69,7 +72,7 @@ def test_whatsapp_codes_expire_and_delete_data_unlinks(api, monkeypatch):
     assert not api.client.get("/v1/whatsapp", headers=headers).json()["connected"]
 
 
-def test_linked_whatsapp_dialogue_hands_off_without_mutating_history(api):
+def test_linked_whatsapp_dialogue_responds_in_whatsapp_without_mutating_history(api):
     settings = configured(api)
     owner = "+919876543210"
     headers = api.login(owner)
@@ -79,7 +82,7 @@ def test_linked_whatsapp_dialogue_hands_off_without_mutating_history(api):
     api.c.groq.replies.append(reply("You can review that in the app.", {"type": "open_document_review"}))
     sid = "SM" + "c" * 32
     response = deliver(api, settings, owner, "Where can I review my report?", sid=sid)
-    assert "https://example.com/app/?open=documents" in response.text
+    assert "<Message>You can review that in the app.</Message>" in response.text
     assert deliver(api, settings, owner, "Where can I review my report?", sid=sid).text == "<Response></Response>"
     assert api.client.get("/v1/history", headers=headers).json() == []
 
@@ -94,3 +97,87 @@ def test_delivery_status_checks_its_own_webhook_signature(api):
     assert api.client.post(route, data=data).status_code == 403
     response = api.client.post(route, data=data, headers={"X-Twilio-Signature": signature})
     assert response.status_code == 204
+
+
+def test_sandbox_greeting_and_linked_talk(api):
+    settings = configured(api)
+    owner = "+919876543210"
+    headers = api.login(owner)
+    assert "link" in deliver(api, settings, owner, "hi").text.lower()
+    url = api.client.post("/v1/whatsapp/link", headers=headers).json()["url"]
+    body = parse_qs(urlsplit(url).query)["text"][0]
+    assert "WhatsApp is connected" in deliver(api, settings, owner, body).text
+    assert "talk to Sakhi here" in deliver(api, settings, owner, "TALK").text
+
+
+def test_twilio_attachment_follows_documented_cdn_without_forwarding_auth(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    visited = []
+
+    def handler(request):
+        visited.append(request.url.host)
+        if request.url.host == "api.twilio.com":
+            assert request.headers["authorization"].startswith("Basic ")
+            return httpx.Response(302, headers={"location": "https://mms.twiliocdn.com/example?temporary=1"})
+        assert "authorization" not in request.headers
+        return httpx.Response(200, content=b"attachment")
+
+    async def read():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            monkeypatch.setattr(routes_whatsapp.http, "client", lambda: client)
+            return await routes_whatsapp._attachment(
+                "https://api.twilio.com/example", ("account", "token"), allow_redirect=True
+            )
+
+    assert asyncio.run(read()) == b"attachment"
+    assert visited == ["api.twilio.com", "mms.twiliocdn.com"]
+
+
+def test_linked_photo_question_and_audio_roundtrip(api, monkeypatch):
+    settings = configured(api)
+    owner = "+919876543210"
+    headers = api.login(owner)
+    url = api.client.post("/v1/whatsapp/link", headers=headers).json()["url"]
+    confirmation = parse_qs(urlsplit(url).query)["text"][0]
+    assert "WhatsApp is connected" in deliver(api, settings, owner, confirmation).text
+    jpeg = b"\xff\xd8\xfffixture"
+    question = "What does this report say?"
+
+    async def attachment(url, auth, *, allow_redirect):
+        return jpeg
+
+    async def analyze(*args, **kwargs):
+        assert kwargs["question"] == question
+        return {"kind": "report", "text": "Fixture report explanation"}
+
+    monkeypatch.setattr(routes_whatsapp, "_attachment", attachment)
+    monkeypatch.setattr(routes_whatsapp.vision, "read_photo", analyze)
+    account = "AC" + "a" * 32
+
+    def send_media(sid, mime, caption):
+        return deliver(
+            api,
+            settings,
+            owner,
+            caption,
+            sid=sid,
+            media={
+                "AccountSid": account,
+                "NumMedia": "1",
+                "MediaUrl0": f"https://api.twilio.com/2010-04-01/Accounts/{account}/Messages/{sid}/Media/ME" + "b" * 32,
+                "MediaContentType0": mime,
+            },
+        )
+
+    assert "Fixture report explanation" in send_media("SM" + "c" * 32, "image/jpeg", question).text
+    [note] = api.client.get("/v1/me/care-notes", headers=headers).json()
+    assert note["has_source"]
+    path = "/v1/me/care-notes/" + note["id"].split(":")[1] + "/source"
+    assert api.client.get(path, headers=headers).content == jpeg
+    assert api.client.get(path, headers=api.login("+919876543211")).status_code == 404
+
+    api.c.groq.replies.append(reply("Fixture reply to voice note"))
+    assert "Fixture reply to voice note" in send_media("SM" + "d" * 32, "audio/ogg", "").text

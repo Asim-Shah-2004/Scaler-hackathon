@@ -2,6 +2,7 @@ import re
 from datetime import date, timedelta
 
 from app.agent import actions as act
+from app.agent import fastpath
 from app.core.clock import today
 from app.voice.languages import LANGUAGES
 
@@ -13,6 +14,7 @@ VERBS = (
 VERB = re.compile("|".join(VERBS), re.IGNORECASE)
 
 SCREENS: dict[str, str] = {
+    "watch": r"\b(?:watch data|health devices?|wearables?|coros)\b|वॉच डेटा",
     "visits": r"visits?|appointments?|अपॉइंटमेंट|विज़िट|विजिट|मुलाकात",
     "reminders": r"reminders?|रिमाइंडर|याद दिलान",
     "cycle": r"cycle|period (tracker|calendar)|साइकिल|पीरियड (कैलेंडर|ट्रैकर)|माहवारी कैलेंडर",
@@ -30,6 +32,48 @@ LOG = re.compile(r"\b(?:log|entry|record)\b|दर्ज|लॉग", re.I)
 LOG_GUIDE = re.compile(r"\b(?:open|show|take me|new entry|how|guide)\b|खोल|दिखा|कैसे", re.I)
 LOG_TARGET = re.compile(r"\b(?:open|show(?: me)?|take me to)\s+(?:the\s+)?(?:page|form|log|entry)\b", re.I)
 LOG_REFERENCE = re.compile(r"\b(?:log|entry|record)(?:\s+(?:a new one|one|it))?\s*[.!?]*$", re.I)
+
+
+REMIND = re.compile(
+    r"remind me to (?P<title>.+?) (?P<day>today|tomorrow|\d{4}-\d{2}-\d{2}) at "
+    r"(?P<hour>\d{1,2})(?::(?P<minute>[0-5]\d))?\s*(?P<period>[ap]\.?m\.?)?[.!?]*",
+    re.I,
+)
+
+
+def reminder_action(text: str) -> act.Navigate | None:
+    match = REMIND.fullmatch(text.strip())
+    if not match:
+        return None
+    title = match["title"].strip()
+    hour = int(match["hour"])
+    minute = int(match["minute"] or 0)
+    raw_day = match["day"].lower()
+    try:
+        day = (
+            today()
+            if raw_day == "today"
+            else today() + timedelta(days=1)
+            if raw_day == "tomorrow"
+            else date.fromisoformat(raw_day)
+        )
+    except ValueError:
+        return None
+    if not title or len(title) > 120 or day < today():
+        return None
+    if match["period"]:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if match["period"].lower().startswith("p") else 0)
+    if hour > 23:
+        return None
+    return act.Navigate(
+        type="navigate",
+        screen="reminders",
+        reminder_title=title,
+        reminder_day=day,
+        reminder_time=f"{hour:02d}:{minute:02d}",
+    )
 
 
 def period_log_request(text: str, screen: str, last_reply: str = "") -> bool:
@@ -129,6 +173,9 @@ def cycle_action(
 ) -> act.OpenCycleView | act.OpenPeriodLog | None:
     words = text.strip().lower().rstrip(".?!।")
     selected = date.fromisoformat(day) if day else today()
+    if CYCLE_HISTORY.search(words):
+        panel = "patterns" if re.search(r"pattern|trend|chart|length", words) else "calendar"
+        return act.OpenCycleView(type="open_cycle_view", panel=panel)
     if on_cycle and (editing or panel == "diary") and (CYCLE_SAVE.fullmatch(words) or words in CYCLE_LOCAL_SAVE):
         return act.OpenCycleView(type="open_cycle_view", panel=panel or "calendar", submit=True)
     if (
@@ -152,6 +199,8 @@ def cycle_action(
         r"\b(?:new|edit|add|open|show|start)(?: me)?(?: (?:a|an|the|my|this|new))* period(?: entry| log)?\b",
         words,
     )
+    if period_form and re.match(r"(?:please )?(?:add|log|save|record)\b", words) and DATE_HINT.search(words):
+        period_form = None
     if period_form:
         date_text = re.search(r"\b(?:for|on|starting) (.+)$", words)
         target = cycle_date(date_text[1], selected) if date_text else None
@@ -178,17 +227,27 @@ def cycle_action(
     ):
         fields = {
             "pain": r"\bpain(?: (?:is|to|at|level|of))* (10|[0-9])\b",
-            "sleep_hours": r"\b(\d{1,2}(?:\.\d+)?) (?:hours?|hrs?) (?:of )?sleep\b",
+            "sleep_hours": r"\b(?:sleep (?:to |was |is )?)?(\d{1,2}(?:\.\d+)?) (?:hours?|hrs?)(?: (?:of )?sleep)?\b",
             "energy": r"\benergy(?: (?:level|is|to))* ([1-5])\b",
             "mood": r"\b(calm|low|anxious|irritable|happy)\b",
-            "flow": r"\b(light|medium|heavy|spotting) flow\b",
+            "flow": r"\b(light|medium|heavy|spotting|no) flow\b",
         }
         values = {key: match[1] for key, pattern in fields.items() if (match := re.search(pattern, words))}
-        if re.search(r"\b(?:cramps|cramping)\b", words):
+        if "sleep" not in words:
+            values.pop("sleep_hours", None)
+        if values.get("flow") == "no":
+            values["flow"] = "none"
+        if re.search(r"\b(?:no|without|remove) (?:any )?(?:cramps|cramping)\b", words):
+            values["remove_symptom"] = "cramps"
+        elif re.search(r"\b(?:cramps|cramping)\b", words):
             values["symptoms"] = ["cramps"]
         if values and float(values.get("sleep_hours", 0)) <= 24:
             return act.OpenCycleView(
-                type="open_cycle_view", panel="diary", day=selected.isoformat(), draft=act.CycleDay(**values)
+                type="open_cycle_view",
+                panel="diary",
+                day=selected.isoformat(),
+                remove_symptom=values.pop("remove_symptom", None),
+                draft=act.CycleDay(**values),
             )
     if words in {"my period is late", "my period hasn't come", "मेरा पीरियड देर से है", "मेरा पीरियड नहीं आया"}:
         return act.OpenCycleView(type="open_cycle_view", panel="checkin", day=today().isoformat())
@@ -236,6 +295,67 @@ DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्र
 OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
 TOUR = re.compile(r"\btour\b|guide me|टूर|गाइड", re.IGNORECASE)
 END = re.compile(r"\b(bye|goodbye|end (the )?(call|conversation)|stop listening)\b|बाय|अलविदा|बात खत्म", re.IGNORECASE)
+SYMPTOM = re.compile(
+    r"\b(?:i (?:have|feel|am (?:having|feeling)) (?:some |a little )?"
+    r"(?:pelvic |abdominal |back |chest |period )?pain|my .{1,35} hurts?|"
+    r"pain (?:in|around) my|my stomach aches?|i have (?:a )?headache)\b|मुझे.{0,30}दर्द|मेरे.{0,30}दर्द",
+    re.I,
+)
+CYCLE_HISTORY = re.compile(
+    r"\b(?:show|see|view|open|check)\b.*\b(?:period|cycle)s?\b.*\b(?:history|calendar|past|previous|patterns?|trends?|chart|lengths?)\b"
+    r"|\b(?:show|see|view)\b(?: me)?(?: all)? (?:my |the )?(?:past |previous |logged )?periods\b",
+    re.I,
+)
+SAMPLE_DIARY = re.compile(r"\b([0-9]{1,3}) days?\b", re.I)
+SAMPLE_PERIODS = re.compile(r"\b(?:sample|dummy|test|demo|fake)\b.*\b(?:periods?|cycles?|months?)\b", re.I)
+COUNT_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "a year": 12,
+    "year": 12,
+}
+DATE_HINT = re.compile(
+    r"\d|yesterday|today|ago|last (?:week|month)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday|कल|परसों|पिछले",
+    re.I,
+)
+
+
+def sample_period_count(text: str) -> int | None:
+    if not SAMPLE_PERIODS.search(text) or SAMPLE_DIARY.search(text):
+        return None
+    found = re.search(r"\b(\d{1,2})\b", text)
+    if found:
+        return max(1, min(12, int(found[1])))
+    lowered = text.lower()
+    return next((value for word, value in COUNT_WORDS.items() if re.search(rf"\b{word}\b", lowered)), 6)
+
+
+MINIMISE_APP = re.compile(
+    r"\b(?:minimi[sz]e(?: (?:the |this )?app)?|picture.in.picture|small(?:er)? (?:window|view)"
+    r"|floating (?:window|preview))\b|ऐप छोटा करो|छोटी विंडो",
+    re.I,
+)
+OPEN_WHATSAPP = re.compile(
+    r"(?:please )?(?:open|launch|go to|switch to) (?:my )?whats\s*app(?: please)?"
+    r"|(?:मेरा )?(?:व्हाट्सऐप|व्हाट्सएप) (?:खोलो|खोल दो|खोलिए)",
+    re.I,
+)
+HUMAN_MODEL = re.compile(
+    r"\b(?:3[ -]?d|three.dimensional)\b.*\b(?:body|human|anatomy|canvas)\b"
+    r"|\b(?:body|human|anatomy)\b.*\b3[ -]?d\b|(?:3डी|3 डी|थ्री डी).*(?:शरीर|बॉडी)",
+    re.I,
+)
 BODY_MAP = re.compile(r"\bbody map\b|बॉडी मैप|शरीर का नक्शा", re.IGNORECASE)
 UPLOAD = re.compile(
     r"\b(upload|attach|scan)\b.*\b(prescription|report|bill|document|photo)\b|(?:रिपोर्ट|पर्ची|बिल).*अपलोड", re.I
@@ -375,22 +495,51 @@ def workspace_action(text: str, panel: act.WorkspacePanel | None) -> act.Action 
     return None
 
 
-def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
-    words = text.lower().strip(" .?!।")
-    if re.search(
-        r"\b(?:what (?:can (?:i|we|you) (?:do|help)|does (?:this|the) app do)|show (?:me )?(?:your|the|all) features|"
-        r"(?:app|feature) tour|how (?:can|do) i use (?:this|the) app)\b|इस ऐप में क्या|ऐप के फीचर",
-        words,
-    ):
-        return act.Navigate(type="navigate", screen="chat", tour="start")
-    if screen == "chat" and touring:
-        for command, phrases in (
-            ("next", {"next", "next feature", "आगे", "अगला"}),
-            ("previous", {"previous", "previous feature", "पिछला"}),
-            ("end", {"end tour", "exit tour", "टूर बंद करो"}),
+def tour_action(text: str, touring: bool, step: int | None = None, total: int | None = None) -> act.Navigate | None:
+    words = " ".join(re.sub(r"[.,?!।،;:]+", " ", text.lower()).split())
+    if touring:
+        if re.fullmatch(
+            r"(?:(?:yes|okay|ok|sure) )?(?:i(?:['’]m| am) (?:all )?ready )?"
+            r"(?:please )?(?:(?:go|move|on) )?(?:to (?:the )?)?"
+            r"(?:next(?: (?:feature|step|one))?|continue|go ahead)(?: please)?",
+            words,
+        ) or words in {"आगे", "अगला", "आगे बढ़ो", "अगला फीचर"}:
+            return act.Navigate(
+                type="navigate", screen="chat", tour="end" if step and total and step >= total else "next"
+            )
+        if words in fastpath.YES or words in {"i'm ready", "i’m ready", "i am ready", "ready", "yes i m ready"}:
+            return act.Navigate(
+                type="navigate", screen="chat", tour="end" if step and total and step >= total else "next"
+            )
+        if re.fullmatch(r"(?:go )?(?:back|previous)(?: (?:feature|step|one))?", words) or words == "पिछला":
+            return act.Navigate(type="navigate", screen="chat", tour="previous")
+        if (
+            re.fullmatch(r"(?:end|exit|stop|close|skip|finish)(?: the)? (?:app |feature )?tour", words)
+            or words == "टूर बंद करो"
         ):
-            if words in phrases:
-                return act.Navigate(type="navigate", screen="chat", tour=command)
+            return act.Navigate(type="navigate", screen="chat", tour="end")
+    if (
+        re.search(
+            r"\b(?:what (?:can (?:i|we|you) (?:do|help)|does (?:this|the) app do)|"
+            r"show (?:me )?(?:your|the|all) features|"
+            r"(?:app|feature) tour|how (?:can|do) i use (?:this|the) app)\b|इस ऐप में क्या|ऐप के फीचर",
+            words,
+        )
+        or re.fullmatch(
+            r"(?:(?:yes|okay|ok|sure) )?(?:(?:please )?"
+            r"(?:(?:give|show|take|start|do|open) (?:me )?(?:on )?(?:a |the )?(?:quick )?)?)tour(?: please)?",
+            words,
+        )
+        or words in {"टूर शुरू करो", "गाइड दिखाओ"}
+    ):
+        return act.Navigate(type="navigate", screen="chat", tour="next" if touring else "start")
+    return None
+
+
+def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
+    if tour := tour_action(text, screen == "chat" and touring):
+        return tour
+    words = text.lower().strip(" .?!।")
     if screen == "nutrition" or re.search(
         r"\b(?:meal|diet) plans?\b|\b(?:make|create|plan|swap|replace)\b.*\b(?:breakfast|lunch|snack|dinner)\b",
         words,
@@ -488,15 +637,129 @@ def feature_action(text: str, screen: str, touring: bool) -> act.Action | None:
         location = PROVIDER_CITY.search(text.rstrip(" .!?।"))
         city = location[1].strip() if location else None
         return act.Navigate(type="navigate", screen="clinics", city=city if city and 2 <= len(city) <= 75 else None)
-    if VERB.search(words) and re.search(r"\b(?:3d (?:body|canvas|body map)|anatomy canvas)\b", words):
+    if (
+        HUMAN_MODEL.search(words)
+        and not re.search(r"\blessons?\b", words)
+        or VERB.search(words)
+        and "anatomy canvas" in words
+    ):
         return act.ShowBodyMap(type="show_body_map")
     if VERB.search(words) and re.search(r"\b(?:report analysis|reports?|clinic documents)\b", words):
         return act.OpenDocumentReview(type="open_document_review")
     return None
 
 
+NON_ACTION = re.compile(
+    r"\b(?:(?:don't|don’t|do not) (?:open|start|upload|attach|find|search|"
+    r"change|edit|log|book|navigate|send|show|save|move)"
+    r"|not asking (?:you )?to|stop (?:looking|searching)|stay (?:right )?(?:here|on (?:this|the) page))\b"
+    r"|^\s*(?:how (?:do|can|would)|can you explain|we talked about)\b"
+    r"|मत खोलो|मत दिखाओ|खोजना बंद|नहीं (?:खोल\w*|दिखा\w*|ढूँढ\w*|खोज\w*)",
+    re.I,
+)
+
+
+def navigation_correction(text: str) -> act.Navigate | None:
+    sentences = [part.strip() for part in re.split(r"[.!?।]+", text) if part.strip()]
+    if len(sentences) != 2 or not NON_ACTION.search(sentences[0]):
+        return None
+    correction = re.fullmatch(r"(?:please )?(?:open|show|go to) (?:the |my )?(.+?) instead", sentences[1], re.I)
+    if correction and not NON_ACTION.search(sentences[1]):
+        return _screen("open " + correction[1])
+    return None
+
+
+SEQUENCED_ACTIONS = re.compile(
+    r"(?:,\s*|\b(?:and then|then|finally|after that|next|and)\s+)"
+    r"(?:open|show|go|switch|find|move|zoom|select|pick|choose|"
+    r"add|mark|fill|write|edit|rename|set|draft|save|submit|read|rotate|record|log|tell|change)\b|उसके बाद|फिर",
+    re.I,
+)
+DIARY_TASK = re.compile(r"\bdiary\b.*\b(?:pain|cramps|mood|energy|sleep|flow)\b", re.I)
+DIARY_DATE = re.compile(
+    r"\b(?:select|pick|log|choose)(?: the date)? (today|yesterday|[0-9][^,!?]*?)(?=,|\b(?:and|then)\b|[.!?]?\s*$)",
+    re.I,
+)
+DIARY_PATTERNS = re.compile(r"\b(?:show|open) (?:my |the )?(?:cycle )?patterns\b", re.I)
+OTHER_DIARY_DESTINATION = re.compile(
+    r"\b(?:chat|home|profile|visit|reminders?|clinic|doctor|body map|meal|whatsapp|report|document)\b",
+    re.I,
+)
+
+
+def ordered_screens(text: str) -> list[act.Action]:
+    pieces = re.split(r"\s*(?:,?\s*\bthen\b|,?\s*\band then\b)\s+", text.strip().rstrip(".!?"), flags=re.I)
+    if not 2 <= len(pieces) <= 8:
+        return []
+    known = {name: name for name in ("home", "visits", "reminders", "profile", "chat", "clinics", "nutrition", "watch")}
+    known.update({"meal plans": "nutrition", "watch data": "watch"})
+    out: list[act.Action] = []
+    for phrase in pieces:
+        label = re.sub(
+            r"^(?:please )?(?:(?:open|show(?: me)?|go to|go|switch to) )?(?:(?:my|the) )?", "", phrase.lower()
+        )
+        if label in known:
+            out.append(act.Navigate(type="navigate", screen=known[label]))
+        elif label in {"calendar", "cycle tracker", "period tracker"}:
+            out.append(act.OpenCycleView(type="open_cycle_view", panel="calendar"))
+        else:
+            return []
+    return out
+
+
+def diary_compound_edit(text: str, day: str | None) -> act.OpenCycleView | None:
+    if not DIARY_TASK.search(text) or OTHER_DIARY_DESTINATION.search(text):
+        return None
+    current = date.fromisoformat(day) if day else today()
+    selection = DIARY_DATE.search(text)
+    selected = cycle_date(selection[1], current) if selection else None
+    if selection and not selected:
+        return None
+    action = cycle_action("edit diary " + text, True, selected.isoformat() if selected else day, "diary")
+    if isinstance(action, act.OpenCycleView) and (action.draft or action.remove_symptom):
+        return action
+    return None
+
+
+DOCUMENT_AUTHORING = re.compile(
+    r"\b(?:create|draft|make|write|export|edit|revise|rename|update)\b.{0,50}\b(?:pdf|document|handout|worksheet)\b",
+    re.I,
+)
+DOCUMENT_OTHER_STEP = re.compile(
+    r"(?:,\s*|\b(?:then|and) )"
+    r"(?:open|show|go to|switch to|find|log|send|call|book)\s+(?:my |the |a )?"
+    r"(?:calendar|profile|reminders?|diary|doctor|clinic|period|chat|whatsapp|body map|visits?)\b",
+    re.I,
+)
+DOCUMENT_REVISION = re.compile(
+    r"^\s*(?:please )?(?:change|edit|revise|rename|add|remove|replace|update) (?:the |a |another |my )?"
+    r"(?:document|title|heading|section|table|first row|second row|row|column|paragraph)\b",
+    re.I,
+)
+DOCUMENT_MENTION = re.compile(
+    r"\b(?:i (?:have|got|brought|have got|'ve got)|i’ve got|can you (?:read|check|analyse|analyze)|"
+    r"upload|attach|scan)\b.{0,65}\b(prescription|blood test|lab report|medical report|report|clinic bill|bill)\b"
+    r"|मेरे पास.{0,35}(रिपोर्ट|पर्ची|बिल)|(?:रिपोर्ट|पर्ची|बिल).{0,15}अपलोड",
+    re.I,
+)
+
+
+def document_upload_action(text: str) -> act.OpenDocumentReview | None:
+    match = DOCUMENT_MENTION.search(text.replace("I’ve", "I've").replace("I've", "I have"))
+    if not match:
+        return None
+    word = (match[1] or match[2] or "").lower()
+    if word in {"prescription", "पर्ची"}:
+        kind = "prescription"
+    elif word in {"bill", "clinic bill", "बिल"}:
+        kind = "bill"
+    else:
+        kind = "report"
+    return act.OpenDocumentReview(type="open_document_review", upload_kind=kind)
+
+
 def detect(text: str) -> list[act.Action]:
-    if len(text.split()) > 14:
+    if len(text.split()) > 14 or NON_ACTION.search(text):
         return []
     found: list[act.Action] = []
     if UNDO.search(text):

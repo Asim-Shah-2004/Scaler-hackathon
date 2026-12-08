@@ -1,8 +1,15 @@
 import asyncio
 import base64
+import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+
+import orjson
+from pydantic import ValidationError
 
 from app.agent import actions as act
 from app.agent import commands, fastpath, prompt
@@ -10,13 +17,18 @@ from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
 from app.domain import safety
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, home, memory, ui
+from app.services import cards, conversation, effects, home, memory, reminders, ui, users
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
 from app.voice.sentences import SentenceBuffer
 
 Event = dict[str, object]
+logger = logging.getLogger(__name__)
+RENAME_REMINDER = re.compile(
+    r"(?:please )?(?:rename|change the name of) (?:the |my )?(?:reminder )?(.+?) to (.+)",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -37,7 +49,13 @@ class TurnInput:
     cycle_day: str | None = None
     cycle_editing: bool = False
     touring: bool = False
+    tour_step: int | None = None
+    tour_total: int | None = None
+    tour_feature: str | None = None
+    voice_setup: bool = False
+    provider_search: Doc | None = None
     external_chat: bool = False
+    document_draft: act.DocumentDraft | None = None
 
 
 @dataclass
@@ -54,14 +72,19 @@ class Turn:
         self.c = container
         self.data = data
         self.user = data.user
+        self.message_id: str | None = None
         self.language = resolve(data.language)
         self.clock = Clock()
         self.audio_tasks: list[asyncio.Task[bytes | None]] = []
         self.sent_audio = 0
         self.flagged = False
+        self.setup_wait = False
         self.applied = False
         self.agreement = False
         self.requested = False
+        self.read_only = False
+        self.compound = False
+        self.explicit_submit = False
         self.held: list[act.Action] = []
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
@@ -89,6 +112,12 @@ class Turn:
         if not text.strip():
             yield {"type": "error", "code": "empty", "message": "No speech detected."}
             return
+        if not self.data.external_chat:
+            self.message_id = new_id("msg")
+            await self.c.store.put(
+                "messages",
+                {"id": self.message_id, "user_id": self.user["id"], "role": "user", "text": text, "ts": time.time()},
+            )
         async for event in self._respond(text):
             yield event
         yield {"type": "done", "timings": self.clock.marks}
@@ -106,9 +135,272 @@ class Turn:
 
     async def _respond(self, text: str) -> AsyncIterator[Event]:
         flag = safety.detect(text)
+        self.read_only = bool(commands.NON_ACTION.search(text))
+        ordered = commands.ordered_screens(text)
+        self.compound = bool(ordered or commands.SEQUENCED_ACTIONS.search(text))
+        self.explicit_submit = bool(
+            re.search(r"\b(?:then|and) (?:save|submit)(?: it| this entry| the diary)?[.!? ]*$", text, re.I)
+        )
         history = None
+        self.setup_wait = self.data.voice_setup and bool(
+            re.search(
+                r"\b(?:not (?:yet|ready)|hold on|wait|don[’']?t (?:open|start))\b|अभी नहीं|तैयार नहीं", text.casefold()
+            )
+        )
+        if not (flag or self.read_only or self.setup_wait or self.data.external_chat):
+            touring = self.screen == "chat" and self.data.touring
+            if tour := commands.tour_action(text, touring, self.data.tour_step, self.data.tour_total):
+                if self.data.voice_setup and tour.tour == "start":
+                    async for event in self._finish_voice_setup(tour="start"):
+                        yield event
+                else:
+                    async for event in self._ui(tour):
+                        yield event
+                return
+        if (
+            self.data.voice_setup
+            and not flag
+            and not self.setup_wait
+            and (
+                (len(text.strip().split()) == 1 and fastpath.agrees(text))
+                or re.search(
+                    r"\b(?:take me (?:in|inside|into (?:the app|sakhi))|let me in|"
+                    r"(?:open|enter) (?:the app|sakhi)|skip (?:the )?(?:intro|setup|onboarding)|"
+                    r"let[’']?s move on)\b",
+                    text.casefold(),
+                )
+                or re.fullmatch(
+                    r"(?:(?:yes,? )?i(?:[’']m| am) (?:all )?ready|ready to (?:start|use (?:the )?app)|"
+                    r"ready|get started|let[’']?s (?:go|start)|"
+                    r"मैं तैयार हूँ|मैं तैयार हूं|हाँ,? मैं तैयार हूँ|तैयार हूँ|तैय्यार हूँ|मी तयार आहे|"
+                    r"আমি প্রস্তুত|હું તૈયાર છું|ਮੈਂ ਤਿਆਰ ਹਾਂ|ମୁଁ ପ୍ରସ୍ତୁତ|"
+                    r"நான் தயாராக இருக்கிறேன்|నేను సిద్ధంగా ఉన్నాను|ನಾನು ಸಿದ್ಧವಾಗಿದ್ದೇನೆ|ഞാൻ തയ്യാറാണ്)[.!? ]*",
+                    text.strip().casefold(),
+                )
+            )
+        ):
+            async for event in self._finish_voice_setup():
+                yield event
+            async for event in self._acknowledge_ui(
+                text, "I'm still here. You can speak or type." if self.language.code == "en-IN" else None
+            ):
+                yield event
+            return
         visible_screen = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
-        if not self.data.external_chat and not flag:
+        provider_status_query = re.search(
+            r"^(?:(?:what(?:[’']s| is) (?:the )?)?(?:search )?status)"
+            r"(?: (?:of|on) (?:the |my |that |our )?(?:last |earlier |current |doctor |clinic )?search)?[.!? ]*$"
+            r"|\b(?:any updates?|what (?:did you find|happened)|found (?:any|anything)"
+            r"|still (?:searching|looking)|is it (?:ready|done))\b|क्या मिला|खोज का क्या हुआ",
+            text,
+            re.I,
+        )
+        explicitly_about_search = re.search(r"\b(?:search|earlier doctor|earlier clinic)\b|खोज", text, re.I)
+        if (
+            self.read_only
+            and not (flag or self.setup_wait or self.data.external_chat)
+            and (correction := commands.navigation_correction(text))
+        ):
+            async for event in self._ui(correction):
+                yield event
+            async for event in self._acknowledge_ui(text):
+                yield event
+            return
+        if (
+            self.read_only
+            and not flag
+            and not self.data.external_chat
+            and re.match(r"^\s*(?:please )?(?:do not|don't|don’t) (?:open|show|navigate|switch)\b", text, re.I)
+        ):
+            words = "I’ll keep you on this screen." if self.language.code == "en-IN" else None
+            async for event in self._acknowledge_ui(text, words):
+                yield event
+            return
+        if (
+            not self.data.external_chat
+            and not flag
+            and not self.setup_wait
+            and provider_status_query
+            and (self.data.provider_search or explicitly_about_search)
+        ):
+            if not self.data.provider_search:
+                if self.language.code == "en-IN":
+                    words = "I don't have results from that search. You can open the directory to check."
+                elif self.language.code == "hi-IN":
+                    words = "उस खोज के नतीजे मेरे पास नहीं हैं। आप सूची में देख सकते हैं।"
+                else:
+                    words = None
+                async for event in self._acknowledge_ui(text, words):
+                    yield event
+                return
+            result = self.data.provider_search
+            state = result["state"]
+            count = result["count"]
+            if self.language.code == "hi-IN":
+                summary = {
+                    "searching": "खोज अभी चल रही है।",
+                    "error": "खोज पूरी नहीं हुई। फिर से कोशिश करें।",
+                    "ready": f"{count} नतीजे मिले।" if count else "कोई नतीजा नहीं मिला।",
+                }[state]
+            else:
+                summary = {
+                    "searching": "The same search is still running.",
+                    "error": "The search couldn't finish. You can retry from the directory.",
+                    "ready": f"I found {count} {'listing' if count == 1 else 'listings'}."
+                    if count
+                    else "The search finished without any matches.",
+                }[state]
+            if state == "ready" and result["names"]:
+                summary += " " + "; ".join(result["names"][:2])
+            async for event in self._acknowledge_ui(text, summary):
+                yield event
+            return
+        if (
+            self.compound
+            and self.user.get("gender") != "male"
+            and visible_screen == "cycle"
+            and not (self.data.external_chat or flag or self.read_only)
+            and (diary_patch := commands.diary_compound_edit(text, self.data.cycle_day))
+        ):
+            async for event in self._ui(diary_patch):
+                yield event
+            if self.explicit_submit:
+                async for event in self._ui(
+                    act.OpenCycleView(type="open_cycle_view", panel="diary", day=diary_patch.day, submit=True)
+                ):
+                    yield event
+            if commands.DIARY_PATTERNS.search(text) and not self.explicit_submit:
+                async for event in self._ui(act.OpenCycleView(type="open_cycle_view", panel="patterns")):
+                    yield event
+            words = (
+                "I filled the diary and requested Save. Check the result on screen."
+                if self.explicit_submit
+                else "I filled the diary entry. Review it before saving."
+            )
+            async for event in self._acknowledge_ui(text, words if self.language.code == "en-IN" else None):
+                yield event
+            return
+        if not (self.data.external_chat or flag or self.read_only or self.setup_wait):
+            if ordered:
+                for action in ordered:
+                    async for event in self._ui(action):
+                        yield event
+                async for event in self._acknowledge_ui(text):
+                    yield event
+                return
+            if self.compound and re.search(r"\bshow me how\b", text, re.I) and not self.explicit_submit:
+                history = await self._history()
+                last_reply = history[-1]["text"] if history and history[-1]["role"] == "assistant" else ""
+                if self.user.get("gender") != "male" and commands.period_log_request(
+                    text, visible_screen or "home", last_reply
+                ):
+                    async for event in self._ui(act.OpenPeriodLog(type="open_period_log")):
+                        yield event
+                    async for event in self._acknowledge_ui(text, fastpath.PERIOD_GUIDE[self.language.code]):
+                        yield event
+                    return
+        authoring = bool(commands.DOCUMENT_AUTHORING.search(text)) or (
+            self.data.document_draft is not None and bool(commands.DOCUMENT_REVISION.search(text))
+        )
+        if (
+            authoring
+            and not (self.data.external_chat or flag or self.read_only or self.setup_wait)
+            and not commands.DOCUMENT_OTHER_STEP.search(text)
+        ):
+            async for event in self._document_turn(text):
+                yield event
+            return
+        if (
+            not self.data.external_chat
+            and not flag
+            and not self.setup_wait
+            and not (self.read_only or self.compound or authoring)
+        ):
+            command = text.strip(" .!?।")
+            if commands.MINIMISE_APP.search(command) or commands.OPEN_WHATSAPP.fullmatch(command):
+                action = (
+                    act.MinimiseApp(type="minimise_app")
+                    if commands.MINIMISE_APP.search(command)
+                    else act.OpenWhatsApp(type="open_whatsapp")
+                )
+                async for event in self._ui(action):
+                    yield event
+                async for event in self._acknowledge_ui(text):
+                    yield event
+                return
+            alias = str(self.user.get("period_alias") or "").casefold().strip()
+            command = text.casefold().strip(" .!?")
+            if alias and self.user.get("gender") != "male" and command in {alias, f"open {alias}"}:
+                async for event in self._ui(act.OpenCycleView(type="open_cycle_view", panel="calendar")):
+                    yield event
+                async for event in self._acknowledge_ui(text, None):
+                    yield event
+                return
+            if (count := commands.sample_period_count(text)) and self.user.get("gender") != "male":
+                await effects.sample_periods(self.c.store, self.user, count)
+                async for event in self._ui(act.OpenCycleView(type="open_cycle_view", panel="calendar")):
+                    yield event
+                spoken = (
+                    f"Done, I've added {count} sample periods to your calendar, each about four or five days long "
+                    "and roughly a month apart. You'll see them marked on the calendar and in your cycle history now. "
+                    "Would you like me to walk you through the patterns they show?"
+                    if self.language.code == "en-IN"
+                    else None
+                )
+                async for event in self._acknowledge_ui(text, spoken):
+                    yield event
+                return
+            sample = commands.SAMPLE_DIARY.search(text)
+            words = text.lower()
+            if sample and "sample" in words and any(word in words for word in ("diary", "log", "period", "cycle")):
+                count = int(sample[1])
+                if 1 <= count <= 100 and self.user.get("gender") != "male":
+                    action = act.OpenCycleView(type="open_cycle_view", panel="diary", sample_days=count)
+                    async for event in self._ui(action):
+                        yield event
+                    spoken = (
+                        "I opened a sample diary preview. Review it before saving."
+                        if self.language.code == "en-IN"
+                        else None
+                    )
+                else:
+                    spoken = "Sample diaries support 1 to 100 days on a profile with cycle tracking."
+                async for event in self._acknowledge_ui(text, spoken):
+                    yield event
+                return
+            if upload := commands.document_upload_action(text):
+                async for event in self._ui(upload):
+                    yield event
+                async for event in self._acknowledge_ui(
+                    text,
+                    "Choose a photo to upload. You can review what I read before saving."
+                    if self.language.code == "en-IN"
+                    else None,
+                ):
+                    yield event
+                return
+            if commands.SYMPTOM.search(text) and not (
+                visible_screen == "workspace" and self.data.workspace_panel == "body"
+            ):
+                region = next(
+                    (
+                        key
+                        for key, terms in (
+                            ("neck", ("throat", "neck", "गला", "गले", "गर्दन")),
+                            ("head", ("head", "सिर")),
+                            ("chest", ("chest", "breast", "सीना", "छाती")),
+                            ("lower_back", ("lower back", "कमर")),
+                            ("upper_back", ("upper back", "shoulder blade")),
+                            ("pelvis", ("pelvic", "pelvis", "vagina", "groin", "bladder")),
+                            ("lower_abdomen", ("lower abdomen", "cramp", "पेट")),
+                            ("upper_abdomen", ("stomach", "upper abdomen", "belly")),
+                        )
+                        if any(term in words for term in terms)
+                    ),
+                    None,
+                )
+                async for event in self._ui(act.ShowBodyMap(type="show_body_map", region=region)):
+                    yield event
             if self.language.code == "en-IN" and commands.VISIBLE_SCREEN.fullmatch(text.lower().strip(" .?!")):
                 label = {
                     "cycle": "cycle tracker",
@@ -117,6 +409,39 @@ class Turn:
                     "voice": "live voice screen",
                 }.get(self.screen, self.screen)
                 async for event in self._acknowledge_ui(text, f"You're on the {label}."):
+                    yield event
+                return
+            if re.search(r"whats\s*app|व्हाट्सऐप|व्हाट्सएप", text, re.IGNORECASE) and re.search(
+                r"\b(?:doctor|clinic|provider|draft|message|send)\b|डॉक्टर|क्लिनिक|मैसेज", text, re.IGNORECASE
+            ):
+                draft = re.search(r"[:：]\s*(.+)$|\b(?:saying|that says) (.+)$", text, re.IGNORECASE)
+                message = next((part for part in draft.groups() if part is not None), "") if draft else ""
+                async for event in self._ui(
+                    act.DraftProviderMessage(type="draft_provider_message", draft=message.strip()[:1800])
+                ):
+                    yield event
+                async for event in self._acknowledge_ui(
+                    text,
+                    "Review the draft in the app, then open it in WhatsApp."
+                    if message
+                    else "Choose the provider and review your message.",
+                ):
+                    yield event
+                return
+            rename = RENAME_REMINDER.fullmatch(text.strip(" .!?"))
+            if rename and ("reminder" in text.lower() or visible_screen == "reminders"):
+                old_title, new_title = (part.strip(" \"'“”") for part in rename.groups())
+                old_title = re.sub(r"^from | reminder$", "", old_title, flags=re.I)
+                async for event in self._rename_reminder(text, old_title, new_title):
+                    yield event
+                return
+            reminder = commands.reminder_action(text)
+            if reminder:
+                async for event in self._ui(reminder):
+                    yield event
+                async for event in self._acknowledge_ui(
+                    text, "I filled the reminder form. Check the time and tap Save."
+                ):
                     yield event
                 return
             feature = commands.feature_action(
@@ -139,6 +464,12 @@ class Turn:
                 text, visible_screen == "cycle", self.data.cycle_day, self.data.cycle_panel, self.data.cycle_editing
             )
             if cycle_action:
+                if self.user.get("gender") == "male":
+                    async for event in self._acknowledge_ui(
+                        text, "Cycle tracking is hidden for this profile. You can change your settings in Profile."
+                    ):
+                        yield event
+                    return
                 async for event in self._ui(cycle_action):
                     yield event
                 spoken = (
@@ -155,6 +486,8 @@ class Turn:
                             spoken = "Review the entry on screen. You can say Save this entry when it's ready."
                         elif cycle_action.day and cycle_action.panel == "calendar":
                             spoken = "I selected that date on the calendar."
+                        elif not cycle_action.month and cycle_action.panel in {"calendar", "patterns"}:
+                            spoken = await self._period_summary()
                     elif spoken is None:
                         spoken = "I updated the form. Review it before saving."
                 async for event in self._acknowledge_ui(text, spoken):
@@ -169,7 +502,7 @@ class Turn:
                 history = await self._history()
                 last_reply = history[-1]["text"] if history and history[-1]["role"] == "assistant" else ""
                 open_log = commands.period_log_request(text, visible_screen or "home", last_reply)
-            if open_log:
+            if open_log and not commands.DATE_HINT.search(text):
                 async for event in self._ui(act.OpenPeriodLog(type="open_period_log")):
                     yield event
                 spoken = fastpath.PERIOD_GUIDE[self.language.code]
@@ -177,7 +510,7 @@ class Turn:
                     yield event
                 async for event in self._drain():
                     yield event
-                await self._remember(text, spoken)
+                await self._remember(spoken)
                 return
         workspace_panel = "providers" if visible_screen == "clinics" else self.data.workspace_panel
         edit = (
@@ -185,12 +518,18 @@ class Turn:
             if visible_screen in {"workspace", "clinics"} and not flag
             else None
         )
-        for action in [edit] if edit else commands.detect(text):
+        for action in [] if self.compound or self.read_only or authoring else [edit] if edit else commands.detect(text):
+            if self.setup_wait and not isinstance(action, (act.SetLanguage, act.SetDiscreet, act.EndConversation)):
+                continue
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
                 continue
             events = self._undo() if isinstance(action, act.UndoLast) else self._ui(action)
             async for event in events:
                 yield event
+        if not flag and self.data.voice_setup and self.ui_done and self.screen != "voice":
+            async for event in self._acknowledge_ui(text):
+                yield event
+            return
         self.agreement = fastpath.agrees(text)
         self.flagged = flag is not None
         if flag:
@@ -202,12 +541,43 @@ class Turn:
             if card:
                 yield {"type": "card", "card": card}
         snapshot = await home.snapshot(self.c.store, self.user) if flag else await self.snapshot_task
-        quick = fastpath.intent(text, self.language.code) if snapshot["pending_cards"] and not flag else None
+        quick = (
+            fastpath.intent(text, self.language.code)
+            if snapshot["pending_cards"] and not flag and not self.data.voice_setup
+            else None
+        )
         if quick and not self.data.external_chat:
             async for event in self._fast(text, quick, snapshot["pending_cards"][0]):
                 yield event
             return
         async for event in self._converse(text, snapshot, history):
+            yield event
+
+    async def _rename_reminder(self, text: str, old_title: str, new_title: str) -> AsyncIterator[Event]:
+        snapshot = await self.snapshot_task
+        matches = [
+            item
+            for item in snapshot["reminders"]
+            if " ".join(item.get("title", "").casefold().split()) == " ".join(old_title.casefold().split())
+        ]
+        if len(matches) != 1 or not new_title or len(new_title) > 120:
+            message = (
+                "More than one reminder has that name. Open Reminders and select the one to edit."
+                if len(matches) > 1
+                else "Say the full current reminder name and the new name."
+            )
+            async for event in self._acknowledge_ui(text, message):
+                yield event
+            return
+        try:
+            await reminders.rename(self.c.store, self.user["id"], matches[0]["id"], new_title)
+        except (reminders.ReminderMissing, reminders.ReminderConflict):
+            async for event in self._acknowledge_ui(text, "That reminder changed. Check Reminders and try again."):
+                yield event
+            return
+        async for event in self._ui(act.Navigate(type="navigate", screen="reminders")):
+            yield event
+        async for event in self._acknowledge_ui(text, "I renamed the reminder. The schedule is the same."):
             yield event
 
     async def _fast(self, text: str, kind: str, card: Doc) -> AsyncIterator[Event]:
@@ -221,13 +591,13 @@ class Turn:
             yield event
         async for event in self._apply([action]):
             yield event
+        await self._remember(spoken)
         async for event in self._drain():
             yield event
-        await self._remember(text, spoken)
 
     async def _history(self) -> list[Doc]:
-        messages = await self.c.store.find("messages", user_id=self.user["id"], limit=10)
-        return sorted(messages, key=lambda message: message.get("ts", 0))
+        messages = await conversation.messages(self.c.store, self.user["id"], limit=120)
+        return [message for message in messages if message["id"] != self.message_id]
 
     async def _converse(self, text: str, snapshot: Doc, history: list[Doc] | None) -> AsyncIterator[Event]:
         if not self.c.groq.configured:
@@ -244,10 +614,10 @@ class Turn:
         remembered = await self.memory_task
         if not self.data.external_chat and (self.screen == "cycle" or self.underlying_screen == "cycle"):
             remembered = {**remembered, **await self._cycle_context(snapshot)}
-        payload = self._payload(text, snapshot, history, remembered)
+        payload = self._payload(text, snapshot, conversation.select_history(history, text), remembered)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(12):
                 async for delta in self.c.groq.stream_chat(payload):
                     self.clock.mark("llm_first_token")
                     speech = splitter.feed(delta)
@@ -257,20 +627,8 @@ class Turn:
                             yield event
                     async for event in self._say(sentences.feed(speech)):
                         yield event
-        except (ProviderUnavailable, TimeoutError):
-            if self.audio_tasks:
-                async for event in self._drain():
-                    yield event
-            elif self.ui_done:
-                async for event in self._acknowledge_ui(text):
-                    yield event
-            else:
-                yield {
-                    "type": "error",
-                    "code": "llm_unavailable",
-                    "message": "I couldn't finish that request. Try one step at a time.",
-                }
-            return
+        except (ProviderUnavailable, TimeoutError) as error:
+            logger.warning("Voice model stream ended early: %s", type(error).__name__)
         self.clock.mark("llm_done")
         async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
             yield event
@@ -282,26 +640,131 @@ class Turn:
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
         if not self.audio_tasks:
             if not (self.saved_now or self.ui_done):
+                logger.warning("Voice model produced neither speech nor a usable app action")
                 yield {
                     "type": "error",
                     "code": "llm_unavailable",
-                    "message": "I couldn't finish that request. Try one step at a time.",
+                    "message": "The reply didn't come through. Tap Retry.",
                 }
                 return
             spoken = fastpath.reply("yes", self.language.code)
             async for event in self._say([spoken]):
                 yield event
+        await self._remember(spoken)
         async for event in self._drain():
             yield event
-        await self._remember(text, spoken)
+
+    def _explicit_document_edit(self, text: str) -> act.DocumentDraft | None:
+        current = self.data.document_draft
+        if current is None:
+            return None
+        edit = re.fullmatch(
+            r"(?:edit (?:that |the )?(?:same )?(?:[^.!?]+ )?document[.!?] +)?"
+            r'(?:change|rename) the title to [“"]?([^”".!?]+?)[”"]?'
+            r"(?: and add a (?:(?:schedule|table) )?row(?: for)? "
+            r"((?:[01]?\d|2[0-3]):[0-5]\d) and ([^.!?]+))?[.!?]*"
+            r"(?: +keep the original[^.!?]*[.!?]*)?",
+            text.strip(),
+            re.I,
+        )
+        if not edit or not edit[1].strip() or len(edit[1].strip()) > 100 or " and add " in edit[1].lower():
+            return None
+        sections = current.sections
+        if edit[2]:
+            matching = [index for index, section in enumerate(sections) if len(section.columns) == 2]
+            if len(matching) != 1:
+                return None
+            index = matching[0]
+            section = sections[index]
+            if len(section.rows) >= 12 or len(edit[3].strip()) > 160:
+                return None
+            sections = [
+                *sections[:index],
+                section.model_copy(update={"rows": [*section.rows, [edit[2], edit[3].strip()]]}),
+                *sections[index + 1 :],
+            ]
+        return current.model_copy(update={"title": edit[1].strip(), "sections": sections})
+
+    async def _document_turn(self, text: str) -> AsyncIterator[Event]:
+        if explicit := self._explicit_document_edit(text):
+            async for event in self._deliver_document(text, explicit):
+                yield event
+            return
+        current = self.data.document_draft
+        context = {"request": text, "current_document_draft": current.model_dump() if current else None}
+        instructions = (
+            f"Write an editable document in {self.language.name}, preserving any explicitly requested wording. "
+            'Output only a JSON object {"title":"...","sections":[{"heading":"...","text":"...",'
+            '"columns":["..."],"rows":[["..."]]}]}. Use at most 6 sections and 3 columns per table. '
+            "Use matching row lengths. Put lists in text with newline breaks. "
+            "For edits return the complete revised document, keeping every untouched section and table row. "
+            "Use the user's text as source material. Do not add clinical facts, treatment advice, "
+            "or appointment details that the user did not provide."
+        )
+        payload = {
+            "model": self.c.settings.llm_model,
+            "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": orjson.dumps(context).decode()},
+            ],
+            "temperature": 0.1,
+            "max_completion_tokens": 1800,
+            "response_format": {"type": "json_object"},
+        }
+        try:
+            async with asyncio.timeout(12):
+                raw = await self.c.groq.complete_structured(payload)
+                clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                try:
+                    document = act.DocumentDraft.model_validate_json(clean)
+                except ValidationError as error:
+                    fields = ", ".join(".".join(map(str, issue["loc"])) for issue in error.errors())
+                    repair = {
+                        "role": "system",
+                        "content": (
+                            f"The previous draft failed validation at {fields or 'the JSON root'}. "
+                            "Return the full object with title and sections. "
+                            "Each table row must be an array of text cells. "
+                            "Columns and rows may be omitted for a section without a table."
+                        ),
+                    }
+                    raw = await self.c.groq.complete_structured(
+                        {
+                            **payload,
+                            "messages": [payload["messages"][0], repair, payload["messages"][1]],
+                        }
+                    )
+                    clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                    document = act.DocumentDraft.model_validate_json(clean)
+        except (ProviderNotConfigured, ProviderUnavailable, TimeoutError, ValidationError) as error:
+            logger.warning("Document draft generation failed: %s", type(error).__name__)
+            yield {
+                "type": "error",
+                "code": "llm_unavailable",
+                "message": "The document draft could not be created. Try again.",
+            }
+            return
+        async for event in self._deliver_document(text, document):
+            yield event
+
+    async def _deliver_document(self, text: str, document: act.DocumentDraft) -> AsyncIterator[Event]:
+        async for event in self._ui(act.DraftDocument(type="draft_document", document=document)):
+            yield event
+        words = (
+            "The document draft is ready. You can edit it or download the PDF."
+            if self.language.code == "en-IN"
+            else None
+        )
+        async for event in self._acknowledge_ui(text, words):
+            yield event
 
     async def _acknowledge_ui(self, text: str, spoken: str | None = None) -> AsyncIterator[Event]:
         spoken = spoken or fastpath.UI_ACKNOWLEDGMENT[self.language.code]
         async for event in self._say([spoken]):
             yield event
+        await self._remember(spoken)
         async for event in self._drain():
             yield event
-        await self._remember(text, spoken)
 
     async def _memory(self) -> Doc:
         if self.data.external_chat:
@@ -329,16 +792,35 @@ class Turn:
 
     def _payload(self, text: str, snapshot: Doc, history: list[Doc], remembered: Doc) -> Doc:
         context = {
-            **prompt.build_context(self.user, snapshot),
+            **prompt.build_context(self.user, snapshot, include_preferences=not self.data.external_chat),
             **remembered,
             "current_screen": self.screen,
+            "keep_screen_and_records_unchanged": self.read_only,
+            "multi_step_request": self.compound,
             "done_just_now_because_she_asked": self.ui_done,
         }
+        if self.data.provider_search and not self.data.external_chat:
+            context["provider_search"] = self.data.provider_search
+        if self.data.document_draft and not self.data.external_chat:
+            context["current_document_draft"] = self.data.document_draft.model_dump()
+        if self.data.voice_setup:
+            context["voice_setup"] = {
+                "new_profile": not self.user.get("onboarded"),
+                "gender": self.user.get("gender"),
+                "cycle_word_set": bool(self.user.get("period_alias")),
+            }
+        if self.screen == "chat" and self.data.touring:
+            context["feature_tour"] = {
+                "current_step": self.data.tour_step,
+                "total_steps": self.data.tour_total,
+                "highlighted_feature": self.data.tour_feature,
+            }
         if self.screen in {"chat", "voice"} and self.underlying_screen:
             context["underlying_screen"] = self.underlying_screen
-        if self.screen == "workspace" and self.data.body_region:
+        visible = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
+        if visible == "workspace" and self.data.body_region:
             context["body_map_selection"] = self.data.body_region
-        if self.screen == "workspace" and self.data.workspace_panel:
+        if visible == "workspace" and self.data.workspace_panel:
             context["workspace_panel"] = self.data.workspace_panel
             if self.data.workspace_panel == "research":
                 context["anatomy_topic"] = self.data.anatomy_topic
@@ -349,7 +831,7 @@ class Turn:
         messages += prompt.history(history) + [{"role": "user", "content": text}]
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
-        return {"model": model, "messages": messages, "temperature": 0.3, "max_completion_tokens": 700, **options}
+        return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
 
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
         for sentence in sentences:
@@ -366,7 +848,7 @@ class Turn:
         if not self.data.speak:
             return None
         try:
-            return await asyncio.wait_for(self.c.tts.speak(sentence, self.language.code), timeout=5)
+            return await asyncio.wait_for(self.c.tts.speak(sentence, self.language.code), timeout=12)
         except (ProviderUnavailable, ProviderNotConfigured, TimeoutError):
             return None
 
@@ -382,11 +864,56 @@ class Turn:
         encoded = base64.b64encode(audio).decode() if audio else None
         return {"type": "audio", "index": index, "mime": "audio/mpeg", "data": encoded}
 
+    async def _period_summary(self) -> str:
+        periods = sorted(
+            await self.c.store.find("periods", user_id=self.user["id"], limit=24),
+            key=lambda period: period["start_date"],
+            reverse=True,
+        )
+        if not periods:
+            return (
+                "Your calendar is open, but there are no periods logged yet. Just tell me when your last one "
+                "started, and how long it lasted, and I'll add it for you."
+            )
+        latest = date.fromisoformat(periods[0]["start_date"]).strftime("%-d %B")
+        lengths = [
+            (date.fromisoformat(p["end_date"]) - date.fromisoformat(p["start_date"])).days + 1
+            for p in periods
+            if p.get("end_date")
+        ]
+        gaps = [
+            (date.fromisoformat(a["start_date"]) - date.fromisoformat(b["start_date"])).days
+            for a, b in zip(periods, periods[1:], strict=False)
+        ]
+        parts = [
+            f"I've opened your calendar. You have {len(periods)} periods logged.",
+            f"The latest started on {latest}.",
+        ]
+        if lengths:
+            parts.append(f"They usually last about {round(sum(lengths) / len(lengths))} days.")
+        if gaps:
+            parts.append(f"Your cycles have been around {round(sum(gaps) / len(gaps))} days apart.")
+        parts.append("Would you like me to explain what this pattern means for you?")
+        return " ".join(parts)
+
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
-        if any(done["type"] == action.type for done in self.ui_done):
+        if not self.compound and any(done["type"] == action.type for done in self.ui_done):
             return
-        if isinstance(action, (act.Navigate, act.OpenResearch)) and any(
-            done["type"] in {"find_providers", "open_period_log", "open_cycle_view"} for done in self.ui_done
+        if (
+            isinstance(action, act.ShowBodyMap)
+            and self.data.body_region
+            and action.region in {None, self.data.body_region}
+        ):
+            return
+        if (
+            not self.compound
+            and isinstance(action, (act.Navigate, act.OpenResearch))
+            and any(done["type"] in {"find_providers", "open_period_log", "open_cycle_view"} for done in self.ui_done)
+        ):
+            return
+        if self.user.get("gender") == "male" and (
+            isinstance(action, (act.OpenPeriodLog, act.OpenCycleView))
+            or (isinstance(action, act.Navigate) and action.screen == "cycle")
         ):
             return
         if self.data.external_chat:
@@ -423,10 +950,45 @@ class Turn:
             self.screen = "workspace"
         yield {"type": "ui", "action": payload}
 
+    async def _finish_voice_setup(self, tour: Literal["start"] | None = None) -> AsyncIterator[Event]:
+        if not self.data.voice_setup or self.screen != "voice" or self.flagged or self.setup_wait:
+            return
+        if not self.user.get("onboarded"):
+            self.user = await users.update(self.c.store, self.user, {"onboarded": True})
+            yield {"type": "profile", "profile": {"onboarded": True}}
+        async for event in self._ui(act.Navigate(type="navigate", screen="chat", tour=tour)):
+            yield event
+
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
         for action in actions:
-            if isinstance(action, act.OpenCycleView) and action.submit:
+            if self.read_only and not isinstance(action, act.ShowInfo):
+                continue
+            if isinstance(action, act.CompleteVoiceSetup):
+                async for event in self._finish_voice_setup():
+                    yield event
+                continue
+            if (
+                self.setup_wait
+                and isinstance(action, act.UI_TYPES)
+                and not isinstance(action, (act.SetLanguage, act.SetDiscreet, act.EndConversation))
+            ):
+                continue
+            if (
+                isinstance(action, act.OpenCycleView)
+                and action.submit
+                and not (
+                    self.explicit_submit
+                    and (
+                        self.data.cycle_editing
+                        or any(
+                            done["type"] == "open_period_log"
+                            or (done["type"] == "open_cycle_view" and done.get("draft"))
+                            for done in self.ui_done
+                        )
+                    )
+                )
+            ):
                 continue
             if isinstance(action, act.UI_TYPES):
                 async for event in self._ui(action):
@@ -450,7 +1012,11 @@ class Turn:
             if card.pop("repeat", False):
                 continue
             if isinstance(action, act.UpdateProfile):
-                yield {"type": "profile", "profile": {k: self.user.get(k) for k in ("name", "age", "city")}}
+                fields = ("name", "age", "city")
+                fields += tuple(
+                    key for key in ("gender", "period_alias", "profile_preferences") if getattr(action, key) is not None
+                )
+                yield {"type": "profile", "profile": {key: self.user.get(key) for key in fields}}
                 continue
             yield {"type": "card", "card": card}
 
@@ -466,7 +1032,9 @@ class Turn:
         asking = "?" in spoken
         held, self.held = self.held, []
         for action in held:
-            if isinstance(action, act.LogPeriod) and any(done["type"] == "open_period_log" for done in self.ui_done):
+            if isinstance(action, act.LogPeriod) and (
+                self.user.get("gender") == "male" or any(done["type"] == "open_period_log" for done in self.ui_done)
+            ):
                 continue
             if not (action.agreed or self.agreement or self.requested or not asking):
                 continue
@@ -479,14 +1047,17 @@ class Turn:
                 self.saved_now = True
                 yield {"type": "card", "card": card}
 
-    async def _remember(self, text: str, reply: str) -> None:
+    async def _remember(self, reply: str) -> None:
         if self.data.external_chat:
             return
-        uid = self.user["id"]
-        await self.c.store.put(
-            "messages", {"id": new_id("msg"), "user_id": uid, "role": "user", "text": text, "ts": time.time()}
-        )
         if reply:
             await self.c.store.put(
-                "messages", {"id": new_id("msg"), "user_id": uid, "role": "assistant", "text": reply, "ts": time.time()}
+                "messages",
+                {
+                    "id": new_id("msg"),
+                    "user_id": self.user["id"],
+                    "role": "assistant",
+                    "text": reply,
+                    "ts": time.time(),
+                },
             )

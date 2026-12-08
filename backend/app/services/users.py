@@ -7,6 +7,8 @@ from app.store import Doc, DocumentStore
 PROFILE_FIELDS = (
     "name",
     "age",
+    "gender",
+    "cycle_stage",
     "city",
     "lat",
     "lon",
@@ -16,6 +18,8 @@ PROFILE_FIELDS = (
     "discreet",
     "onboarded",
     "topics",
+    "profile_preferences",
+    "period_alias",
 )
 
 

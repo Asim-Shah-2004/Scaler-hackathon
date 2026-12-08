@@ -419,3 +419,36 @@ def test_saying_undo_removes_the_last_saved_item(api):
     api.c.groq.replies.append(reply("हटा दिया।"))
     events = api.turn(headers, text="undo that")
     assert [e["card"]["status"] for e in events if e["type"] == "card"] == ["undone"]
+
+
+def test_provider_preparation_saves_contextual_questions_and_only_one_reminder(api):
+    headers = api.login()
+    report = {
+        "id": "83d6a6a7-97aa-48f7-ba3f-ba917fdb5826",
+        "kind": "report",
+        "text": "Synthetic document for a visit",
+    }
+    assert api.client.post("/v1/me/care-notes", headers=headers, json=report).status_code == 201
+    provider = {"provider_id": "fixture-provider", "provider_name": "Example Doctor"}
+    for _ in range(2):
+        response = api.client.post("/v1/me/visit-preparation", headers=headers, json=provider)
+        assert response.status_code == 201, response.text
+        assert any("documents" in question for question in response.json()["questions"])
+    home = api.client.get("/v1/home", headers=headers).json()
+    assert len(home["reminders"]) == 1
+    notes = api.client.get("/v1/me/care-notes", headers=headers).json()
+    assert sum(note["kind"] == "question" for note in notes) == 1
+
+
+def test_preference_suggestions_are_reviewable_and_never_autosaved(api):
+    headers = api.login()
+    api.c.groq.replies.append('{"preferences":["I sleep after midnight","I sleep after midnight"]}')
+    result = api.client.post(
+        "/v1/me/preference-draft",
+        headers=headers,
+        json={"include_recent": False, "answers": ["I sleep after midnight"]},
+    )
+    assert result.json() == {"preferences": ["I sleep after midnight"], "generated": True}
+    assert api.client.get("/v1/me", headers=headers).json()["profile_preferences"] is None
+    saved = api.client.patch("/v1/me", headers=headers, json={"profile_preferences": ["I prefer morning reminders"]})
+    assert saved.json()["profile_preferences"] == ["I prefer morning reminders"]

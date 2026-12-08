@@ -1,5 +1,6 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
+from app.core.clock import today
 from app.core.ids import new_id
 from app.domain.facilities import SPECIALTIES
 from app.services import tasks, timeline
@@ -89,6 +90,7 @@ async def _period(store: DocumentStore, user: Doc, card: Doc) -> dict[str, objec
             "id": f"per_{user['id']}_{data['start_date']}",
             "user_id": user["id"],
             "start_date": data["start_date"],
+            "end_date": data.get("end_date"),
             "flow": data.get("flow"),
             "pain": data.get("pain"),
             "notes": data.get("notes"),
@@ -209,3 +211,24 @@ HANDLERS = {
     "callback": _callback,
     "referral": _referral,
 }
+
+
+async def sample_periods(store: DocumentStore, user: Doc, count: int) -> int:
+    taken = [date.fromisoformat(p["start_date"]) for p in await store.find("periods", user_id=user["id"], limit=50)]
+    start = min([today(), *taken])
+    for index in range(count):
+        start -= timedelta(days=27 + index % 3 * 2)
+        await store.put(
+            "periods",
+            {
+                "id": f"per_{user['id']}_{start.isoformat()}",
+                "user_id": user["id"],
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=4 + index % 2)).isoformat(),
+                "flow": ("medium", "heavy", "light")[index % 3],
+                "pain": (4, 6, 3)[index % 3],
+                "notes": "Sample entry",
+            },
+        )
+    await timeline.record(store, user["id"], "period", "Sample periods added", f"{count} cycles")
+    return count

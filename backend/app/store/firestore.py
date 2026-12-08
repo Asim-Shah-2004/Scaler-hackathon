@@ -1,6 +1,6 @@
 from typing import Any
 
-from app.core.clock import iso_now
+from app.core.clock import iso_now, next_revision
 from app.store.base import Doc
 
 
@@ -45,7 +45,15 @@ class FirestoreStore:
             snapshot = await reference.get(transaction=transaction)
             if not snapshot.exists or snapshot.to_dict() != previous:
                 return False
-            transaction.set(reference, {**doc, "updated_at": iso_now()})
+            transaction.set(
+                reference,
+                {
+                    **doc,
+                    "updated_at": next_revision(iso_now(), previous.get("updated_at"))
+                    if collection == "care_notes"
+                    else iso_now(),
+                },
+            )
             return True
 
         return await replace(self._client.transaction())
@@ -71,6 +79,15 @@ class FirestoreStore:
             query = query.where(filter=FieldFilter("user_id", "==", user_id))
         if status is not None:
             query = query.where(filter=FieldFilter("status", "==", status))
+        if collection == "messages" and user_id is not None:
+            from google.api_core.exceptions import FailedPrecondition
+
+            try:
+                ordered = query.order_by("updated_at", direction="DESCENDING")
+                return [snapshot.to_dict() async for snapshot in ordered.limit(limit).stream()]
+            except FailedPrecondition:
+                # Older installations may still be building the conversation index.
+                pass
         docs = [snapshot.to_dict() async for snapshot in query.limit(500).stream()]
         docs.sort(key=lambda doc: doc.get("updated_at", ""), reverse=True)
         return docs[:limit]

@@ -6,19 +6,24 @@ import re
 import secrets
 import time
 from urllib.parse import parse_qsl, quote, urlsplit
+from uuid import NAMESPACE_URL, uuid5
 from xml.sax.saxutils import escape
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, UserDep
 from app.api.security import PHONE
 from app.config import Settings
+from app.core import http
 from app.core.clock import iso_now
 from app.core.ratelimit import TokenBucket
-from app.services import users
+from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
+from app.services import home, users, vision
 from app.services.container import Container
 from app.store import Doc
+from app.voice.languages import resolve
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
 COLLECTION = "whatsapp_links"
@@ -26,15 +31,7 @@ EXPIRES_IN = 600
 MAX_BODY = 32_000
 LINK = re.compile(r"LINK ([0-9A-F]{16})", re.I)
 LINK_LIMIT = TokenBucket(capacity=4, refill_per_second=0.07)
-APP_DESTINATIONS = {"VISITS": "visits", "REMINDERS": "reminders", "SUMMARY": "summary"}
 CHAT_LIMIT = TokenBucket(capacity=8, refill_per_second=0.12)
-UI_DESTINATIONS = {
-    "open_care_summary": "summary",
-    "open_document_review": "documents",
-    "open_research": "research",
-    "find_providers": "providers",
-    "show_body_map": "body",
-}
 
 
 def _app_link(settings: Settings, destination: str) -> str:
@@ -42,12 +39,132 @@ def _app_link(settings: Settings, destination: str) -> str:
     return f"{callback.scheme}://{callback.netloc}/app/?open={destination}"
 
 
-async def _chat(c: Container, user: Doc, sid: str, text: str) -> Response:
-    if not re.fullmatch(r"(?:SM|MM)[0-9a-fA-F]{32}", sid) or not CHAT_LIMIT.allow(user["id"]):
+def _message_sid(sid: str) -> bool:
+    return bool(re.fullmatch(r"(?:SM|MM)[0-9a-fA-F]{32}", sid))
+
+
+async def _attachment(url: str, auth: tuple[str, str] | None, *, allow_redirect: bool) -> bytearray:
+    async with http.client().stream("GET", url, auth=auth, follow_redirects=False, timeout=5) as response:
+        if response.is_redirect and allow_redirect:
+            location = urlsplit(response.headers.get("location", ""))
+            if location.scheme != "https" or location.netloc != "mms.twiliocdn.com":
+                raise ValueError("Unexpected Twilio media host")
+            return await _attachment(location.geturl(), None, allow_redirect=False)
+        response.raise_for_status()
+        data = bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(data) + len(chunk) > 4_000_000:
+                raise ValueError("Attachment exceeds size limit")
+            data.extend(chunk)
+        return data
+
+
+async def _media(c: Container, user: Doc, form: dict[str, str], question: str) -> Response:
+    sid, account = form.get("MessageSid", ""), form.get("AccountSid", "")
+    if not _message_sid(sid) or not re.fullmatch(r"AC[0-9a-fA-F]{32}", account):
         return _twiml()
+    if not CHAT_LIMIT.allow(user["id"]):
+        return _twiml("Please wait a moment before sending another attachment.")
+    url = form.get("MediaUrl0", "")
+    resource = rf"https://api\.twilio\.com/2010-04-01/Accounts/{account}/Messages/{sid}/Media/ME[0-9a-fA-F]{{32}}"
+    if not re.fullmatch(resource, url):
+        return _twiml("I could not open this attachment. You can upload it securely in Sakhi.")
+    mime = form.get("MediaContentType0", "").split(";", 1)[0]
+    if mime not in {
+        "image/jpeg",
+        "image/png",
+        "audio/ogg",
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/wav",
+        "audio/opus",
+        "audio/amr",
+    }:
+        return _twiml("Send one JPEG or PNG photo, or a voice note.")
     if not await c.store.create_if_missing("whatsapp_receipts", {"id": sid, "user_id": user["id"]}):
         return _twiml()
-    answer, destination = [], "chat"
+    try:
+        async with asyncio.timeout(10):
+            data = await _attachment(url, (account, c.settings.twilio_auth_token), allow_redirect=True)
+            if mime.startswith("audio/"):
+                transcript = await c.stt.transcribe(bytes(data), mime, user.get("language") or "en-IN")
+                if transcript.text.strip():
+                    return await _chat(c, user, sid, transcript.text, accepted=True)
+                return _twiml("I could not hear that voice note. Please try again.")
+            if (mime == "image/jpeg" and not data.startswith(b"\xff\xd8\xff")) or (
+                mime == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n")
+            ):
+                return _twiml("I could not read this image.")
+            result = await vision.read_photo(
+                c.groq,
+                c.settings.vision_model,
+                c.store,
+                user,
+                bytes(data),
+                mime,
+                resolve(user.get("language")),
+                preview=True,
+                question=question,
+            )
+            if len(data) <= 600_000 and result["text"]:
+                key = f"{user['id']}:{uuid5(NAMESPACE_URL, sid)}"
+                await c.store.put(
+                    "care_note_sources",
+                    {
+                        "id": key,
+                        "user_id": user["id"],
+                        "mime": mime,
+                        "data": base64.b64encode(data).decode(),
+                    },
+                )
+                await c.store.put(
+                    "care_notes",
+                    {
+                        "id": key,
+                        "user_id": user["id"],
+                        "kind": result["kind"]
+                        if result["kind"]
+                        in {
+                            "report",
+                            "prescription",
+                            "bill",
+                        }
+                        else "report",
+                        "text": result["text"],
+                        "has_source": True,
+                        "created_at": iso_now(),
+                        "measurements": result.get("measurements", []),
+                    },
+                )
+            return _twiml(
+                result["text"].strip()[:1250] or "I could not read any text from this image. Try a clearer photo."
+            )
+    except (TimeoutError, ValueError, httpx.HTTPError, ProviderUnavailable, ProviderNotConfigured):
+        await c.store.delete("whatsapp_receipts", sid)
+        return _twiml("I could not finish this attachment. Please resend it or open Sakhi.")
+
+
+async def _account_reply(c: Container, user: Doc, command: str) -> str:
+    snapshot = await home.snapshot(c.store, user)
+    visits, reminders = snapshot["appointments"], snapshot["reminders"]
+    if command == "SUMMARY":
+        return f"Upcoming visits: {len(visits)}\nReminders: {len(reminders)}"
+    if user.get("discreet"):
+        count = len(visits if command == "VISITS" else reminders)
+        return f"{command.title()}: {count}. Details are hidden in discreet mode."
+    if command == "VISITS":
+        lines = [f"• {item['facility_name']} · {item['slot'].replace('T', ' ')}" for item in visits[:5]]
+        return "Upcoming visits\n" + "\n".join(lines) if lines else "You have no upcoming visits."
+    lines = [f"• {item['title']} · {', '.join(item.get('times') or [])}".rstrip(" ·") for item in reminders[:5]]
+    return "Reminders\n" + "\n".join(lines) if lines else "You have no reminders."
+
+
+async def _chat(c: Container, user: Doc, sid: str, text: str, *, accepted: bool = False) -> Response:
+    if not _message_sid(sid) or (not accepted and not CHAT_LIMIT.allow(user["id"])):
+        return _twiml()
+    if not accepted and not await c.store.create_if_missing("whatsapp_receipts", {"id": sid, "user_id": user["id"]}):
+        return _twiml()
+    answer: list[str] = []
     try:
         async with asyncio.timeout(7):
             turn = Turn(
@@ -64,17 +181,13 @@ async def _chat(c: Container, user: Doc, sid: str, text: str) -> Response:
             async for event in turn.run():
                 if event["type"] == "text":
                     answer.append(str(event["text"]))
-                elif event["type"] == "ui" and isinstance(action := event.get("action"), dict):
-                    target = UI_DESTINATIONS.get(action.get("type", ""))
-                    if action.get("type") == "navigate" and action.get("screen") in ("visits", "reminders", "profile"):
-                        target = action["screen"]
-                    if target:
-                        destination = target
     except TimeoutError:
         pass
     message = " ".join(answer).strip()[:1250]
-    link = _app_link(c.settings, destination)
-    return _twiml(f"{message}\n\n{link}" if message else f"Open Sakhi to continue: {link}")
+    if message:
+        return _twiml(message)
+    await c.store.delete("whatsapp_receipts", sid)
+    return _twiml("I couldn't finish that reply. Send your question again here.")
 
 
 def _configured(settings: Settings) -> bool:
@@ -182,7 +295,7 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
         return _twiml()
     user = await c.store.get("users", users.user_id_for(phone))
     if not user:
-        return _twiml()
+        return _twiml(f"Sign in with this number to connect WhatsApp: {_app_link(c.settings, 'profile')}")
     link = await c.store.get(COLLECTION, user["id"])
     command = form.get("Body", "").strip()
     match = LINK.fullmatch(command)
@@ -195,13 +308,21 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
         if await c.store.replace_if_current(COLLECTION, link, connected):
             return _twiml("WhatsApp is connected to Sakhi. Send HELP for the available commands.")
     elif link and link["status"] == "connected":
-        if command.upper() in {"HELP", "STATUS"}:
-            return _twiml("WhatsApp is connected. Send VISITS, REMINDERS or SUMMARY to open that view in Sakhi.")
-        destination = APP_DESTINATIONS.get(command.upper())
-        if destination:
-            return _twiml(f"Open Sakhi: {_app_link(c.settings, destination)}")
+        if form.get("NumMedia", "0") != "0":
+            return await _media(c, user, form, command)
+        if command.upper() == "STATUS":
+            return _twiml("WhatsApp is connected to Sakhi.")
+        if command.upper() in {"HELP", "TALK"}:
+            return _twiml(
+                "You can talk to Sakhi here. Send a message, voice note or photo. "
+                "Send VISITS, REMINDERS or SUMMARY for a quick update."
+            )
+        if command.upper() in {"VISITS", "REMINDERS", "SUMMARY"}:
+            return _twiml(await _account_reply(c, user, command.upper()))
         if command:
             return await _chat(c, user, form.get("MessageSid", ""), command)
+    elif command.casefold() in {"hi", "hello", "hey", "help", "status", "talk"}:
+        return _twiml(f"Open Sakhi, go to Profile and tap Link my account: {_app_link(c.settings, 'profile')}")
     return _twiml()
 
 

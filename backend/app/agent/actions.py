@@ -46,6 +46,7 @@ class SetReminder(_Action):
 class LogPeriod(_Action):
     type: Literal["log_period"]
     start_date: str
+    end_date: str | None = None
     flow: Literal["light", "medium", "heavy"] | None = None
     pain: int | None = Field(None, ge=0, le=10)
     notes: str | None = Field(None, max_length=200)
@@ -77,6 +78,9 @@ class UpdateProfile(_Action):
     city: str | None = Field(None, max_length=60)
     pregnant: bool | None = None
     due_date: str | None = None
+    gender: Literal["female", "male", "other", "undisclosed"] | None = None
+    period_alias: str | None = Field(None, max_length=32, pattern=r"^[^\r\n]*$")
+    profile_preferences: list[Annotated[str, Field(min_length=1, max_length=240)]] | None = Field(None, max_length=10)
 
 
 class ShowInfo(_Action):
@@ -101,8 +105,24 @@ class CancelCard(_Action):
     card_id: str
 
 
-Screen = Literal["home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace", "nutrition"]
-BodyRegion = Literal["head", "left_side", "right_side", "lower_abdomen", "lower_back", "chest", "other"]
+Screen = Literal[
+    "home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace", "nutrition", "watch"
+]
+BodyRegion = Literal[
+    "head",
+    "neck",
+    "chest",
+    "upper_abdomen",
+    "lower_abdomen",
+    "pelvis",
+    "left_side",
+    "right_side",
+    "upper_back",
+    "lower_back",
+    "arm",
+    "leg",
+    "other",
+]
 WorkspacePanel = Literal["body", "documents", "research", "providers", "summary"]
 LessonTopic = Literal[
     "fibroids",
@@ -145,6 +165,31 @@ class EditBodyMap(_Action):
 
 class OpenDocumentReview(_Action):
     type: Literal["open_document_review"]
+    upload_kind: Literal["report", "prescription", "bill"] | None = None
+
+
+class DocumentSection(BaseModel):
+    heading: str = Field(min_length=1, max_length=100)
+    text: str = Field("", max_length=1200)
+    columns: list[Annotated[str, Field(max_length=70)]] = Field(default_factory=list, max_length=3)
+    rows: list[list[Annotated[str, Field(max_length=160)]]] = Field(default_factory=list, max_length=12)
+
+    @field_validator("rows")
+    @classmethod
+    def row_width(cls, rows: list[list[str]]) -> list[list[str]]:
+        if any(len(row) > 3 for row in rows):
+            raise ValueError("Table rows support at most three columns")
+        return rows
+
+
+class DocumentDraft(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    sections: list[DocumentSection] = Field(min_length=1, max_length=6)
+
+
+class DraftDocument(_Action):
+    type: Literal["draft_document"]
+    document: DocumentDraft
 
 
 class OpenResearch(_Action):
@@ -183,8 +228,25 @@ class OpenProviderDetails(_Action):
     index: int = Field(-1, ge=-1, le=9)
 
 
+class MinimiseApp(_Action):
+    type: Literal["minimise_app"]
+
+
+class OpenWhatsApp(_Action):
+    type: Literal["open_whatsapp"]
+
+
+class DraftProviderMessage(_Action):
+    type: Literal["draft_provider_message"]
+    draft: str = Field("", max_length=1800)
+
+
 class UndoLast(_Action):
     type: Literal["undo_last"]
+
+
+class CompleteVoiceSetup(_Action):
+    type: Literal["complete_voice_setup"]
 
 
 class Navigate(_Action):
@@ -194,6 +256,10 @@ class Navigate(_Action):
     city: str | None = Field(None, min_length=2, max_length=75)
     meal: Literal["breakfast", "lunch", "snack", "dinner"] | None = None
     diet: Literal["vegetarian", "vegan", "eggs"] | None = None
+
+    reminder_title: str | None = Field(None, min_length=1, max_length=120)
+    reminder_day: date | None = None
+    reminder_time: str | None = Field(None, pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
 
     meal_brief: str | None = Field(None, max_length=420)
     nutrition_goal: Literal["balanced", "cycle", "pregnancy", "protein"] | None = None
@@ -221,7 +287,9 @@ class OpenCycleView(_Action):
     day: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     month: Literal["next", "previous"] | None = None
     draft: CycleDay | None = None
+    remove_symptom: Literal["cramps"] | None = None
     submit: bool = False
+    sample_days: int | None = Field(None, ge=1, le=100)
 
     @field_validator("day")
     @classmethod
@@ -260,10 +328,14 @@ UI_TYPES = (
     ShowBodyMap,
     EditBodyMap,
     OpenDocumentReview,
+    DraftDocument,
     OpenResearch,
     OpenCareSummary,
     FindProviders,
     OpenProviderDetails,
+    DraftProviderMessage,
+    MinimiseApp,
+    OpenWhatsApp,
 )
 SAVING_TYPES = (LogConcern, BookAppointment, SetReminder, LogPeriod, RecordBarrier, RequestCallback, ReferNearer)
 
@@ -283,6 +355,7 @@ Action = Annotated[
     | CancelCard
     | UndoLast
     | Navigate
+    | CompleteVoiceSetup
     | OpenPeriodLog
     | OpenCycleView
     | SetLanguage
@@ -292,10 +365,14 @@ Action = Annotated[
     | ShowBodyMap
     | EditBodyMap
     | OpenDocumentReview
+    | DraftDocument
     | OpenResearch
     | OpenCareSummary
     | FindProviders
-    | OpenProviderDetails,
+    | OpenProviderDetails
+    | DraftProviderMessage
+    | MinimiseApp
+    | OpenWhatsApp,
     Field(discriminator="type"),
 ]
 
@@ -307,7 +384,7 @@ def parse(raw: object) -> list[Action]:
     if not isinstance(items, list):
         return []
     actions: list[Action] = []
-    for item in items[:4]:
+    for item in items[:8]:
         try:
             actions.append(_ADAPTER.validate_python(item))
         except ValidationError:

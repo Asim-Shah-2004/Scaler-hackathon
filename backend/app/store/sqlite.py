@@ -3,7 +3,7 @@ from pathlib import Path
 import aiosqlite
 import orjson
 
-from app.core.clock import iso_now
+from app.core.clock import iso_now, next_revision
 from app.store.base import Doc
 
 SCHEMA = """
@@ -68,7 +68,12 @@ class SqliteStore:
         await self.db.commit()
 
     async def replace_if_current(self, collection: str, previous: Doc, doc: Doc) -> bool:
-        doc = {**doc, "updated_at": iso_now()}
+        doc = {
+            **doc,
+            "updated_at": next_revision(iso_now(), previous.get("updated_at"))
+            if collection == "care_notes"
+            else iso_now(),
+        }
         async with self.db.execute(
             "UPDATE docs SET user_id=?, status=?, updated_at=?, body=? WHERE collection=? AND id=? AND body=?",
             (

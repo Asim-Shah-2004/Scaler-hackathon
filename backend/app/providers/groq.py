@@ -67,11 +67,13 @@ class Groq:
                     async for delta in _deltas(response):
                         started = True
                         yield delta
-                    return
-            except (httpx.TransportError, httpx.TimeoutException):
+                    if started:
+                        return
+                    self._penalize(key, None)
+            except (httpx.TransportError, httpx.TimeoutException) as error:
                 self._penalize(key, None)
                 if started:
-                    return
+                    raise ProviderUnavailable("groq chat stream interrupted") from error
         raise ProviderUnavailable("groq chat exhausted keys")
 
     async def complete(self, payload: dict[str, Any]) -> str:

@@ -39,3 +39,9 @@ def test_actions_survive_trailing_junk_after_the_mark():
     splitter.feed('{"actions":[{"type":"set_reminder","title":"Iron","times":["21:00"]}]}"}###"}')
     splitter.finish()
     assert splitter.actions()["actions"][0]["title"] == "Iron"
+
+
+def test_preserves_reply_when_model_omits_separator():
+    spoken, splitter = feed_all('{"actions":[]}\nHere is the result.')
+    assert spoken == splitter.spoken == "Here is the result."
+    assert splitter.actions() == {"actions": []}

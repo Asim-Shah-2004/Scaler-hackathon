@@ -56,10 +56,12 @@ async def read_photo(
     language: Language,
     *,
     preview: bool = False,
+    question: str = "",
 ) -> Doc:
     url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
     content = [
         {"type": "text", "text": PROMPT.format(language=language.name)},
+        *([{"type": "text", "text": "User question: " + question[:500]}] if question else []),
         {"type": "image_url", "image_url": {"url": url}},
     ]
     payload = {"model": model, "messages": [{"role": "user", "content": content}], "temperature": 0.1}

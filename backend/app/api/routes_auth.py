@@ -1,13 +1,24 @@
-from fastapi import APIRouter, HTTPException
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from typing import Annotated
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.deps import ContainerDep
-from app.api.security import AuthError, issue_session, normalize_phone, verify_firebase
+from app.api.deps import ContainerDep, UserDep
+from app.api.security import AuthError, issue_session, normalize_phone, read_session, verify_firebase
 from app.services import users
 from app.services.container import Container
 from app.voice.languages import LANGUAGES
 
 router = APIRouter(prefix="/v1", tags=["auth"])
+ANDROID_SIGN_INS = "android_sign_ins"
+SIGN_IN_VALUE = r"^[A-Za-z0-9_-]{43}$"
 
 
 class DemoLogin(BaseModel):
@@ -17,6 +28,24 @@ class DemoLogin(BaseModel):
 
 class FirebaseLogin(BaseModel):
     id_token: str = Field(max_length=8000)
+
+
+class AndroidChallenge(BaseModel):
+    challenge: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class AndroidSignIn(FirebaseLogin, AndroidChallenge):
+    pass
+
+
+class AndroidRedeem(BaseModel):
+    code: str = Field(pattern=SIGN_IN_VALUE)
+    verifier: str = Field(pattern=SIGN_IN_VALUE)
+
+
+def _android_cipher(secret: str) -> Fernet:
+    key = hmac.digest(secret.encode(), b"sakhi/phone-handoff/v1", "sha256")
+    return Fernet(base64.urlsafe_b64encode(key))
 
 
 @router.get("/config")
@@ -61,13 +90,77 @@ async def demo_login(body: DemoLogin, c: ContainerDep) -> dict[str, object]:
 
 @router.post("/auth/firebase")
 async def firebase_login(body: FirebaseLogin, c: ContainerDep) -> dict[str, object]:
+    return await _session(c, await _verified_phone(c, body.id_token))
+
+
+@router.post("/auth/android/authorize")
+async def android_authorize(body: AndroidSignIn, c: ContainerDep) -> dict[str, str]:
+    phone = await _verified_phone(c, body.id_token)
+    return await _android_code(c, body.challenge, {"phone": phone})
+
+
+@router.post("/auth/android/authorize-session")
+async def android_authorize_session(
+    body: AndroidChallenge,
+    c: ContainerDep,
+    user: UserDep,
+    authorization: Annotated[str, Header()],
+) -> dict[str, str]:
+    try:
+        claims = read_session(authorization.removeprefix("Bearer ").strip(), c.settings.session_secret)
+        expiry = int(claims["exp"])
+    except (AuthError, KeyError, ValueError, TypeError) as error:
+        raise HTTPException(401, "Sign in required") from error
+    return await _android_code(c, body.challenge, {"user_id": user["id"], "session_expiry": expiry})
+
+
+async def _android_code(c: ContainerDep, challenge: str, proof: dict[str, object]) -> dict[str, str]:
+    code = secrets.token_urlsafe(32)
+    await c.store.put(
+        ANDROID_SIGN_INS,
+        {
+            "id": hashlib.sha256(code.encode()).hexdigest(),
+            "challenge": challenge,
+            "proof": _android_cipher(c.settings.session_secret).encrypt(json.dumps(proof).encode()).decode(),
+            "expires": int(time.time()) + 180,
+        },
+    )
+    return {"code": code}
+
+
+@router.post("/auth/android/redeem")
+async def android_redeem(body: AndroidRedeem, c: ContainerDep) -> dict[str, object]:
+    code_id = hashlib.sha256(body.code.encode()).hexdigest()
+    record = await c.store.get(ANDROID_SIGN_INS, code_id)
+    challenge = hashlib.sha256(body.verifier.encode()).hexdigest()
+    if not record or record["expires"] <= time.time() or not secrets.compare_digest(record["challenge"], challenge):
+        raise HTTPException(401, "Android sign-in expired. Start again in Sakhi.")
+    try:
+        proof = json.loads(_android_cipher(c.settings.session_secret).decrypt(record["proof"].encode(), ttl=180))
+    except InvalidToken as error:
+        raise HTTPException(401, "Android sign-in expired. Start again in Sakhi.") from error
+    if "user_id" in proof:
+        user = await c.store.get("users", proof["user_id"])
+        expiry = proof["session_expiry"]
+        if not user or expiry <= time.time():
+            raise HTTPException(401, "Sign in required")
+        token = issue_session(user["id"], user["role"], c.settings.session_secret, expires=expiry)
+        session = {"token": token, "user": users.public(user)}
+    else:
+        session = await _session(c, proof["phone"])
+    consumed = {"id": code_id, "challenge": "", "expires": 0}
+    if not await c.store.replace_if_current(ANDROID_SIGN_INS, record, consumed):
+        raise HTTPException(401, "Android sign-in expired. Start again in Sakhi.")
+    return session
+
+
+async def _verified_phone(c: Container, token: str) -> str:
     if not c.settings.firebase_enabled:
         raise HTTPException(503, "Phone OTP key not set")
     try:
-        phone = await verify_firebase(body.id_token, c.settings.firebase_project_id)
+        return await verify_firebase(token, c.settings.firebase_project_id)
     except AuthError as error:
         raise HTTPException(401, str(error)) from error
-    return await _session(c, phone)
 
 
 def _phone(raw: str) -> str:

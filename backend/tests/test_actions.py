@@ -17,4 +17,4 @@ def test_parses_valid_actions_and_skips_invalid():
 
 def test_caps_number_of_actions():
     many = [{"type": "show_info", "title": str(i)} for i in range(10)]
-    assert len(actions.parse(many)) == 4
+    assert len(actions.parse(many)) == 8

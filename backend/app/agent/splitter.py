@@ -12,6 +12,7 @@ class ReplySplitter:
         self._split: int | None = None
         self._speech_only = False
         self._actions_ready = False
+        self._recovered_spoken = ""
 
     def feed(self, delta: str) -> str:
         self.text += delta
@@ -26,7 +27,18 @@ class ReplySplitter:
     def finish(self) -> str:
         if self._split is None and not self._speech_only:
             self._speech_only = not self.text.lstrip().startswith(("{", "`"))
-        return self._take(len(self.text)) if self._split is not None or self._speech_only else ""
+            if not self._speech_only:
+                start = self.text.find("{")
+                if start >= 0:
+                    try:
+                        record, end = json.JSONDecoder().raw_decode(self.text[start:])
+                    except ValueError:
+                        return ""
+                    tail = self.text[start + end :].strip().lstrip("`#").strip()
+                    embedded = record.get("reply") if isinstance(record, dict) else None
+                    self._recovered_spoken = tail or (embedded if isinstance(embedded, str) else "")
+                    return self._recovered_spoken
+        return self._take(len(self.text)) if self._split is not None or self._speech_only else self._recovered_spoken
 
     def actions_pending(self) -> bool:
         if self._split is None or self._actions_ready:
@@ -38,7 +50,7 @@ class ReplySplitter:
     def spoken(self) -> str:
         if self._speech_only:
             return self.text.strip().strip("#`").strip()
-        return self.text[self._split + len(MARK) :].strip() if self._split is not None else ""
+        return self.text[self._split + len(MARK) :].strip() if self._split is not None else self._recovered_spoken
 
     def actions(self) -> object:
         head = self.text[: self._split] if self._split is not None else ("" if self._speech_only else self.text)

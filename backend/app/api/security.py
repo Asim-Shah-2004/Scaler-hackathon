@@ -27,8 +27,9 @@ def normalize_phone(raw: str) -> str:
     return digits
 
 
-def issue_session(user_id: str, role: str, secret: str) -> str:
-    payload = {"sub": user_id, "role": role, "exp": int(time.time()) + SESSION_DAYS * 86400}
+def issue_session(user_id: str, role: str, secret: str, *, expires: int | None = None) -> str:
+    deadline = int(time.time()) + SESSION_DAYS * 86400
+    payload = {"sub": user_id, "role": role, "exp": min(deadline, expires) if expires is not None else deadline}
     return jwt.encode(payload, secret, algorithm="HS256")
 
 

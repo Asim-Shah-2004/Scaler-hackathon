@@ -49,13 +49,13 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     app = FastAPI(title="CARE RELAY", version="1.0.0", default_response_class=ORJSONResponse, lifespan=lifespan)
     app.state.container = state
-    if settings.cors_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+    origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://localhost", *origins],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     for module in (
         routes_auth,
         routes_me,

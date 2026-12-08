@@ -93,17 +93,20 @@ def reminder(user: Doc, action: act.SetReminder) -> Doc:
 
 def period(user: Doc, action: act.LogPeriod) -> Doc:
     start = _safe_date(action.start_date)
+    end = _safe_date(action.end_date) if action.end_date else None
+    end = end if end and end >= start else None
     return _card(
         user,
         "period",
         "Log period",
         [
             ("started", start),
+            ("ended", end),
             ("flow", action.flow),
             ("pain", None if action.pain is None else f"{action.pain}/10"),
             ("notes", action.notes),
         ],
-        {**action.model_dump(), "start_date": start},
+        {**action.model_dump(), "start_date": start, "end_date": end},
     )
 
 

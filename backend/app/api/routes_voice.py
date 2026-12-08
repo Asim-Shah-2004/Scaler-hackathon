@@ -1,14 +1,15 @@
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 import orjson
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.agent import prompt
-from app.agent.actions import AnatomyModel, BodyRegion, CyclePanel, LessonTopic, WorkspacePanel
+from app.agent.actions import AnatomyModel, BodyRegion, CyclePanel, DocumentDraft, LessonTopic, WorkspacePanel
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, VoiceUserDep
 from app.providers.errors import ProviderUnavailable
@@ -25,6 +26,14 @@ MAX_IMAGE = 3 * 1024 * 1024
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=600)
     language: str = "en-IN"
+
+
+class ProviderSearchContext(BaseModel):
+    directory: Literal["doctor", "clinic"]
+    state: Literal["searching", "ready", "error"]
+    city: str = Field("", max_length=75)
+    count: int = Field(0, ge=0, le=20)
+    names: list[Annotated[str, Field(max_length=140)]] = Field(default_factory=list, max_length=5)
 
 
 @router.post("/turn")
@@ -44,15 +53,30 @@ async def turn(
     cycle_day: Annotated[date | None, Form()] = None,
     cycle_editing: Annotated[bool, Form()] = False,
     touring: Annotated[bool, Form()] = False,
+    tour_step: Annotated[int | None, Form(ge=1, le=30)] = None,
+    tour_total: Annotated[int | None, Form(ge=1, le=30)] = None,
+    tour_feature: Annotated[str | None, Form(max_length=40, pattern=r"^feature-[a-z]+$")] = None,
+    voice_setup: Annotated[bool, Form()] = False,
+    provider_search: Annotated[str | None, Form(max_length=1800)] = None,
     audio: Annotated[UploadFile | None, File()] = None,
+    document_draft: Annotated[str | None, Form(max_length=48000)] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
     if payload is not None and len(payload) > MAX_AUDIO:
         raise HTTPException(413, "Recording too long")
     if payload is None and not (text and text.strip()):
         raise HTTPException(422, "Send audio or text")
+    search = None
+    if provider_search:
+        with suppress(ValidationError):
+            search = ProviderSearchContext.model_validate_json(provider_search).model_dump()
+    draft = None
+    if document_draft:
+        with suppress(ValidationError):
+            draft = DocumentDraft.model_validate_json(document_draft)
     data = TurnInput(
         user=user,
+        document_draft=draft,
         language=resolve(language or user.get("language")).code,
         text=text if payload is None else None,
         audio=payload,
@@ -68,6 +92,11 @@ async def turn(
         cycle_day=cycle_day.isoformat() if cycle_day else None,
         cycle_editing=cycle_editing,
         touring=touring,
+        tour_step=tour_step,
+        tour_total=tour_total,
+        tour_feature=tour_feature,
+        voice_setup=voice_setup and screen == "voice",
+        provider_search=search,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),
@@ -93,19 +122,28 @@ async def photo(
     image: Annotated[UploadFile, File()],
     language: Annotated[str, Form()] = "",
     preview: Annotated[bool, Form()] = False,
+    question: Annotated[str, Form(max_length=500)] = "",
 ) -> dict:
     data = await image.read(MAX_IMAGE + 1)
     if len(data) > MAX_IMAGE:
         raise HTTPException(413, "Photo too large")
     mime = (image.content_type or "image/jpeg").split(";")[0]
-    if not mime.startswith("image/"):
-        raise HTTPException(415, "Send a photo")
+    if not data:
+        raise HTTPException(422, "Choose a non-empty photo")
+    headers = {
+        "image/jpeg": b"\xff\xd8\xff",
+        "image/png": b"\x89PNG\r\n\x1a\n",
+        "image/gif": b"GIF8",
+    }
+    webp = mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP"
+    if not webp and (mime not in headers or not data.startswith(headers[mime])):
+        raise HTTPException(415, "Choose a JPEG, PNG, GIF, or WebP photo")
     if not c.groq.configured:
         raise HTTPException(503, "AI key not set (GROQ_API_KEYS)")
     lang = resolve(language or user.get("language"))
     try:
         return await vision.read_photo(
-            c.groq, c.settings.vision_model, c.store, user, data, mime, lang, preview=preview
+            c.groq, c.settings.vision_model, c.store, user, data, mime, lang, preview=preview, question=question
         )
     except ProviderUnavailable as error:
         raise HTTPException(503, "Could not read the photo, please retry") from error

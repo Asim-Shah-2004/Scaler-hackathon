@@ -24,7 +24,11 @@ async def handle(store: DocumentStore, user: Doc, action: act.Action) -> tuple[D
     if isinstance(action, act.CancelCard):
         return await dismiss(store, user, action.card_id), user
     if isinstance(action, act.UpdateProfile):
-        updated = await users.update(store, user, action.model_dump(exclude={"type"}))
+        patch = action.model_dump(exclude={"type"}, exclude_none=True)
+        if action.profile_preferences:
+            prior = user.get("profile_preferences") or []
+            patch["profile_preferences"] = list(dict.fromkeys([*action.profile_preferences, *prior]))[:10]
+        updated = await users.update(store, user, patch)
         return await store.put("cards", proposals.profile(user, action)), updated
     if isinstance(action, act.Emergency):
         return await raise_emergency(store, user, action.reason, action.helplines), user

@@ -1,4 +1,8 @@
+from base64 import b64decode
+
 import orjson
+
+PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=")
 
 READ = orjson.dumps(
     {
@@ -16,7 +20,7 @@ READ = orjson.dumps(
 def test_prescription_photo_gives_summary_and_reminder_offer(api):
     api.c.groq.replies.append(READ)
     headers = api.login()
-    files = {"image": ("rx.jpg", b"\xff\xd8fakejpeg", "image/jpeg")}
+    files = {"image": ("rx.png", PNG, "image/png")}
     body = api.client.post("/v1/voice/photo", files=files, data={"language": "en-IN"}, headers=headers).json()
     assert body["kind"] == "prescription" and body["text"].startswith("Iron")
     kinds = [(card["type"], card["status"]) for card in body["cards"]]
@@ -35,7 +39,7 @@ def test_document_preview_does_not_populate_history_or_create_reminders(api):
     headers = api.login()
     result = api.client.post(
         "/v1/voice/photo",
-        files={"image": ("rx.jpg", b"\xff\xd8fakejpeg", "image/jpeg")},
+        files={"image": ("rx.png", PNG, "image/png")},
         data={"preview": True},
         headers=headers,
     )
