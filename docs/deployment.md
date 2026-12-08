@@ -35,7 +35,7 @@ Image build and deploy:
 3. `cd android && JAVA_HOME=<jdk21> ./gradlew assembleRelease`
 4. Output: `web/android/app/build/outputs/apk/release/app-release.apk`.
 
-The APK bundles the app UI. Microphone and notification permissions are requested on first use. `CAP_SERVER_URL` is a hosted WebView override for development.
+The APK loads the hosted app at `/app/`, so web deploys reach installed apps on the next launch. A bundled copy opens only when the hosted app cannot load. Microphone and notification permissions are requested on first use. `CAP_SERVER_URL` overrides the hosted URL for development.
 
 Android 1.8.0 supports a square picture-in-picture preview on compatible devices while voice is active. The preview shows only voice status and the Sakhi orb. Closing the window ends the voice session.
 
@@ -64,6 +64,6 @@ Provider maps use a separate Google Maps JavaScript browser key in `GOOGLE_MAPS_
 ## Android offline build
 
 - `npm run cap:sync` from the web directory builds the app with a local asset root and copies it into Android. `CAP_SERVER_URL` can target a hosted WebView for development. `VITE_API_URL` selects the backend for a native build.
-- The bundled Android app uses the `https://localhost` WebView origin. The API must have the corresponding CORS allowlist entry and the `/v1/offline` endpoints before distributing the APK. Backend updates continue to update the hosted web app. Bundled Android UI updates require a new APK.
+- The bundled Android app uses the `https://localhost` WebView origin. The API must have the corresponding CORS allowlist entry and the `/v1/offline` endpoints before distributing the APK. Only native Android changes require a new APK.
 - Android WorkManager downloads the selected voice pack and Qwen3.5-0.8B Q4 for llama.cpp on unmetered networks. Laya downloads on devices with WebGPU FP16 support.
 - Android WorkManager sends queued changes on reconnect, including while the app is backgrounded. Profile shows pending edits and changes held for review.
