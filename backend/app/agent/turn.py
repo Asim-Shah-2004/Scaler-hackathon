@@ -6,6 +6,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import date
+from difflib import SequenceMatcher
 from typing import Literal
 
 import orjson
@@ -49,6 +50,18 @@ HELPLINE = re.compile(r"\b(?:108|112|181|14416)\b")
 
 def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+
+
+def _repeated(sentence: str, before: set[str]) -> bool:
+    plain = _plain(sentence)
+    return any(plain == old or SequenceMatcher(None, plain, old).ratio() > 0.82 for old in before)
+
+
+CLOSER = re.compile(
+    r"\b(?:let me know (?:if|what|whenever|when|how)|anything else (?:i can|you(?:'d|’d| would)|for you)|"
+    r"i(?:'m|’m| am) here (?:whenever|if|for you)|just let me know|feel free to)\b",
+    re.I,
+)
 
 
 SCREEN_LINES = {
@@ -130,6 +143,9 @@ class Turn:
         self.held: list[act.Action] = []
         self.said_before: set[str] = set()
         self.acted = False
+        self.heard = ""
+        self.closed_before = False
+        self.vocative: re.Pattern[str] | None = None
         self.emergency_answered = False
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
@@ -150,6 +166,7 @@ class Turn:
 
     async def _run(self) -> AsyncIterator[Event]:
         text = await self._transcript()
+        self.heard = text or ""
         if text is None:
             yield {"type": "error", "code": "stt_failed", "message": "Could not hear clearly. Please speak again."}
             return
@@ -424,8 +441,10 @@ class Turn:
                 ):
                     yield event
                 return
-            if commands.SYMPTOM.search(text) and not (
-                visible_screen == "workspace" and self.data.workspace_panel == "body"
+            if (
+                commands.SYMPTOM.search(text)
+                and not (visible_screen == "workspace" and self.data.workspace_panel == "body")
+                and not await self._said_earlier(text)
             ):
                 region = next(
                     (
@@ -640,6 +659,10 @@ class Turn:
         async for event in self._drain():
             yield event
 
+    async def _said_earlier(self, text: str) -> bool:
+        plain = _plain(text)
+        return any(_plain(m["text"]) == plain for m in (await self._history())[-12:] if m["role"] == "user")
+
     async def _history(self) -> list[Doc]:
         messages = await conversation.messages(self.c.store, self.user["id"], limit=120)
         return [message for message in messages if message["id"] != self.message_id]
@@ -658,6 +681,15 @@ class Turn:
         earlier = [m["text"] for m in history if m["role"] == "assistant"][-3:]
         self.said_before = {_plain(part) for said in earlier for part in re.split(r"(?<=[.!?।])\s+", said)}
         self.emergency_answered = any(HELPLINE.search(said) for said in earlier[-2:])
+        if re.search(r"\b(?:repeat|again|once more|didn'?t (?:hear|get|understand))\b|फिर से|दोबारा", text, re.I):
+            self.said_before = set()
+        self.closed_before = any(CLOSER.search(said) for said in earlier[-2:])
+        name = str(self.user.get("name") or "").strip()
+        self.vocative = (
+            re.compile(rf",?\s*\b{re.escape(name)}\b\s*([,.!?])?", re.I)
+            if name and earlier and name.lower() in earlier[-1].lower()
+            else None
+        )
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
         remembered = await self.memory_task
         if not self.data.external_chat and (self.screen == "cycle" or self.underlying_screen == "cycle"):
@@ -921,8 +953,17 @@ class Turn:
                 continue
             if not (self.acted or self.saved_now) and SAVE_CLAIM.search(sentence):
                 continue
-            if len(sentence.split()) > 4 and _plain(sentence) in self.said_before:
+            if len(sentence.split()) > 4 and _repeated(sentence, self.said_before):
                 continue
+            if self.closed_before and CLOSER.search(sentence) and self.audio_tasks:
+                continue
+            if self.vocative:
+                sentence = self.vocative.sub(
+                    lambda m: "" if m.start() == 0 else (m.group(1) or ""), sentence, count=1
+                ).strip(" ,")
+                sentence = sentence[:1].upper() + sentence[1:]
+                if not any(ch.isalnum() for ch in sentence):
+                    continue
             index = len(self.audio_tasks)
             self.audio_tasks.append(asyncio.create_task(self._voice(sentence)))
             yield {"type": "text", "index": index, "text": sentence}
@@ -984,6 +1025,8 @@ class Turn:
 
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
         if not self.compound and any(done["type"] == action.type for done in self.ui_done):
+            return
+        if isinstance(action, act.EndConversation) and not commands.END.search(self.heard):
             return
         if isinstance(action, act.Navigate) and action.tour == "start" and action.screen != "chat":
             action = action.model_copy(update={"screen": "chat"})
