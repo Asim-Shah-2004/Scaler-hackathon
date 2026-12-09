@@ -29,7 +29,8 @@ export function Chat({ seed, tour, tourId, onFeature }: {
   const started = useRef(false)
   const [showHub, setShowHub] = useState(true)
   useEffect(() => {
-    const fresh = () => { session.convo.clearItems(); setTourIndex(null); session.setDocumentDraft(undefined); setShowHub(true) }
+    const fresh = () => { window.sessionStorage.removeItem('cr.newChat'); session.convo.clearItems(); setTourIndex(null); session.setDocumentDraft(undefined); setShowHub(true) }
+    if (window.sessionStorage.getItem('cr.newChat')) fresh()
     window.addEventListener('sakhi-new-chat', fresh)
     return () => window.removeEventListener('sakhi-new-chat', fresh)
   })
