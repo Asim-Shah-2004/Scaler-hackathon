@@ -38,6 +38,31 @@ class Settings(BaseSettings):
     whatsapp_number: str = ""
     whatsapp_webhook_url: str = ""
     twilio_auth_token: str = ""
+    vapi_enabled: bool = False
+    vapi_api_key: str = ""
+    vapi_public_key: str = ""
+    vapi_org_id: str = ""
+    vapi_web_origins: str = ""
+    vapi_guest_only: bool = False
+    vapi_assistant_id: str = ""
+    vapi_phone_number: str = ""
+    vapi_server_secret: str = ""
+
+    @property
+    def vapi_can_sign(self) -> bool:
+        return bool(self.vapi_api_key and self.vapi_org_id and self.vapi_origins)
+
+    @property
+    def vapi_origins(self) -> list[str]:
+        return [origin.strip().rstrip("/") for origin in self.vapi_web_origins.split(",") if origin.strip()]
+
+    @property
+    def vapi_ready(self) -> bool:
+        return (
+            self.vapi_enabled
+            and bool(self.vapi_assistant_id and (self.vapi_public_key or self.vapi_can_sign))
+            and len(self.vapi_server_secret.encode()) >= 32
+        )
 
     @property
     def groq_keys(self) -> list[str]:

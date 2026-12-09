@@ -64,6 +64,16 @@ async def config(c: ContainerDep) -> dict[str, object]:
     return {
         **({"maps_browser_key": s.google_maps_browser_key} if s.google_maps_browser_key else {}),
         "firebase": firebase,
+        **(
+            {
+                "vapi_enabled": True,
+                **({"vapi_public_key": s.vapi_public_key} if s.vapi_public_key and not s.vapi_can_sign else {}),
+                "vapi_assistant_id": s.vapi_assistant_id,
+                "vapi_phone_number": s.vapi_phone_number or None,
+            }
+            if s.vapi_ready
+            else {}
+        ),
         "demo_login": s.demo_login,
         "demo_phones": sorted(s.demo_numbers),
         "voice": {

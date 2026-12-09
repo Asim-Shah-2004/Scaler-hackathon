@@ -17,6 +17,7 @@ from app.api import (
     routes_me,
     routes_nutrition,
     routes_realtime,
+    routes_vapi,
     routes_voice,
     routes_whatsapp,
 )
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         routes_nutrition,
         routes_voice,
         routes_realtime,
+        routes_vapi,
         routes_coordinator,
         routes_asha,
         routes_app,
