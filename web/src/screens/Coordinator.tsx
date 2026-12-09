@@ -77,7 +77,7 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
               .join(' · ')}
           </div>
         </div>
-        {patient && (
+        {patient?.profile.phone_full && (
           <a className="btn sm" href={`tel:${patient.profile.phone_full}`} style={{ textDecoration: 'none' }}>
             <Phone size={15} /> {t.call}
           </a>
@@ -207,7 +207,7 @@ export function Coordinator() {
           <button key={task.id} className="card tap row" onClick={() => setSelected(task)}>
             <span style={{ width: 10, height: 10, borderRadius: 5, background: PRIORITY[task.priority], flex: 'none' }} />
             <div className="grow">
-              <div className="strong ellipsis">{taskTitle(t, task.title)}</div>
+              <div className="strong clamp-2">{taskTitle(t, task.title)}</div>
               <div className="tiny ellipsis">
                 {[patientName(task), task.patient.city, taskKind(t, task.kind), ago(task.created_at, language)].filter(Boolean).join(' · ')}
               </div>
