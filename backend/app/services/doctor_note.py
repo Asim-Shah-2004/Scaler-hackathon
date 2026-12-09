@@ -4,7 +4,7 @@ from typing import Any
 
 import orjson
 
-from app.agent import prompt
+from app.agent import commands, prompt
 from app.core.clock import iso_now
 from app.providers.groq import Groq
 from app.services import home
@@ -15,6 +15,9 @@ FIELDS = ("chief_complaint", "history", "red_flags", "medications", "cycle", "re
 
 WRITE = """You are a clinical scribe in India. Turn this woman's own words and app records into a short note
 for her doctor, in clear clinical English. Use only facts present below; never add diagnoses or numbers.
+Leave out anything not stated: no "not specified", "none mentioned" or guessed patterns.
+red_flags: warning signs a doctor would flag from her stated facts (for example pain or bleeding in pregnancy).
+questions: only questions she asked about her body or symptoms (never about schemes, money or the app), else empty.
 Return JSON only with these keys:
 "chief_complaint": one line,
 "history": up to 6 short lines (onset, duration, severity, pattern, what helped),
@@ -30,9 +33,15 @@ Records:
 """
 
 
+UNKNOWN = re.compile(
+    r"not (?:specified|mentioned|reported|stated)|no details|none (?:mentioned|reported)|unknown", re.I
+)
+
+
 def _lines(value: Any, limit: int) -> list[str]:
     items = value if isinstance(value, list) else [value] if value else []
-    return [str(item).strip()[:160] for item in items if str(item).strip()][:limit]
+    kept = [str(item).strip()[:160] for item in items if str(item).strip()]
+    return [line for line in kept if not UNKNOWN.search(line)][:limit]
 
 
 def _parse(raw: str) -> Doc:
@@ -62,7 +71,11 @@ async def _records(store: DocumentStore, user: Doc) -> Doc:
         store.find("body_marks", user_id=uid, limit=10),
         store.find("messages", user_id=uid, limit=80),
     )
-    said = [m["text"][:300] for m in sorted(messages, key=lambda m: m.get("ts", 0)) if m.get("role") == "user"]
+    said = [
+        m["text"][:300]
+        for m in sorted(messages, key=lambda m: m.get("ts", 0))
+        if m.get("role") == "user" and not commands.detect(m["text"]) and not commands.SEND_WHATSAPP.search(m["text"])
+    ]
     return {
         "profile": {k: user.get(k) for k in ("age", "city", "pregnant", "due_date")},
         "saved_cards": [{"type": c["type"], "lines": c.get("lines")} for c in cards if c.get("status") == "confirmed"],
