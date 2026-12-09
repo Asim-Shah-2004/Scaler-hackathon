@@ -653,3 +653,11 @@
 .preg-week footer { display: flex; gap: 8px; }
 .preg-week footer button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 12px; border: 1px solid #d6dfcd; background: #F7F6F2; color: #365333; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .preg-danger { color: #9b2c2c; }
+
+.body-focus { bottom: 9.5rem; max-height: 42%; overflow-y: auto; border-radius: 1.25rem; padding: 0.85rem 1rem; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: grid; gap: 0.45rem; }
+.body-focus p { margin: 0; line-height: 1.45; }
+.body-organs { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.body-organs button { flex: none; }
+.body-focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem; }
+.body-focus-actions > * { min-height: 2.6rem; justify-content: center; font-size: 0.78rem; white-space: nowrap; padding-inline: 0.5rem; }
+.preg-week { right: 4rem; border-radius: 1.25rem; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
