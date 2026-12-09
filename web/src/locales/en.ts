@@ -116,6 +116,7 @@ export const en = {
   benefitsSource: 'Official source',
   benefitsDisclaimer: 'Amounts change. Confirm with your ASHA worker, anganwadi or health centre before applying.',
   benefitsHint: 'You may get {amount} in government support',
+  benefitsHintCount: '{n} government benefits may be for you',
   benefitsProfileHint: 'Schemes you may qualify for',
   sendToWhatsapp: 'Send to my WhatsApp',
   sentToWhatsapp: 'Sent to your WhatsApp.',

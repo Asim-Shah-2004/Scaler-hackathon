@@ -80,7 +80,8 @@ export function DayAheadButton() {
 export function Home() {
   const { t, home, profile, open, go, refresh, toast, toggleDiscreet, language } = useApp()
   const [benefitTotal, setBenefitTotal] = useState(0)
-  useEffect(() => { if (profile?.gender !== 'male' && !profile?.discreet) api.benefits().then(found => setBenefitTotal(found.total_inr)).catch(() => undefined) }, [profile?.gender, profile?.discreet, profile?.pregnant, profile?.city])
+  const [benefitCount, setBenefitCount] = useState(0)
+  useEffect(() => { if (profile?.gender !== 'male' && !profile?.discreet) api.benefits().then(found => { setBenefitTotal(found.total_inr); setBenefitCount(found.eligible.length + found.possible.length) }).catch(() => undefined) }, [profile?.gender, profile?.discreet, profile?.pregnant, profile?.city])
   const { active } = useVoiceSession()
   const [reviewing, setReviewing] = useState(false)
   const firstName = profile?.name?.split(' ')[0]
@@ -128,8 +129,8 @@ export function Home() {
       {pending.length > 0 && <button className="home-next" data-tour="prepared" type="button" onClick={() => setReviewing(true)}>
         <span>{t.nextStepReview}</span><span>{fmt(t.waitingCount, { n: pending.length })}</span><ArrowRight size={17} />
       </button>}
-      {benefitTotal > 0 && <button className="home-next" type="button" onClick={() => go('benefits')}>
-        <span>{fmt(t.benefitsHint, { amount: new Intl.NumberFormat(language, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(benefitTotal) })}</span><ArrowRight size={17} />
+      {(benefitTotal > 0 || benefitCount > 0) && <button className="home-next" type="button" onClick={() => go('benefits')}>
+        <span>{benefitTotal > 0 ? fmt(t.benefitsHint, { amount: new Intl.NumberFormat(language, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(benefitTotal) }) : fmt(t.benefitsHintCount, { n: String(benefitCount) })}</span><ArrowRight size={17} />
       </button>}
       <div className="home-grid home-choices-grid">
         <div className="stack">

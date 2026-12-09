@@ -114,6 +114,7 @@
   "benefitsSource": "অফিসিয়াল সূত্র",
   "benefitsDisclaimer": "টাকার পরিমাণ বদলাতে পারে। আবেদন করার আগে তোমার আষা কর্মী, আঙ্গনবাড়ি বা স্বাস্থ্য কেন্দ্রে নিশ্চিত করে নাও।",
   "benefitsHint": "তুমি {amount} সরকারি সহায়তা পেতে পারো",
+  "benefitsHintCount": "{n} সরকারী সুবিধা আপনার জন্য থাকতে পারে",
   "benefitsProfileHint": "যে স্কিমগুলোর জন্য তুমি যোগ্য হতে পারো",
   "sendToWhatsapp": "আমার WhatsApp‑এ পাঠাও",
   "sentToWhatsapp": "তোমার WhatsApp‑এ পাঠানো হয়েছে।",

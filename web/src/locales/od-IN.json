@@ -114,6 +114,7 @@
   "benefitsSource": "ଆଧିକାରିକ ଉତ୍ସ",
   "benefitsDisclaimer": "ରାଶି ବଦଳିପାରେ। ଆବେଦନ ପୂର୍ବରୁ ତୁମ ASHA କର୍ମୀ, ଆଙ୍ଗନବାଡି କିମ୍ବା ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ର ସହିତ ନିଶ୍ଚିତ କର।",
   "benefitsHint": "ତୁମେ {amount} ସରକାରୀ ସହାୟତା ପାଇପାରିବ",
+  "benefitsHintCount": "{n} ସରକାରୀ ଲାଭ ଆପଣଙ୍କ ପାଇଁ ହୋଇପାରେ",
   "benefitsProfileHint": "ତୁମେ ଯୋଗ୍ୟ ହୋଇପାରିବା ଯୋଜନା",
   "sendToWhatsapp": "ମୋ WhatsApp କୁ ପଠାଅ",
   "sentToWhatsapp": "ତୁମର WhatsApp କୁ ପଠାଗଲା।",

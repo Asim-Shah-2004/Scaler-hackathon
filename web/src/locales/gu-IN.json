@@ -114,6 +114,7 @@
   "benefitsSource": "અધિકારીક સ્ત્રોત",
   "benefitsDisclaimer": "રકમો બદલાઈ શકે છે. અરજી કરતા પહેલા તમારી ASHA, અંગનવાડી કે આરોગ્ય કેન્દ્ર સાથે પુષ્ટિ કરો.",
   "benefitsHint": "તમે {amount} સરકારી સહાય મેળવી શકો છો",
+  "benefitsHintCount": "{n} સરકારનાં લાભો તમારા માટે હોઈ શકે છે",
   "benefitsProfileHint": "યોજનાઓ જે તમે લાયક છો",
   "sendToWhatsapp": "મારા WhatsApp પર મોકલો",
   "sentToWhatsapp": "તમારા WhatsApp પર મોકલાઈ ગયું.",
