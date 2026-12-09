@@ -4,7 +4,7 @@ from app.core.clock import iso_now, today
 from app.core.ids import new_id
 from app.domain import body_regions
 from app.domain.facilities import SPECIALTIES
-from app.services import tasks, timeline
+from app.services import clinic_call, tasks, timeline
 from app.store import Doc, DocumentStore
 
 SEVERITY_PRIORITY = {5: "high", 4: "high", 3: "medium"}
@@ -46,6 +46,27 @@ async def _appointment(store: DocumentStore, user: Doc, card: Doc) -> dict[str, 
     facility = data.get("facility") or {}
     if not data.get("slot") or not facility:
         return {"error": "no_slot"}
+    if data.get("mode", "in_person") == "in_person" and clinic_call.available(user):
+        visit = {
+            "id": f"apt_{card['id']}",
+            "user_id": user["id"],
+            "status": "pending_clinic",
+            "clinic_status": "calling",
+            "clinic_started_at": iso_now(),
+            "slot": data["slot"],
+            "preferred_slot": data["slot"],
+            "facility_id": facility.get("id"),
+            "facility_name": "Demo clinic",
+            "specialty": data["specialty"],
+            "mode": "in_person",
+            "reason": data.get("reason"),
+            "female_doctor": data.get("female_doctor"),
+        }
+        await store.create_if_missing("appointments", visit)
+        stored = await store.get("appointments", visit["id"])
+        if stored and not stored.get("clinic_booking_id"):
+            await clinic_call.queue(store, user, stored)
+        return {"appointment_id": visit["id"], "clinic_request": True, "reminder_id": f"rem_{visit['id']}"}
     booked = await store.find("appointments", user_id=user["id"], status="booked", limit=50)
     same = next((a for a in booked if a["slot"] == data["slot"] and a["facility_id"] == facility.get("id")), None)
     if same:

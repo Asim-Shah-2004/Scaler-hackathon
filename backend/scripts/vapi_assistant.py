@@ -82,9 +82,70 @@ def assistant(credential_id: str, *, guest_only: bool = False) -> dict:
     }
 
 
+def booking_assistant(credential_id: str) -> dict:
+    config = assistant(credential_id)
+    config.update(
+        {
+            "name": "Sakhi Clinic Booking",
+            "firstMessage": (
+                "Hi, I'm Sakhi, a personal assistant from Care Relay. Could I arrange a visit with your clinic?"
+            ),
+            "maxDurationSeconds": 240,
+            "voicemailDetection": {"provider": "vapi"},
+            "voicemailMessage": "Hello, this is Sakhi from CARE RELAY. Thank you. We will follow up another time.",
+        }
+    )
+    prompt = """You are Sakhi, a personal assistant arranging a clinic visit. Speak naturally and professionally.
+Speak English by default. Switch to Hindi if the clinic speaks Hindi. Share details only after they agree to talk.
+Lead with the visit and time. Never introduce the call as being for a patient named someone or read a profile aloud.
+Only if the clinic needs a name to reserve the slot, give {{patient_first_name}} as the appointment name.
+Give age {{age}}, pregnancy week {{pregnancy_week}} or concern {{concern}} only if necessary for scheduling.
+Never reveal the internal reference, contact numbers, notes or private history.
+Specialty: {{specialty}}. Visit: {{visit_mode}}. Preferred India time: {{preferred_window}}.
+Preferred language: {{language}}. Female doctor preference: {{female_doctor}}. Internal reference: {{booking_id}}.
+Ask for the earliest slot in the requested window. If unavailable, get the next opening and use decline_booking.
+Ask the clinic to reserve the opening. Availability alone is insufficient. Read back the exact date and time in IST.
+Wait for explicit confirmation that the clinic reserved it, then use confirm_booking with that date and time.
+Repeat the date and time returned by the tool. Say it is booked only when the tool confirms that it saved the slot.
+Use request_callback if the clinic asks to talk later. Never give medical advice. Use the generic voicemail message."""
+    config["model"]["messages"] = [{"role": "system", "content": prompt}]
+    tools = {
+        "confirm_booking": (
+            "Save the exact slot after the clinic's explicit confirmation.",
+            {"date": STRING, "time": STRING},
+        ),
+        "decline_booking": ("Record a decline or proposed alternative.", {"reason": STRING, "next_available": STRING}),
+        "request_callback": ("Report a callback request without placing a new call.", {"when": STRING}),
+    }
+    config["model"]["tools"] = [
+        {
+            "type": "function",
+            "server": config["server"],
+            "messages": [{"type": "request-start", "content": ""}],
+            "function": {
+                "name": name,
+                "description": description,
+                "parameters": {
+                    "type": "object",
+                    "properties": {"booking_id": STRING, **fields},
+                    "required": ["booking_id", *[key for key in fields if key != "next_available"]],
+                },
+            },
+        }
+        for name, (description, fields) in tools.items()
+    ]
+    return config
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--credential-id", required=True)
     parser.add_argument("--guest-only", action="store_true")
+    parser.add_argument("--clinic-booking", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(assistant(args.credential_id, guest_only=args.guest_only), ensure_ascii=False, indent=2))
+    config = (
+        booking_assistant(args.credential_id)
+        if args.clinic_booking
+        else assistant(args.credential_id, guest_only=args.guest_only)
+    )
+    print(json.dumps(config, ensure_ascii=False, indent=2))

@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     vapi_assistant_id: str = ""
     vapi_phone_number: str = ""
     vapi_server_secret: str = ""
+    vapi_outbound_number_id: str = ""
+    vapi_booking_assistant_id: str = ""
+    demo_clinic_phone: str = ""
+    vapi_patient_callback: bool = False
 
     @property
     def vapi_can_sign(self) -> bool:

@@ -19,7 +19,7 @@ from app.api.deps import ContainerDep, UserDep
 from app.core.clock import today
 from app.core.ratelimit import TokenBucket
 from app.domain import safety
-from app.services import benefits, cards, home, memory
+from app.services import benefits, cards, clinic_call, home, memory
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -271,6 +271,7 @@ async def webhook(request: Request, c: ContainerDep, x_vapi_secret: Annotated[st
     if kind not in ("assistant-request", "tool-calls", "end-of-call-report"):
         return Response()
     call = _doc(message.get("call"))
+    booking = await clinic_call.identify(c.store, call, c.settings)
     user = await _caller(c, call)
     if kind == "assistant-request":
         if not c.settings.vapi_assistant_id:
@@ -293,6 +294,8 @@ async def webhook(request: Request, c: ContainerDep, x_vapi_secret: Annotated[st
             },
         }
     if kind == "end-of-call-report":
+        if booking and booking["status"] == "calling":
+            await clinic_call.finish(c.store, booking, "no_answer", "The clinic did not confirm during the call.")
         if user:
             await c.store.create_if_missing(
                 "events",
@@ -324,6 +327,13 @@ async def webhook(request: Request, c: ContainerDep, x_vapi_secret: Annotated[st
             except ValueError:
                 args = {}
         call_id = str(call.get("id", ""))[:150]
-        result = await _tool(c, user, call_id, name, _doc(args), utterance)
+        if booking:
+            result = (
+                await clinic_call.tool(c.store, booking, name, _doc(args), utterance)
+                if name in clinic_call.BOOKING_TOOLS
+                else "This tool is unavailable on clinic calls."
+            )
+        else:
+            result = await _tool(c, user, call_id, name, _doc(args), utterance)
         results.append({"toolCallId": tool_id, "result": result})
     return {"results": results}

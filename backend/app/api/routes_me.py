@@ -20,7 +20,7 @@ from app.core.ratelimit import TokenBucket
 from app.domain import facilities
 from app.domain.cycle_diary import CycleDay
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, conversation, home, reminders, timeline, users
+from app.services import cards, clinic_call, conversation, home, reminders, timeline, users
 from app.store import DocumentStore
 from app.voice.languages import LANGUAGES
 
@@ -203,6 +203,7 @@ async def forget(user: UserDep, c: ContainerDep) -> dict[str, object]:
 
 @router.get("/home")
 async def home_view(user: UserDep, c: ContainerDep) -> dict[str, object]:
+    await clinic_call.dispatch_pending(c.store, user, c.settings)
     return await home.snapshot(c.store, user)
 
 
@@ -600,8 +601,23 @@ async def stop_reminder(reminder_id: str, user: UserDep, c: ContainerDep) -> dic
 @router.delete("/appointments/{appointment_id}")
 async def cancel_appointment(appointment_id: str, user: UserDep, c: ContainerDep) -> dict[str, str]:
     result = await _set_status(c, user, "appointments", appointment_id, "cancelled")
+    reminder = await c.store.get("reminders", f"rem_{appointment_id}")
+    if reminder and reminder.get("user_id") == user["id"]:
+        await c.store.replace_if_current("reminders", reminder, {**reminder, "status": "stopped"})
     await timeline.record(c.store, user["id"], "appointment", "Appointment cancelled")
     return result
+
+
+@router.post("/me/visits/{visit_id}/call-clinic", status_code=202)
+async def retry_clinic_call(visit_id: str, user: UserDep, c: ContainerDep) -> dict[str, str]:
+    visit = await c.store.get("appointments", visit_id)
+    if not visit or visit.get("user_id") != user["id"] or not visit.get("clinic_status"):
+        raise HTTPException(404, "Clinic booking not found")
+    if not clinic_call.available(user, c.settings):
+        raise HTTPException(503, "Clinic calling is unavailable")
+    if not await clinic_call.queue(c.store, user, visit, c.settings):
+        raise HTTPException(409, "Clinic call is already active or has reached the retry limit")
+    return {"status": "pending_clinic"}
 
 
 @router.post("/periods")
