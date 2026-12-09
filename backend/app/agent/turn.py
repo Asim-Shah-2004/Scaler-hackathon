@@ -46,6 +46,10 @@ SAVE_CLAIM = re.compile(
     r"|(?:नोट|सेव|सेट|बुक|दर्ज|रद्द|भेज) (?:कर )?(?:दिया|दी|दिए|लिया)",
     re.I,
 )
+PROFILE_QUESTION = re.compile(
+    r"\b(?:look up|show|check|read|see|open|tell me|what(?:'s| is)(?: in)?)\s+(?:me\s+)?my\s+(?:profile|details)\b",
+    re.I,
+)
 NAME_QUESTION = re.compile(
     r"\b(?:what(?:'s| is)|whats|do you know|tell me|say)\s+my name\b|\bwho am i\b|मेरा नाम क्या|माझे नाव काय",
     re.I,
@@ -689,6 +693,17 @@ class Turn:
             else:
                 yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
+        if PROFILE_QUESTION.search(text) and self.language.code == "en-IN":
+            if not self.data.external_chat:
+                async for event in self._ui(act.Navigate(type="navigate", screen="profile")):
+                    yield event
+            line = self._profile_line()
+            async for event in self._say(re.split(r"(?<=\.)\s+", line)):
+                yield event
+            await self._remember(line)
+            async for event in self._drain():
+                yield event
+            return
         name = self.user.get("name")
         if name and NAME_QUESTION.search(text) and self.language.code in {"en-IN", "hi-IN"}:
             line = {"en-IN": f"Your name is {name}.", "hi-IN": f"आपका नाम {name} है।"}.get(self.language.code)
@@ -948,6 +963,20 @@ class Turn:
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
+
+    def _profile_line(self) -> str:
+        user = self.user
+        known = [
+            f"Your name is {user['name']}." if user.get("name") else "",
+            f"You are {user['age']}." if user.get("age") else "",
+            f"You live in {user['city']}." if user.get("city") else "",
+            "You are pregnant." if user.get("pregnant") else "",
+            f"Your due date is {user['due_date']}." if user.get("due_date") else "",
+        ]
+        missing = [label for label, key in (("age", "age"), ("city", "city"), ("name", "name")) if not user.get(key)]
+        opened = "" if self.data.external_chat else "Your profile is open. "
+        gaps = f" Your {' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not saved yet." if missing else ""
+        return (opened + " ".join(part for part in known if part) + gaps).strip()
 
     def _screen_line(self) -> str | None:
         if self.language.code != "en-IN" or not self.ui_done:
