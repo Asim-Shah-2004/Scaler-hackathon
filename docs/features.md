@@ -428,7 +428,7 @@ When one is detected:
 
 ## 11a. Call Sakhi (phone and in-app calls)
 
-Calls are inbound only: she calls Sakhi. Sakhi does not ring her yet.
+The Call Sakhi assistant receives calls. The outbound booking assistant calls a fixed demo clinic.
 
 - **In-app call**
   - A phone icon on Home and on the voice screen opens the "Call Sakhi" sheet. It shows the orb, a timer, mute and end.
@@ -448,6 +448,14 @@ Calls are inbound only: she calls Sakhi. Sakhi does not ring her yet.
   - Saving reminders, visits and concerns to her account, after she confirms.
   - It is off until a full signed-in call is tested end to end. Sakhi must only say "saved" after the backend confirms the save.
   - Until then, if she asks to save something, Sakhi tells her to sign in to the app.
+
+## 11b. Clinic booking calls (outbound)
+
+- Confirming an in-person visit on an eligible demo account can call the fixed demo clinic. Sakhi introduces herself as a personal assistant and only gives the appointment name if the clinic needs it. When outbound telephony is unconfigured, the visit uses local scheduling.
+- The visit stays pending until the clinic confirms it has reserved the slot. The backend records the confirmed date and time, then adds a reminder and a timeline update.
+- If the clinic declines or never confirms, the coordinator sees the result and the patient can retry. Each visit allows three call attempts.
+- The app shows a written update with the confirmed time. Sakhi can read it aloud during an active Live Voice session, and the patient can replay it under Visits.
+- Android can show a local notification when the app fetches a new confirmation and has permission. Tapping it opens Visits. Discreet mode keeps the device notification generic. Patient callback calling is disabled.
 
 ## 12. Care coordinator desk
 - Tiles: Urgent, Open, Active, Done. Filters: open, in progress, done, all.

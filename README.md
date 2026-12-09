@@ -70,6 +70,7 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | --- | --- |
 | **Talk to Sakhi** | Full-screen voice conversation, hands-free turn taking, barge-in, live captions |
 | **Call Sakhi** | Phone icon on Home and Voice starts a live voice call inside the app, or opens the dialer with Sakhi's number. Inbound calls, auto language detection, clinic guidance and emergency numbers; saving to her account on calls is built and switched off until fully tested |
+| **Clinic booking calls** | An approved in-person demo visit can trigger an outbound call to a fixed demo clinic. The app shows the clinic’s confirmation, or lets the patient retry if the clinic couldn’t confirm. |
 | **Voice controls the app** | "Open my reminders", "switch to Hindi", "turn on discreet mode", "start the tour": commands run about 1 ms after speech is transcribed, while Sakhi keeps talking from a floating bar and suggests what to do on the new screen |
 | **11 languages** | हिन्दी, English, मराठी, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം, ગુજરાતી, ਪੰਜਾਬੀ, ଓଡ଼ିଆ for voice and every screen |
 | **Action cards** | Concern, visit, reminder, period, barrier, callback, referral. Sakhi listens first and offers in words; a card appears only once she agrees or asks directly, and repeats are never shown |
