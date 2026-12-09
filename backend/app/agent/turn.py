@@ -46,6 +46,10 @@ SAVE_CLAIM = re.compile(
     r"|(?:नोट|सेव|सेट|बुक|दर्ज|रद्द|भेज) (?:कर )?(?:दिया|दी|दिए|लिया)",
     re.I,
 )
+NAME_QUESTION = re.compile(
+    r"\b(?:what(?:'s| is)|whats|do you know|tell me|say)\s+my name\b|\bwho am i\b|मेरा नाम क्या|माझे नाव काय",
+    re.I,
+)
 SCREEN_KEYS = {
     "current_screen",
     "visible_now",
@@ -685,6 +689,15 @@ class Turn:
             else:
                 yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
+        name = self.user.get("name")
+        if name and NAME_QUESTION.search(text) and self.language.code in {"en-IN", "hi-IN"}:
+            line = {"en-IN": f"Your name is {name}.", "hi-IN": f"आपका नाम {name} है।"}.get(self.language.code)
+            async for event in self._say([line or name]):
+                yield event
+            await self._remember(line or name)
+            async for event in self._drain():
+                yield event
+            return
         if history is None:
             history = await self._history()
         recent = [m["text"] for m in history if m["role"] == "user"][-1:]
@@ -696,7 +709,7 @@ class Turn:
         self.closed_before = any(CLOSER.search(said) for said in earlier[-2:])
         name = str(self.user.get("name") or "").strip()
         self.vocative = (
-            re.compile(rf",?\s*\b{re.escape(name)}\b\s*([,.!?])?", re.I)
+            re.compile(rf"^{re.escape(name)}\s*,\s*|,\s*{re.escape(name)}\s*(?=[,.!?]|$)", re.I)
             if name and earlier and name.lower() in earlier[-1].lower()
             else None
         )
@@ -980,10 +993,10 @@ class Turn:
             if self.closed_before and CLOSER.search(sentence) and self.audio_tasks:
                 continue
             if self.vocative:
-                sentence = self.vocative.sub(
-                    lambda m: "" if m.start() == 0 else (m.group(1) or ""), sentence, count=1
-                ).strip(" ,")
-                sentence = sentence[:1].upper() + sentence[1:]
+                trimmed, changed = self.vocative.subn("", sentence, count=1)
+                if changed:
+                    sentence = trimmed.strip(" ,")
+                    sentence = sentence[:1].upper() + sentence[1:]
                 if not any(ch.isalnum() for ch in sentence):
                     continue
             index = len(self.audio_tasks)
