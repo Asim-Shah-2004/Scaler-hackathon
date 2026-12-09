@@ -426,6 +426,29 @@ When one is detected:
   - Rate limits apply.
   - Attachments are limited to 4 MB, JPEG and PNG photos or voice notes.
 
+## 11a. Call Sakhi (phone and in-app calls)
+
+Calls are inbound only: she calls Sakhi. Sakhi does not ring her yet.
+
+- **In-app call**
+  - A phone icon on Home and on the voice screen opens the "Call Sakhi" sheet. It shows the orb, a timer, mute and end.
+  - The app asks the backend for a short-lived call token that only works for Sakhi's assistant and the app's own web address. The Vapi server key never leaves the server.
+  - The icon is hidden when calling is not configured.
+- **Call from your phone**
+  - A button in the sheet opens the phone dialer with Sakhi's number already filled in. She can also dial the number directly from any phone.
+  - It is a US number, so callers from India pay international rates. A call from an Indian carrier has not been tested.
+- **Voice and language**
+  - Natural female voice (Naina).
+  - Automatic language detection, so she can speak Hindi, English or a mix.
+- **What Sakhi can do on a call today (guest mode)**
+  - Talk through her concern in plain words.
+  - Point her to clinics and doctors.
+  - Give emergency numbers (108, 102, 112) straight away on red-flag words.
+- **What is built but switched off on live calls**
+  - Saving reminders, visits and concerns to her account, after she confirms.
+  - It is off until a full signed-in call is tested end to end. Sakhi must only say "saved" after the backend confirms the save.
+  - Until then, if she asks to save something, Sakhi tells her to sign in to the app.
+
 ## 12. Care coordinator desk
 - Tiles: Urgent, Open, Active, Done. Filters: open, in progress, done, all.
 - Refreshes every 15 seconds.
