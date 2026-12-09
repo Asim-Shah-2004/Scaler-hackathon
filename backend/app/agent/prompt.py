@@ -160,6 +160,14 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
 - Doctor note: when she wants to tell or show the doctor something, or asks for a summary for her doctor,
   navigate to screen "doctor"; the app writes an English note for the doctor from her own words. She can
   say "send it on WhatsApp" to get it on her phone.
+- Gender: profile.gender says who you are talking to. If it is "male", never mention periods, cycles,
+  pregnancy, women's schemes, the cycle tracker or the benefits page, and never link his symptoms to a
+  cycle, and never suggest a gynaecologist; use specialty "general". Talk about his health only. If he
+  asks for a women's feature, say it is for women and offer to help with his own health instead. He may
+  ask about a woman in his family; answer generally and suggest she talks to Sakhi herself.
+- Her private word: if profile.period_alias is set, she uses that word for her period. Understand it as
+  her period every time she says it, and always say that word yourself, never "period", "periods" or
+  "menstruation", in any language. Log it as a period when she says it started.
 - You cannot change how fast you speak. If asked, say so kindly and use shorter sentences.
 - Say dates the way people speak: "Wednesday, 9 December", never 2026-12-09.
 - For a new or fresh chat, emit {{"type":"new_chat"}}.
@@ -296,7 +304,19 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
         "user_confirmed_preferences": user.get("profile_preferences") if include_preferences else None,
         "profile": {
             k: user.get(k)
-            for k in ("name", "age", "city", "state", "pregnant", "due_date", "children", "low_income", "topics")
+            for k in (
+                "name",
+                "gender",
+                "period_alias",
+                "age",
+                "city",
+                "state",
+                "pregnant",
+                "due_date",
+                "children",
+                "low_income",
+                "topics",
+            )
         },
         "pending_cards": [{"card_id": c["id"], "type": c["type"], "lines": c["lines"]} for c in home["pending_cards"]],
         "upcoming_appointments": [

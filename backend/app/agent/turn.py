@@ -52,6 +52,15 @@ CLAIM = re.compile(
     re.I,
 )
 
+WOMENS_ONLY = "That part of the app is for women. I can help with your own health instead."
+WOMENS_SPECIALTIES = {"gynaecology", "obstetrics", "fertility"}
+PERIOD_WORDS = re.compile(
+    r"\b(?:menstrual periods?|menstrual cycles?|menstruation|menses|periods?)\b"
+    r"|पीरियड(?:्स)?|माहवारी|मासिक धर्म|पिरियड|मासिक पाळी"
+    r"|மாதவிடாய்|পিরিয়ড(?:ের)?|মাসিক|పీరియడ్|నెలసరి|ಪೀರಿಯಡ್|ಮುಟ್ಟು"
+    r"|മാസവ[ാ]?രി|ആർത്തവം|પીરિયડ(?:નું)?|માસિક|ਪੀਰੀਅਡ|ਮਾਹਵਾਰੀ|ପିରିଅଡ୍|ଋତୁସ୍ରାବ",
+    re.I,
+)
 SAVE_CLAIM = re.compile(
     r"\b(?:i(?:'ve| have)|i’ve|has been|have been|is now|are now) (?:noted|saved|set|booked|cancelled|canceled|"
     r"stopped|removed|deleted|logged|updated|recorded|added|scheduled)\b|\bi(?:'ll|’ll| will) (?:remind|call) you\b"
@@ -178,6 +187,8 @@ class Turn:
         self.held: list[act.Action] = []
         self.said_before: set[str] = set()
         self.acted = False
+        self.refused = False
+        self.refusal_said = False
         self.heard = ""
         self.dropped: list[str] = []
         self.closed_before = False
@@ -912,6 +923,11 @@ class Turn:
             yield event
 
     async def _acknowledge_ui(self, text: str, spoken: str | None = None) -> AsyncIterator[Event]:
+        if self.refused and not self.ui_done:
+            if self.refusal_said:
+                return
+            self.refusal_said = True
+            spoken = WOMENS_ONLY
         spoken = spoken or self._screen_line() or fastpath.UI_ACKNOWLEDGMENT[self.language.code]
         async for event in self._say([spoken]):
             yield event
@@ -1078,8 +1094,14 @@ class Turn:
         return None
 
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
+        if self.refused and not self.ui_done and sentences != [WOMENS_ONLY]:
+            if self.refusal_said:
+                return
+            self.refusal_said = True
+            sentences = [WOMENS_ONLY]
         for raw in sentences:
             sentence = re.sub(r"[#*_`>|~]+|^\s*[-•]\s*|\[(.*?)\]\(.*?\)", r"\1", raw.replace("\\n", " ")).strip()
+            sentence = self._private_words(sentence)
             if not any(ch.isalnum() for ch in sentence):
                 continue
             if not self.ui_done and CLAIM.search(sentence):
@@ -1157,7 +1179,28 @@ class Turn:
         parts.append("Would you like me to explain what this pattern means for you?")
         return " ".join(parts)
 
+    def _private_words(self, sentence: str) -> str:
+        alias = str(self.user.get("period_alias") or "").strip()
+        if not alias or self.user.get("gender") == "male":
+            return sentence
+        return PERIOD_WORDS.sub(alias, sentence)
+
+    def _womens_only(self, action: act.Action) -> bool:
+        if self.user.get("gender") != "male":
+            return False
+        if isinstance(action, (act.LogConcern, act.BookAppointment)) and action.specialty in WOMENS_SPECIALTIES:
+            action.specialty = "general"
+            return False
+        if isinstance(action, (act.LogPeriod, act.OpenPeriodLog, act.OpenCycleView)):
+            return True
+        if isinstance(action, act.Navigate) and action.screen in {"cycle", "benefits"}:
+            return True
+        return isinstance(action, act.UpdateProfile) and bool(action.pregnant or action.due_date or action.period_alias)
+
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
+        if self._womens_only(action):
+            self.refused = True
+            return
         if not self.compound and any(done["type"] == action.type for done in self.ui_done):
             return
         if isinstance(action, act.EndConversation) and not commands.END.search(self.heard):
@@ -1232,6 +1275,7 @@ class Turn:
 
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
+        actions = [action for action in actions if not self._womens_only(action)]
         for action in actions:
             if not isinstance(action, act.UI_TYPES):
                 self.acted = True
