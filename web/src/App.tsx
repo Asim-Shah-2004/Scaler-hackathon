@@ -213,6 +213,10 @@ function PatientApp() {
       }
       if (action.type === 'set_language') setLanguage(action.language)
       if (action.type === 'set_discreet') refresh().catch(() => undefined)
+      if (action.type === 'new_chat') {
+        open({ kind: 'chat' })
+        window.dispatchEvent(new Event('sakhi-new-chat'))
+      }
       if (action.type === 'start_tour') {
         open({ kind: 'chat', tour: 'start', tourId: performance.now() })
       }

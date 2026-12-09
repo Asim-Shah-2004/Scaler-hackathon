@@ -317,7 +317,12 @@ class EndConversation(_Action):
     type: Literal["end_conversation"]
 
 
+class NewChat(_Action):
+    type: Literal["new_chat"]
+
+
 UI_TYPES = (
+    NewChat,
     Navigate,
     OpenPeriodLog,
     OpenCycleView,
@@ -362,6 +367,7 @@ Action = Annotated[
     | SetDiscreet
     | StartTour
     | EndConversation
+    | NewChat
     | ShowBodyMap
     | EditBodyMap
     | OpenDocumentReview

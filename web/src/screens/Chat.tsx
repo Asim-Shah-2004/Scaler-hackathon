@@ -28,6 +28,11 @@ export function Chat({ seed, tour, tourId, onFeature }: {
   const logRef = useRef<HTMLDivElement>(null)
   const started = useRef(false)
   const [showHub, setShowHub] = useState(true)
+  useEffect(() => {
+    const fresh = () => { session.convo.clearItems(); setTourIndex(null); session.setDocumentDraft(undefined); setShowHub(true) }
+    window.addEventListener('sakhi-new-chat', fresh)
+    return () => window.removeEventListener('sakhi-new-chat', fresh)
+  })
   const [moreOpen, setMoreOpen] = useState(false)
   const showCycle = profile?.gender !== "male"
   const steps = useMemo(() => featureSteps(t, showCycle), [t, showCycle])

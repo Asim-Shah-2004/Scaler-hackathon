@@ -141,6 +141,11 @@ CYCLE_EDIT = re.compile(r"\b(?:add|edit|update|change|set|log|record|mark)\b", r
 CYCLE_GUIDE = re.compile(
     r"\b(?:show me how|walk me through|give me a demo|show me an example|show me some activity|demonstrate)\b", re.I
 )
+NEW_CHAT = re.compile(
+    r"\b(?:new|fresh|another|clear(?: the)?|reset(?: the)?) (?:chat|conversation)\b|\bstart (?:over|again)\b"
+    r"|नई (?:चैट|बातचीत)",
+    re.I,
+)
 VISIBLE_SCREEN = re.compile(
     r"(?:what|which) (?:screen|page|view)(?: (?:am i|are we|is this)(?: (?:on|in))?)?"
     r"|where (?:am i|are we)(?: in the app)?",
@@ -771,6 +776,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.SetDiscreet(type="set_discreet", on=not OFF.search(text)))
     elif TOUR.search(text) and VERB.search(text):
         found.append(act.StartTour(type="start_tour"))
+    elif NEW_CHAT.search(text):
+        found.append(act.NewChat(type="new_chat"))
     elif END.search(text):
         found.append(act.EndConversation(type="end_conversation"))
     elif BODY_MAP.search(text) and VERB.search(text):

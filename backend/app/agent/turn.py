@@ -31,6 +31,13 @@ RENAME_REMINDER = re.compile(
 )
 
 
+CLAIM = re.compile(
+    r"\b(?:i(?:'ve| have)?|i’ve) (?:opened|started|switched|taken you|moved you|navigated|cleared|closed|"
+    r"brought you|shown|highlighted)\b|\b(?:is|are) now (?:open|showing|on screen)\b|"
+    r"\byou(?:'re| are|’re) now (?:on|in|looking at)\b",
+    re.I,
+)
+
 @dataclass
 class TurnInput:
     user: Doc
@@ -52,6 +59,7 @@ class TurnInput:
     tour_step: int | None = None
     tour_total: int | None = None
     tour_feature: str | None = None
+    visible: str | None = None
     voice_setup: bool = False
     provider_search: Doc | None = None
     external_chat: bool = False
@@ -402,7 +410,7 @@ class Turn:
                 async for event in self._ui(act.ShowBodyMap(type="show_body_map", region=region)):
                     yield event
             if self.language.code == "en-IN" and commands.VISIBLE_SCREEN.fullmatch(text.lower().strip(" .?!")):
-                label = {
+                label = self.data.visible or {
                     "cycle": "cycle tracker",
                     "care": "care team screen",
                     "workspace": "care workspace",
@@ -795,6 +803,8 @@ class Turn:
             **prompt.build_context(self.user, snapshot, include_preferences=not self.data.external_chat),
             **remembered,
             "current_screen": self.screen,
+            "visible_now": self.data.visible or self.screen,
+            "now_showing_after_this_reply": self._now_showing(),
             "keep_screen_and_records_unchanged": self.read_only,
             "multi_step_request": self.compound,
             "done_just_now_because_she_asked": self.ui_done,
@@ -833,9 +843,29 @@ class Turn:
         options = prompt.model_options(model)
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
 
+    def _now_showing(self) -> str | None:
+        for done in reversed(self.ui_done):
+            kind = done["type"]
+            if kind == "navigate":
+                tour = done.get("tour")
+                return f"{done.get('screen')} screen" + (" with the app tour" if tour in {"start", "next"} else "")
+            if kind in {"show_body_map", "edit_body_map"}:
+                region = done.get("region")
+                return "3D body map" + (f" with {region} marked" if region else "")
+            if kind in {"open_cycle_view", "open_period_log"}:
+                return f"cycle tracker, {done.get('panel') or 'period log'}"
+            if kind == "new_chat":
+                return "a new empty chat"
+            if kind == "start_tour":
+                return "chat with the app tour"
+        return None
+
     async def _say(self, sentences: list[str]) -> AsyncIterator[Event]:
-        for sentence in sentences:
+        for raw in sentences:
+            sentence = re.sub(r"[#*_`>|~]+|^\s*[-•]\s*|\[(.*?)\]\(.*?\)", r"\1", raw.replace("\\n", " ")).strip()
             if not any(ch.isalnum() for ch in sentence):
+                continue
+            if not self.ui_done and CLAIM.search(sentence):
                 continue
             index = len(self.audio_tasks)
             self.audio_tasks.append(asyncio.create_task(self._voice(sentence)))

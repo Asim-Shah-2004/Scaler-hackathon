@@ -311,7 +311,7 @@ export const api = {
 }
 
 export async function* streamTurn(
-  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; providerSearch?: ProviderSearchContext; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean; chatTour?: ChatTour; voiceSetup?: boolean; documentDraft?: DocumentDraft },
+  input: { audio?: Blob; text?: string; language: string; speak?: boolean; screen?: string; underlyingScreen?: string; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; providerSearch?: ProviderSearchContext; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean; chatTour?: ChatTour; voiceSetup?: boolean; documentDraft?: DocumentDraft; visible?: string },
   signal?: AbortSignal,
 ): AsyncGenerator<TurnEvent> {
   const form = new FormData()
@@ -333,6 +333,7 @@ export async function* streamTurn(
     form.append('tour_feature', input.chatTour.feature)
   }
   if (input.voiceSetup) form.append('voice_setup', 'true')
+  if (input.visible) form.append('visible', input.visible.slice(0, 160))
   if (input.documentDraft) form.append('document_draft', JSON.stringify(input.documentDraft))
   if (input.cycleEditing) form.append('cycle_editing', 'true')
   if (input.audio) form.append('audio', input.audio, `speech.${input.audio.type.includes('mp4') ? 'm4a' : 'webm'}`)

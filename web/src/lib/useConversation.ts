@@ -55,6 +55,22 @@ function requestedPage(text?: string) {
 const openingClaim = /^(?:I (?:have |just )?(?:opened|navigated|took you to|selected|switched to)\b|(?:your|the) .{1,45}? (?:is now|is) (?:open|showing)\b)/i
 const diarySaveClaim = /\bsaved\b.{0,45}\b(?:diary|period|cycle|entry)\b|\b(?:diary|period|cycle|entry)\b.{0,35}\b(?:has been|was|is) saved\b/i
 
+function visibleNow(view?: AppView): string | undefined {
+  if (!view) return undefined
+  const names: Record<string, string> = { home: 'home screen', visits: 'visits', reminders: 'reminders', cycle: 'cycle tracker', care: 'care team', clinics: 'clinics map', profile: 'profile', workspace: 'care workspace', nutrition: 'meal planner', watch: 'watch data', chat: 'chat', voice: 'live voice screen' }
+  const route = names[view.route] ?? view.route
+  const page = view.route === 'workspace' && view.workspacePanel ? `${route}, ${view.workspacePanel === 'body' ? '3D body map' : view.workspacePanel}`
+    : view.route === 'cycle' && view.cyclePanel ? `${route}, ${view.cyclePanel}` : route
+  const kind = view.overlay?.kind
+  if (kind === 'voice') return `live voice screen over the ${page}`
+  if (kind === 'chat') {
+    const hub = document.querySelector('.feature-hub')
+    const tour = view.chatTour ? `, app tour step ${view.chatTour.step} of ${view.chatTour.total}` : ''
+    return `chat${hub ? ', feature choices list' : ''}${tour}, over the ${page}`
+  }
+  return kind ? `${kind} over the ${page}` : page
+}
+
 export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView, getDocument }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
@@ -278,6 +294,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
             voiceSetup: view?.overlay?.kind === 'voice' && Boolean(view.overlay.welcome),
             chatTour: view?.overlay?.kind === 'chat' ? view.chatTour : undefined,
             cycleEditing: view?.route === 'cycle' ? view.cycleEditing : undefined,
+            visible: visibleNow(view),
           },
           controller.signal,
         )) {
@@ -307,7 +324,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
             notice(t.actionContextChanged)
             continue
           }
-          if (event.type === 'ui' && ['navigate', 'open_period_log', 'open_cycle_view', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details', 'draft_provider_message', 'minimise_app', 'open_whatsapp'].includes(event.action.type)) {
+          if (event.type === 'ui' && ['new_chat', 'navigate', 'open_period_log', 'open_cycle_view', 'start_tour', 'show_body_map', 'edit_body_map', 'open_document_review', 'open_research', 'open_care_summary', 'find_providers', 'open_provider_details', 'draft_provider_message', 'minimise_app', 'open_whatsapp'].includes(event.action.type)) {
             const currentView = getCurrentView?.()
             const destination = event.action.type === 'navigate' ? event.action.screen
               : event.action.type === 'open_period_log' || event.action.type === 'open_cycle_view' ? 'cycle'
@@ -615,7 +632,10 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     setHeard('')
   }, [stopAll])
 
+  const clearItems = useCallback(() => setItems(current => current.slice(-1)), [])
+
   return {
+    clearItems,
     phase,
     items,
     level,

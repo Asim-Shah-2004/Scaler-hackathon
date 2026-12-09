@@ -292,4 +292,5 @@ export type UiAction =
   | { type: 'set_language'; language: string }
   | { type: 'set_discreet'; on: boolean }
   | { type: 'start_tour' }
+  | { type: 'new_chat' }
   | { type: 'end_conversation' }

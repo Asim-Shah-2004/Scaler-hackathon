@@ -571,3 +571,9 @@ def test_sample_period_counts():
 
     assert sample_period_count("log six months of sample cycles") == 6
     assert sample_period_count("Fill 100 days of sample data into my cycle log") is None
+
+
+def test_new_chat_is_a_real_action():
+    from app.agent.commands import detect
+
+    assert [action.type for action in detect("start a new chat")] == ["new_chat"]
