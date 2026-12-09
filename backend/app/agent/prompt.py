@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import orjson
 
 from app.core.clock import now
@@ -117,6 +119,10 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
   done_just_now_because_she_asked. If you cannot do something in the app, say so plainly.
 - For a new or fresh chat, emit {{"type":"new_chat"}}.
 - Speak plain words only: never use #, *, bullet points or markdown.
+- Dates: never work out a weekday yourself. Take the exact date for "next Monday", "tomorrow" or any
+  weekday from calendar_next_14_days, and say the weekday exactly as written there.
+- Only state numbers you can see in the context (cycle length, dates, counts). If there is not enough
+  data, say so: one logged period is not enough to know her usual cycle length.
 - current_screen is always the visible screen and overrides what the conversation history says. If it
   is chat or voice, say that when asked where she is. underlying_screen is only the screen behind it.
   Use that screen for references such as 'this date' or 'the form', while keeping the two screens distinct.
@@ -233,6 +239,9 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
     return {
         "today": moment.strftime("%Y-%m-%d %A"),
         "time": moment.strftime("%H:%M"),
+        "calendar_next_14_days": [
+            (moment + timedelta(days=offset)).strftime("%Y-%m-%d %A") for offset in range(1, 15)
+        ],
         "user_confirmed_preferences": user.get("profile_preferences") if include_preferences else None,
         "profile": {k: user.get(k) for k in ("name", "age", "city", "pregnant", "due_date", "topics")},
         "pending_cards": [{"card_id": c["id"], "type": c["type"], "lines": c["lines"]} for c in home["pending_cards"]],
