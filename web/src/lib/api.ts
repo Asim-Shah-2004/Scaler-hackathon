@@ -198,6 +198,7 @@ async function logPeriod(body: { start_date?: string; end_date?: string | null; 
 }
 
 export const api = {
+  vapiGrant: () => request<{ grant: string; language: string; vapi_token?: string }>('/v1/vapi/grant', json('POST')),
   config: () => request<AppConfig>('/v1/config'),
   appVersion: () => request<{ build: string; apk: Record<string, unknown> }>('/v1/app/version'),
   demoLogin: (phone: string, code: string) =>

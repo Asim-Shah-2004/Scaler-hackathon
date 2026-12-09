@@ -1,4 +1,12 @@
 {
+  "vapiCall": "Sakhi ਨੂੰ ਕਾਲ ਕਰੋ",
+  "vapiCallPrivacy": "ਇਸ ਕਾਲ ਵਿੱਚ Vapi ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ। ਸਿਰਫ ਉਹੀ ਜਾਣਕਾਰੀ ਦਿਓ ਜੋ ਤੁਸੀਂ ਕਾਲ 'ਚ ਬਿਆਨ ਕਰਨ ਵਿੱਚ ਆਰਾਮਦਾਇਕ ਹੋ।",
+  "vapiConnecting": "Sakhi ਨੂੰ ਕਾਲ ਕਰ ਰਹੀ ਹਾਂ…",
+  "vapiConnected": "Sakhi ਨਾਲ ਕਾਲ 'ਤੇ ਹਾਂ",
+  "vapiFailed": "ਕਾਲ ਨਹੀਂ ਜੁੜੀ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ ਜਾਂ ਲਾਈਵ ਵੋਇਸ ਵਰਤੋ।",
+  "vapiMute": "ਮਾਈਕ ਮਿਊਟ ਕਰੋ",
+  "vapiUnmute": "ਮਾਈਕ ਅਨਮਿਊਟ ਕਰੋ",
+  "vapiPhone": "ਆਪਣੇ ਫੋਨ ਤੋਂ ਕਾਲ ਕਰੋ",
   "arrivalMap": "ਸੈਟੈਲਾਈਟ ਨਕਸ਼ਾ",
   "arrivalClinics": "ਨੇੜਲੇ ਕਲੀਨਿਕ",
   "arrivalGetStarted": "ਸ਼ੁਰੂ ਕਰੋ",

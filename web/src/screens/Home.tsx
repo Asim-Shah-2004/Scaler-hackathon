@@ -16,6 +16,7 @@ import { ActionCard } from '../components/ActionCard'
 import { WhatsappConnection } from '../components/WhatsappConnection'
 import { Wordmark } from '../components/Brand'
 import { MiniVoice } from '../components/MiniVoice'
+import { VapiCall } from '../components/VapiCall'
 import { Orb } from '../components/Orb'
 import { Sheet } from '../components/Sheet'
 import { api } from '../lib/api'
@@ -102,6 +103,7 @@ export function Home() {
           <Wordmark />
         </span>
         <span className="grow" />
+        <VapiCall />
         <WhatsappConnection />
         <button
           className={`icon-btn ${discreet ? 'active' : ''}`}

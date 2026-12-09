@@ -1,4 +1,12 @@
 export const en = {
+  vapiCall: 'Call Sakhi',
+  vapiCallPrivacy: 'This call uses Vapi. Only share details you’re comfortable discussing on the call.',
+  vapiConnecting: 'Calling Sakhi…',
+  vapiConnected: 'On a call with Sakhi',
+  vapiFailed: 'Could not connect the call. Try again or use Live Voice.',
+  vapiMute: 'Mute microphone',
+  vapiUnmute: 'Unmute microphone',
+  vapiPhone: 'Call from your phone',
   arrivalMap: 'Satellite map',
   arrivalClinics: 'Clinics nearby',
   arrivalGetStarted: 'Get started',

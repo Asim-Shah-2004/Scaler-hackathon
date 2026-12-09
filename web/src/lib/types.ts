@@ -173,6 +173,10 @@ export interface Language {
 }
 
 export interface AppConfig {
+  vapi_enabled?: boolean
+  vapi_public_key?: string
+  vapi_assistant_id?: string
+  vapi_phone_number?: string | null
   maps_browser_key?: string
   firebase: { apiKey: string; authDomain: string; projectId: string; appId: string } | null
   demo_login: boolean

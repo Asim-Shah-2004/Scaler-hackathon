@@ -4,6 +4,7 @@ import { ActionCard } from '../components/ActionCard'
 import { DocumentReview } from '../components/CareNotes'
 import { ConversationDocument } from '../components/ConversationDocument'
 import { Orb } from '../components/Orb'
+import { VapiCall } from '../components/VapiCall'
 import { api } from '../lib/api'
 import { useVoiceSession } from '../lib/voiceSession'
 import { useApp } from '../state'
@@ -104,6 +105,7 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
             {t.voiceEyebrow}
           </span>
           <DayAheadButton />
+          {!welcome && <VapiCall />}
           <button className="icon-btn" disabled={welcome} onClick={() => open(null)} aria-label={t.minimise}>
             <Minimize2 size={21} />
           </button>
