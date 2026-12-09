@@ -722,7 +722,12 @@ class Turn:
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
         if not self.audio_tasks and self.dropped:
             self.said_before, self.closed_before, self.vocative = set(), False, None
-            async for event in self._say(self.dropped[-1:]):
+            fallback = (
+                ["I'm right here with you. Tell me what you would like to do now."]
+                if self.language.code == "en-IN"
+                else self.dropped[-1:]
+            )
+            async for event in self._say(fallback):
                 yield event
         if not self.audio_tasks:
             if not (self.saved_now or self.ui_done):
