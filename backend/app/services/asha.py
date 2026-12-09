@@ -13,7 +13,9 @@ EXTRACT = """An ASHA community health worker in India describes a home visit to 
 {{"name":str|null,"village":str|null,"age":int|null,"pregnant":bool|null,"weeks":int|null,
 "findings":[short English phrases],"risk":"high"|"medium"|"low",
 "summary":"one short English line for the care coordinator",
-"reply":"one or two short sentences in {language} for the ASHA: what you saved and the next step"}}
+"reply":"one or two short sentences in {language} spoken to the ASHA worker,
+naming the woman in third person, for example: Saved Rekha's visit. Please take her for a check-up this week.
+If risk is high, the reply must say to take her to hospital today and call 108 or 102 for transport."}}
 Risk is high for danger signs: bleeding, fits, severe headache or blurred vision in pregnancy, swollen face or
 hands, high BP, baby not moving, high fever, severe anaemia, breathing trouble, thoughts of self-harm, violence.
 Medium for pregnancy follow-up, anaemia, missed visits, irregular or painful periods. Otherwise low.
@@ -21,6 +23,34 @@ Write name and village in English letters. Never invent details that were not sa
 Visit: {text}"""
 
 PRIORITY = {"high": "critical", "medium": "medium", "low": "low"}
+HIGH_SIGNS = re.compile(
+    r"bleed|fits?\b|seizure|convuls|blurr|swollen face|face swell|high bp|high blood pressure|not moving|"
+    r"breathless|can't breathe|suicid|beat|खून बह|दौरा|बेहोश|धुंधला|हिल नहीं",
+    re.I,
+)
+MEDIUM_SIGNS = re.compile(
+    r"anaemi|anemi|haemoglobin|hemoglobin|pregnan|missed|irregular|painful period|खून की कमी|गर्भ", re.I
+)
+
+
+URGENT = {
+    "hi-IN": "आज ही अस्पताल ले जाएँ। वाहन के लिए 108 या 102 पर कॉल करें।",
+    "mr-IN": "आजच रुग्णालयात न्या. वाहनासाठी 108 किंवा 102 ला कॉल करा.",
+}
+
+
+def urgent_reply(reply: str, risk: str, language: str) -> str:
+    if risk != "high" or re.search(r"108|102|hospital|अस्पताल|रुग्णालय", reply, re.I):
+        return reply
+    return f"{reply} {URGENT.get(language, 'Take her to hospital today. Call 108 or 102 for transport.')}".strip()
+
+
+def floor_risk(risk: str, text: str) -> str:
+    if HIGH_SIGNS.search(text):
+        return "high"
+    if risk == "low" and MEDIUM_SIGNS.search(text):
+        return "medium"
+    return risk
 
 
 def _parse(raw: str) -> dict:
@@ -72,6 +102,7 @@ async def record_visit(groq: Groq, model: str, store: DocumentStore, worker: Doc
     village = str(facts["village"])[:60] if facts.get("village") else None
     risk = facts.get("risk") if facts.get("risk") in PRIORITY else "medium"
     findings = [str(item)[:80] for item in facts.get("findings") or []][:6]
+    risk = floor_risk(risk, " ".join([text, *findings]))
     woman = await _woman(store, worker, name, village, facts)
     summary = str(facts.get("summary") or ", ".join(findings) or text)[:200]
     detail = f"{', '.join(findings)} · reported by ASHA {worker.get('name') or worker.get('phone', '')}"
@@ -91,7 +122,7 @@ async def record_visit(groq: Groq, model: str, store: DocumentStore, worker: Doc
             "findings": findings,
             "risk": risk,
             "summary": summary,
-            "reply": str(facts.get("reply") or "")[:300],
+            "reply": urgent_reply(str(facts.get("reply") or ""), risk, language.code)[:300],
             "said": text[:1500],
         },
     )
