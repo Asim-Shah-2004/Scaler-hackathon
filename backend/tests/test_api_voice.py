@@ -590,3 +590,10 @@ def test_tour_requests_are_detected():
     from app.agent.commands import detect
 
     assert [action.type for action in detect("give me a tour of the app")] == ["start_tour"]
+
+
+def test_self_harm_phrases_raise_mental_health_line():
+    from app.domain import safety
+
+    flag = safety.detect("I feel very sad and don't want to live")
+    assert flag and "mental_health" in flag.helplines
