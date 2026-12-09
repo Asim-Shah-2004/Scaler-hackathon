@@ -50,7 +50,7 @@ async def asha(user: UserDep) -> Doc:
 AshaDep = Annotated[Doc, Depends(asha)]
 
 
-VOICE_LIMIT = TokenBucket(capacity=15, refill_per_second=0.2)
+VOICE_LIMIT = TokenBucket(capacity=40, refill_per_second=1)
 
 
 async def voice_user(user: UserDep) -> Doc:
