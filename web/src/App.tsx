@@ -55,8 +55,12 @@ function BackgroundVoice() {
     if (active) { started.current = true; return }
     if (started.current || overlay || !config?.voice.stt || window.sessionStorage.getItem('cr.voiceClosed')) return
     started.current = true
-    begin()
-    convo.tap()
+    const start = () => {
+      begin()
+      convo.tap()
+    }
+    window.addEventListener('pointerdown', start, { once: true })
+    return () => window.removeEventListener('pointerdown', start)
   }, [active, begin, config?.voice.stt, convo, overlay])
   return null
 }
@@ -175,7 +179,8 @@ function PatientApp() {
           open(null)
         }
       }
-      if (action.type === 'edit_body_map' && getView().route === 'workspace' && getView().workspacePanel === 'body') {
+      if (action.type === 'edit_body_map') {
+        if (getView().route !== 'workspace' || getView().workspacePanel !== 'body') return Promise.resolve(false)
         setWorkspaceRequest({ mode: 'body', edit: action.operation })
       }
       if (action.type === 'navigate') {
@@ -214,6 +219,7 @@ function PatientApp() {
       if (action.type === 'set_language') setLanguage(action.language)
       if (action.type === 'set_discreet') refresh().catch(() => undefined)
       if (action.type === 'new_chat') {
+        window.sessionStorage.setItem('cr.newChat', '1')
         open({ kind: 'chat' })
         window.dispatchEvent(new Event('sakhi-new-chat'))
       }
