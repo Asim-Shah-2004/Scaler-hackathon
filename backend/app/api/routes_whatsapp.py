@@ -27,6 +27,7 @@ from app.voice.languages import resolve
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
 COLLECTION = "whatsapp_links"
+AUDIO = "whatsapp_audio"
 EXPIRES_IN = 600
 MAX_BODY = 32_000
 LINK = re.compile(r"LINK ([0-9A-F]{16})", re.I)
@@ -83,14 +84,22 @@ async def _media(c: Container, user: Doc, form: dict[str, str], question: str) -
         return _twiml("Send one JPEG or PNG photo, or a voice note.")
     if not await c.store.create_if_missing("whatsapp_receipts", {"id": sid, "user_id": user["id"]}):
         return _twiml()
+    if mime.startswith("audio/"):
+        started = time.monotonic()
+        try:
+            async with asyncio.timeout(6):
+                data = await _attachment(url, (account, c.settings.twilio_auth_token), allow_redirect=True)
+                transcript = await c.stt.transcribe(bytes(data), mime, user.get("language") or "en-IN")
+        except (TimeoutError, ValueError, httpx.HTTPError, ProviderUnavailable, ProviderNotConfigured):
+            await c.store.delete("whatsapp_receipts", sid)
+            return _twiml("I could not hear that voice note. Please send it again.")
+        if not transcript.text.strip():
+            return _twiml("I could not hear that voice note. Please try again.")
+        budget = max(5.0, 13.5 - (time.monotonic() - started))
+        return await _chat(c, user, sid, transcript.text, accepted=True, voice=True, budget=budget)
     try:
         async with asyncio.timeout(10):
             data = await _attachment(url, (account, c.settings.twilio_auth_token), allow_redirect=True)
-            if mime.startswith("audio/"):
-                transcript = await c.stt.transcribe(bytes(data), mime, user.get("language") or "en-IN")
-                if transcript.text.strip():
-                    return await _chat(c, user, sid, transcript.text, accepted=True)
-                return _twiml("I could not hear that voice note. Please try again.")
             if (mime == "image/jpeg" and not data.startswith(b"\xff\xd8\xff")) or (
                 mime == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n")
             ):
@@ -159,21 +168,24 @@ async def _account_reply(c: Container, user: Doc, command: str) -> str:
     return "Reminders\n" + "\n".join(lines) if lines else "You have no reminders."
 
 
-async def _chat(c: Container, user: Doc, sid: str, text: str, *, accepted: bool = False) -> Response:
+async def _chat(
+    c: Container, user: Doc, sid: str, text: str, *, accepted: bool = False, voice: bool = False, budget: float = 12
+) -> Response:
     if not _message_sid(sid) or (not accepted and not CHAT_LIMIT.allow(user["id"])):
         return _twiml()
     if not accepted and not await c.store.create_if_missing("whatsapp_receipts", {"id": sid, "user_id": user["id"]}):
         return _twiml()
     answer: list[str] = []
+    audio: dict[int, str | None] = {}
     try:
-        async with asyncio.timeout(7):
+        async with asyncio.timeout(budget):
             turn = Turn(
                 c,
                 TurnInput(
                     user=user,
                     language=user.get("language") or "en-IN",
                     text=text[:1000],
-                    speak=False,
+                    speak=voice,
                     screen="chat",
                     external_chat=True,
                 ),
@@ -181,13 +193,48 @@ async def _chat(c: Container, user: Doc, sid: str, text: str, *, accepted: bool 
             async for event in turn.run():
                 if event["type"] == "text":
                     answer.append(str(event["text"]))
+                elif event["type"] == "audio":
+                    audio[int(event["index"])] = event.get("data")
     except TimeoutError:
         pass
-    message = " ".join(answer).strip()[:1250]
-    if message:
-        return _twiml(message)
-    await c.store.delete("whatsapp_receipts", sid)
-    return _twiml("I couldn't finish that reply. Send your question again here.")
+    message = " ".join(answer).strip()
+    if not message:
+        await c.store.delete("whatsapp_receipts", sid)
+        return _twiml("I couldn't finish that reply. Send your question again here.")
+    media = await _voice_reply(c, user, audio, len(answer)) if voice else None
+    return _twiml(*parts(message), media=media)
+
+
+async def _voice_reply(c: Container, user: Doc, audio: dict[int, str | None], count: int) -> str | None:
+    clips = [audio.get(index) for index in range(count)]
+    if not clips or not all(clips):
+        return None
+    token = secrets.token_urlsafe(24)
+    data = b"".join(base64.b64decode(clip or "") for clip in clips)
+    await c.store.put(
+        AUDIO,
+        {"id": token, "user_id": user["id"], "data": base64.b64encode(data).decode(), "expires_at": time.time() + 3600},
+    )
+    return c.settings.whatsapp_webhook_url.rsplit("/", 1)[0] + f"/audio/{token}.mp3"
+
+
+def parts(message: str, limit: int = 1500) -> list[str]:
+    chunks: list[str] = []
+    current = ""
+    for sentence in re.split(r"(?<=[.!?।])\s+", message):
+        while len(sentence) > limit:
+            cut = sentence.rfind(" ", 0, limit)
+            cut = cut if cut > 0 else limit
+            chunks.append(sentence[:cut].strip())
+            sentence = sentence[cut:].strip()
+        if current and len(current) + len(sentence) + 1 > limit:
+            chunks.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        chunks.append(current)
+    return chunks[:5]
 
 
 def _configured(settings: Settings) -> bool:
@@ -208,9 +255,23 @@ def _hash(code: str) -> str:
     return hashlib.sha256(code.upper().encode()).hexdigest()
 
 
-def _twiml(message: str = "") -> Response:
-    body = f"<Message>{escape(message)}</Message>" if message else ""
+def _twiml(*messages: str, media: str | None = None) -> Response:
+    bodies = [message for message in messages if message]
+    body = "".join(
+        f"<Message><Body>{escape(text)}</Body>"
+        + (f"<Media>{escape(media)}</Media>" if media and index == len(bodies) - 1 else "")
+        + "</Message>"
+        for index, text in enumerate(bodies)
+    )
     return Response(f"<Response>{body}</Response>", media_type="application/xml")
+
+
+@router.get("/audio/{token}.mp3")
+async def voice_note(token: str, c: ContainerDep) -> Response:
+    clip = await c.store.get(AUDIO, token) if re.fullmatch(r"[\w-]{32}", token) else None
+    if not clip or clip["expires_at"] <= time.time():
+        raise HTTPException(404)
+    return Response(base64.b64decode(clip["data"]), media_type="audio/mpeg")
 
 
 @router.get("")
