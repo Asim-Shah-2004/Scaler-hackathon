@@ -205,3 +205,10 @@ def test_name_questions_are_recognised():
 
     assert all(NAME_QUESTION.search(q) for q in ["whats my name", "what is my name?", "who am I", "मेरा नाम क्या है"])
     assert not NAME_QUESTION.search("my name is Asha")
+
+
+def test_profile_questions_are_recognised():
+    from app.agent.turn import PROFILE_QUESTION
+
+    assert all(PROFILE_QUESTION.search(q) for q in ["look up my profile", "show me my details", "what's in my profile"])
+    assert not PROFILE_QUESTION.search("update my profile name")
