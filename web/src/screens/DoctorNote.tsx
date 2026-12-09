@@ -40,7 +40,7 @@ export function DoctorNote() {
       { id: 'meds', heading: 'Medicines', lines: note.medications },
       { id: 'cycle', heading: 'Cycle', lines: note.cycle ? [note.cycle] : [] },
       { id: 'reports', heading: 'Reports', lines: note.reports },
-      { id: 'questions', heading: 'Her questions', lines: note.questions },
+      { id: 'questions', heading: "Patient's questions", lines: note.questions },
     ].filter(section => section.lines.length)
     const picture = bodyBox.current?.querySelector('canvas')
     if (picture && marks.length) sections.splice(1, 0, { id: 'body', heading: 'Where it hurts', lines: marks.slice(0, 6).map(mark => `${regionLabel(t, mark.region)}${mark.note ? ': ' + mark.note : ''}`), image: picture } as typeof sections[number])
@@ -63,7 +63,7 @@ export function DoctorNote() {
       {block('Medicines', note.medications)}
       {note.cycle && <section><h3>Cycle</h3><p>{note.cycle}</p></section>}
       {block('Reports', note.reports)}
-      {block('Her questions', note.questions)}
+      {block("Patient's questions", note.questions)}
       {note.her_words && <blockquote translate="yes">“{note.her_words}”</blockquote>}
     </article>}
     {note && !busy && <div className="doctor-actions">

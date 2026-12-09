@@ -13,8 +13,8 @@ from app.store import Doc, DocumentStore
 COLLECTION = "doctor_notes"
 FIELDS = ("chief_complaint", "history", "red_flags", "medications", "cycle", "reports", "questions", "her_words")
 
-WRITE = """You are a clinical scribe in India. Turn this woman's own words and app records into a short note
-for her doctor, in clear clinical English. Use only facts present below; never add diagnoses or numbers.
+WRITE = """You are a clinical scribe in India. Turn this patient's own words and app records into a short note
+for their doctor, in clear clinical English. Use only facts present below; never add diagnoses or numbers.
 Leave out anything not stated: no "not specified", "none mentioned" or guessed patterns.
 red_flags: warning signs a doctor would flag from her stated facts (for example pain or bleeding in pregnancy).
 questions: only questions she asked about her body or symptoms (never about schemes, money or the app), else empty.
@@ -26,7 +26,7 @@ Return JSON only with these keys:
 "cycle": one line or null,
 "reports": up to 4 lines from documents,
 "questions": up to 4 questions she wants answered,
-"her_words": one short quote of hers in her original language.
+"her_words": one short quote of the patient in their original language.
 
 Records:
 {records}
@@ -105,15 +105,15 @@ def render(note: Doc, user: Doc) -> str:
         ("Warning signs", "red_flags"),
         ("Medicines", "medications"),
         ("Reports", "reports"),
-        ("Her questions", "questions"),
+        ("Patient's questions", "questions"),
     ):
         if note[key]:
             blocks.append(title + "\n" + "\n".join(f"- {line}" for line in note[key]))
     if note["cycle"]:
         blocks.append(f"Cycle: {note['cycle']}")
     if note["her_words"]:
-        blocks.append(f'In her words: "{note["her_words"]}"')
-    blocks.append("Prepared from her voice conversations with Sakhi, CARE RELAY.")
+        blocks.append(f'In the patient\'s words: "{note["her_words"]}"')
+    blocks.append("Prepared from the patient's voice conversations with Sakhi, CARE RELAY.")
     return "\n\n".join(blocks)
 
 
