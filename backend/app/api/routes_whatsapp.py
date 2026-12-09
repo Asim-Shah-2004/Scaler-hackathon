@@ -210,11 +210,14 @@ async def _voice_reply(c: Container, user: Doc, audio: dict[int, str | None], co
     if not clips or not all(clips):
         return None
     token = secrets.token_urlsafe(24)
-    data = b"".join(base64.b64decode(clip or "") for clip in clips)
-    await c.store.put(
-        AUDIO,
-        {"id": token, "user_id": user["id"], "data": base64.b64encode(data).decode(), "expires_at": time.time() + 3600},
+    expires = time.time() + 3600
+    await asyncio.gather(
+        *(
+            c.store.put(AUDIO, {"id": f"{token}.{index}", "user_id": user["id"], "data": clip, "expires_at": expires})
+            for index, clip in enumerate(clips)
+        )
     )
+    await c.store.put(AUDIO, {"id": token, "user_id": user["id"], "count": len(clips), "expires_at": expires})
     return c.settings.whatsapp_webhook_url.rsplit("/", 1)[0] + f"/audio/{token}.mp3"
 
 
@@ -271,7 +274,8 @@ async def voice_note(token: str, c: ContainerDep) -> Response:
     clip = await c.store.get(AUDIO, token) if re.fullmatch(r"[\w-]{32}", token) else None
     if not clip or clip["expires_at"] <= time.time():
         raise HTTPException(404)
-    return Response(base64.b64decode(clip["data"]), media_type="audio/mpeg")
+    pieces = await asyncio.gather(*(c.store.get(AUDIO, f"{token}.{index}") for index in range(clip["count"])))
+    return Response(b"".join(base64.b64decode(piece["data"]) for piece in pieces if piece), media_type="audio/mpeg")
 
 
 @router.get("")
