@@ -20,6 +20,9 @@ PROFILE_FIELDS = (
     "topics",
     "profile_preferences",
     "period_alias",
+    "state",
+    "children",
+    "low_income",
 )
 
 

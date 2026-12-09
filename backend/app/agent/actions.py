@@ -81,6 +81,9 @@ class UpdateProfile(_Action):
     gender: Literal["female", "male", "other", "undisclosed"] | None = None
     period_alias: str | None = Field(None, max_length=32, pattern=r"^[^\r\n]*$")
     profile_preferences: list[Annotated[str, Field(min_length=1, max_length=240)]] | None = Field(None, max_length=10)
+    state: str | None = Field(None, max_length=40)
+    children: int | None = Field(None, ge=0, le=15)
+    low_income: bool | None = None
 
 
 class ShowInfo(_Action):

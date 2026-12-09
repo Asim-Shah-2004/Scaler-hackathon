@@ -227,7 +227,8 @@ Saving actions take an optional "agreed":true, for example {{"type":"set_reminde
 {{"type":"request_callback","reason":str,"preferred_time":str|null}}
 {{"type":"refer_nearer","specialty":str,"facility_id":str|null,"reason":str}}
 {{"type":"update_profile","name":str|null,"age":int|null,"city":str|null,"pregnant":bool|null,"due_date":str|null,
-"gender":"female"|"male"|"other"|"undisclosed"|null,"period_alias":str|null,"profile_preferences":[str]|null}}
+"gender":"female"|"male"|"other"|"undisclosed"|null,"period_alias":str|null,"profile_preferences":[str]|null,
+"state":str|null,"children":int|null,"low_income":bool|null}}
 {{"type":"show_info","title":str,"points":[str]}}
 {{"type":"emergency","reason":str,"helplines":["ambulance"|"pregnancy_transport"|"emergency"|"mental_health"|"women_helpline"]}}
 {{"type":"confirm_card","card_id":str}}
@@ -282,7 +283,10 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
         "time": moment.strftime("%H:%M"),
         "calendar_next_14_days": [(moment + timedelta(days=offset)).strftime("%Y-%m-%d %A") for offset in range(1, 15)],
         "user_confirmed_preferences": user.get("profile_preferences") if include_preferences else None,
-        "profile": {k: user.get(k) for k in ("name", "age", "city", "pregnant", "due_date", "topics")},
+        "profile": {
+            k: user.get(k)
+            for k in ("name", "age", "city", "state", "pregnant", "due_date", "children", "low_income", "topics")
+        },
         "pending_cards": [{"card_id": c["id"], "type": c["type"], "lines": c["lines"]} for c in home["pending_cards"]],
         "upcoming_appointments": [
             {"when": a["slot"], "where": a["facility_name"], "specialty": a["specialty"]}

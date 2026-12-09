@@ -110,6 +110,9 @@ class ProfilePatch(BaseModel):
     topics: list[str] | None = Field(None, max_length=8)
     period_alias: str | None = Field(None, max_length=32, pattern=r"^[^\r\n]*$")
     profile_preferences: list[Preference] | None = Field(None, max_length=10)
+    state: str | None = Field(None, max_length=40)
+    children: int | None = Field(None, ge=0, le=15)
+    low_income: bool | None = None
 
 
 class PeriodLog(BaseModel):
