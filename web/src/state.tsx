@@ -19,7 +19,7 @@ export type AppView = { route: Route; overlay: Overlay; revision: number; naviga
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
-  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle' || requested === 'watch' || requested === 'benefits' || requested === 'doctor') return requested
+  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle' || requested === 'watch' || requested === 'benefits' || requested === 'doctor' || requested === 'care' || requested === 'clinics' || requested === 'nutrition') return requested
   return linkedWorkspacePanel() ? 'workspace' : 'home'
 }
 
