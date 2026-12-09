@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 import httpx
@@ -6,10 +7,20 @@ from pydantic import BaseModel
 
 from app.api.deps import ContainerDep, UserDep
 from app.core.ratelimit import TokenBucket
+from app.domain import pregnancy
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
 from app.services import benefits, doctor_note, whatsapp_out
 
 router = APIRouter(prefix="/v1/me", tags=["care"])
+
+
+@router.get("/pregnancy")
+async def get_pregnancy(user: UserDep) -> dict:
+    if user.get("gender") == "male":
+        raise HTTPException(404, "not_available")
+    return pregnancy.summary(user, date.today())
+
+
 NOTE_LIMIT = TokenBucket(capacity=6, refill_per_second=0.05)
 SEND_LIMIT = TokenBucket(capacity=6, refill_per_second=0.05)
 

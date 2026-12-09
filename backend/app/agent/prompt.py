@@ -1,9 +1,9 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 import orjson
 
 from app.core.clock import now
-from app.domain import facilities
+from app.domain import facilities, pregnancy
 from app.services import benefits
 from app.store import Doc
 from app.voice.languages import Language
@@ -325,6 +325,7 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
         ],
         "reminders": [{"title": r["title"], "times": r["times"]} for r in home["reminders"][:6]],
         "government_benefits": benefits.brief(user),
+        "pregnancy_week": pregnancy.week_of(user.get("due_date"), date.today()) if user.get("pregnant") else None,
         "cycle": home["cycle"],
         "nearby_facilities": [
             {
