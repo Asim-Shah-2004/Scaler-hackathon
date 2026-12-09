@@ -12,14 +12,14 @@ import { prepareOfflineLaya } from './lib/offlineLaya'
 import type { AnatomyModel } from './lib/anatomy'
 import type { AppConfig, BodyRegion, CyclePanel, Home, LessonTopic, Profile, ProviderSearchContext, WorkspacePanel } from './lib/types'
 
-export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace' | 'nutrition' | 'watch'
+export type Route = 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'workspace' | 'nutrition' | 'watch' | 'benefits' | 'doctor'
 export type Overlay = { kind: 'voice' | 'chat'; seed?: string; welcome?: boolean; tour?: 'start' | 'next' | 'previous' | 'end'; tourId?: number } | null
 export type ChatTour = { feature: string; step: number; total: number }
 export type AppView = { route: Route; overlay: Overlay; revision: number; navigationRevision: number; chatTour?: ChatTour; providerSearches?: Partial<Record<ProviderSearchContext['directory'], ProviderSearchContext>>; latestProviderDirectory?: ProviderSearchContext['directory']; bodyRegion?: BodyRegion; workspacePanel?: WorkspacePanel; anatomyTopic?: LessonTopic; anatomyModel?: AnatomyModel; cyclePanel?: CyclePanel; cycleDay?: string; cycleEditing?: boolean }
 
 function linkedRoute(): Route {
   const requested = new URLSearchParams(window.location.search).get('open')
-  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle' || requested === 'watch') return requested
+  if (requested === 'visits' || requested === 'reminders' || requested === 'profile' || requested === 'cycle' || requested === 'watch' || requested === 'benefits' || requested === 'doctor') return requested
   return linkedWorkspacePanel() ? 'workspace' : 'home'
 }
 

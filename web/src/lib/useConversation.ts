@@ -57,7 +57,7 @@ const diarySaveClaim = /\bsaved\b.{0,45}\b(?:diary|period|cycle|entry)\b|\b(?:di
 
 function visibleNow(view?: AppView): string | undefined {
   if (!view) return undefined
-  const names: Record<string, string> = { home: 'home screen', visits: 'visits', reminders: 'reminders', cycle: 'cycle tracker', care: 'care team', clinics: 'clinics map', profile: 'profile', workspace: 'care workspace', nutrition: 'meal planner', watch: 'watch data', chat: 'chat', voice: 'live voice screen' }
+  const names: Record<string, string> = { home: 'home screen', visits: 'visits', reminders: 'reminders', cycle: 'cycle tracker', care: 'care team', clinics: 'clinics map', profile: 'profile', workspace: 'care workspace', nutrition: 'meal planner', watch: 'watch data', benefits: 'benefits page', doctor: 'doctor note', chat: 'chat', voice: 'live voice screen' }
   const route = names[view.route] ?? view.route
   const page = view.route === 'workspace' && view.workspacePanel ? `${route}, ${view.workspacePanel === 'body' ? '3D body map' : view.workspacePanel}`
     : view.route === 'cycle' && view.cyclePanel ? `${route}, ${view.cyclePanel}` : route

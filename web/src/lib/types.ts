@@ -275,7 +275,7 @@ export interface DocumentDraft {
 }
 
 export type UiAction =
-  | { type: 'navigate'; reminder_title?: string; reminder_day?: string; reminder_time?: string; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' | 'watch' }
+  | { type: 'navigate'; reminder_title?: string; reminder_day?: string; reminder_time?: string; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' | 'watch' | 'benefits' | 'doctor' }
   | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
   | { type: 'open_cycle_view'; sample_days?: number; panel?: CyclePanel; submit?: boolean; day?: string | null; month?: 'next' | 'previous' | null; draft?: Partial<CycleDayDraft> | null; remove_symptom?: 'cramps' | null }
   | { type: 'show_body_map'; region?: BodyRegion | null }
@@ -294,3 +294,7 @@ export type UiAction =
   | { type: 'start_tour' }
   | { type: 'new_chat' }
   | { type: 'end_conversation' }
+
+export type Scheme = { id: string; name: string; short: string; level: string; category: string; benefit: string; amount_inr: number | null; documents: string[]; how_to_apply: string; helpline: string | null; source_url: string; conditions: string | null; needs: string[]; status: string }
+export type Benefits = { eligible: Scheme[]; possible: Scheme[]; total_inr: number; ask: string[]; state: string | null }
+export type DoctorNote = { chief_complaint: string; history: string[]; red_flags: string[]; medications: string[]; cycle: string | null; reports: string[]; questions: string[]; her_words: string; text: string; created_at: string }
