@@ -1,0 +1,852 @@
+[
+  {
+    "id": "pmmvy",
+    "name": "Pradhan Mantri Matru Vandana Yojana",
+    "short": "PMMVY",
+    "level": "central",
+    "category": "pregnancy",
+    "benefit": "You get 5,000 rupees for your first child, and 6,000 rupees for a second child if she is a girl, paid to your bank account.",
+    "amount_inr": 5000,
+    "eligibility": {
+      "pregnant": true,
+      "max_children": 2,
+      "notes": "The second child benefit is only when the second child is a girl."
+    },
+    "documents": [
+      "Aadhaar card",
+      "Mother and child protection card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register at your anganwadi centre or with your ASHA worker, or on pmmvy.wcd.gov.in.",
+    "helpline": "14408",
+    "source_url": "https://www.myscheme.gov.in/schemes/pmmvy",
+    "status": "active"
+  },
+  {
+    "id": "jsy",
+    "name": "Janani Suraksha Yojana",
+    "short": "JSY",
+    "level": "central",
+    "category": "childbirth",
+    "benefit": "You get cash when you deliver your baby in a government hospital or an approved private hospital; in rural areas of low performing states it is 1,400 rupees.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "institutional_delivery": true,
+      "notes": "The amount depends on your state and on rural or urban area."
+    },
+    "documents": [
+      "Aadhaar card",
+      "Mother and child protection card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register your pregnancy with your ASHA worker or ANM; the money comes after delivery in hospital.",
+    "helpline": "104",
+    "source_url": "https://en.vikaspedia.in/viewcontent/health/nrhm/national-health-programmes-1/janani-suraksha-yojana",
+    "status": "active"
+  },
+  {
+    "id": "jssk",
+    "name": "Janani Shishu Suraksha Karyakram",
+    "short": "JSSK",
+    "level": "central",
+    "category": "childbirth",
+    "benefit": "Delivery, including caesarean, is free in government hospitals, with free medicines, tests, food, blood and transport, and free treatment for a sick baby up to one year.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "institutional_delivery": true
+    },
+    "documents": [
+      "Mother and child protection card"
+    ],
+    "how_to_apply": "Go to any government hospital or call 102 or 108 for a free ambulance.",
+    "helpline": "102",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1843841",
+    "status": "active"
+  },
+  {
+    "id": "pmsma",
+    "name": "Pradhan Mantri Surakshit Matritva Abhiyan",
+    "short": "PMSMA",
+    "level": "central",
+    "category": "pregnancy",
+    "benefit": "You get a free pregnancy check-up by a doctor on a fixed day every month at a government health centre.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "notes": "Meant for the second and third trimester of pregnancy."
+    },
+    "documents": [
+      "Mother and child protection card"
+    ],
+    "how_to_apply": "Go to your nearest PHC or government hospital on the PMSMA day; ask your ASHA for the date.",
+    "helpline": "104",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2239637",
+    "status": "active"
+  },
+  {
+    "id": "suman",
+    "name": "Surakshit Matritva Aashwasan",
+    "short": "SUMAN",
+    "level": "central",
+    "category": "childbirth",
+    "benefit": "Every pregnant woman and newborn gets free, respectful care at government health facilities, and no one can be turned away.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true
+    },
+    "documents": [
+      "Mother and child protection card"
+    ],
+    "how_to_apply": "Go to any government health facility; call 102 or 108 for transport.",
+    "helpline": "104",
+    "source_url": "https://www.nhm.gov.in/images/pdf/maternal-health/iec/Print-material/Suman_Brochure.pdf",
+    "status": "active"
+  },
+  {
+    "id": "laqshya",
+    "name": "LaQshya Labour Room Quality Improvement Initiative",
+    "short": "LaQshya",
+    "level": "central",
+    "category": "childbirth",
+    "benefit": "Government labour rooms and maternity theatres are improved so you get safe and respectful care during delivery.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "institutional_delivery": true
+    },
+    "documents": [],
+    "how_to_apply": "Deliver at a government hospital; you do not need to apply.",
+    "helpline": null,
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2239637",
+    "status": "active"
+  },
+  {
+    "id": "pmjay",
+    "name": "Ayushman Bharat Pradhan Mantri Jan Arogya Yojana",
+    "short": "PM-JAY",
+    "level": "central",
+    "category": "health_cover",
+    "benefit": "Your family gets free hospital treatment up to 5 lakh rupees a year in listed hospitals, including delivery and many women's health treatments.",
+    "amount_inr": null,
+    "eligibility": {
+      "bpl_or_low_income": true,
+      "notes": "Your family must be on the eligible list; check on the Ayushman app or beneficiary.nha.gov.in."
+    },
+    "documents": [
+      "Aadhaar card",
+      "Ration card"
+    ],
+    "how_to_apply": "Check your name at beneficiary.nha.gov.in or at a Common Service Centre, and get your Ayushman card made.",
+    "helpline": "14555",
+    "source_url": "https://pmjay.gov.in/",
+    "status": "active"
+  },
+  {
+    "id": "icds-thr",
+    "name": "Anganwadi Services Take Home Ration under POSHAN 2.0",
+    "short": "Take Home Ration",
+    "level": "central",
+    "category": "nutrition",
+    "benefit": "You get free food rations every month from the anganwadi while you are pregnant and until your baby is six months old.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true
+    },
+    "documents": [
+      "Mother and child protection card",
+      "Aadhaar card"
+    ],
+    "how_to_apply": "Register at your nearest anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1945842",
+    "status": "active"
+  },
+  {
+    "id": "ssy",
+    "name": "Sukanya Samriddhi Account",
+    "short": "Sukanya Samriddhi",
+    "level": "central",
+    "category": "girl_child",
+    "benefit": "You can open a savings account for your daughter with as little as 250 rupees a year, and it earns high, tax-free interest.",
+    "amount_inr": null,
+    "eligibility": {
+      "girl_child": true,
+      "max_age": 10,
+      "notes": "Open before she turns 10; up to two daughters per family."
+    },
+    "documents": [
+      "Girl's birth certificate",
+      "Parent's Aadhaar card",
+      "Address proof"
+    ],
+    "how_to_apply": "Open the account at a post office or a bank.",
+    "helpline": null,
+    "source_url": "https://cleartax.in/s/sukanya-samriddhi-yojana",
+    "status": "active"
+  },
+  {
+    "id": "menstrual-hygiene-scheme",
+    "name": "Menstrual Hygiene Scheme",
+    "short": "Sanitary napkin packs",
+    "level": "central",
+    "category": "menstrual",
+    "benefit": "Girls aged 10 to 19 in rural areas can buy a pack of six sanitary napkins for 6 rupees from the ASHA worker.",
+    "amount_inr": null,
+    "eligibility": {
+      "min_age": 10,
+      "max_age": 19,
+      "notes": "For adolescent girls in rural areas."
+    },
+    "documents": [],
+    "how_to_apply": "Ask your ASHA worker.",
+    "helpline": null,
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1945842",
+    "status": "active"
+  },
+  {
+    "id": "suvidha-napkin",
+    "name": "Pradhan Mantri Bhartiya Janaushadhi Pariyojana Suvidha Sanitary Napkin",
+    "short": "Suvidha pads",
+    "level": "central",
+    "category": "menstrual",
+    "benefit": "You can buy Suvidha sanitary pads for 1 rupee per pad at any Jan Aushadhi medicine shop.",
+    "amount_inr": null,
+    "eligibility": {},
+    "documents": [],
+    "how_to_apply": "Go to your nearest Jan Aushadhi Kendra.",
+    "helpline": null,
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1945842",
+    "status": "active"
+  },
+  {
+    "id": "mh-lek-ladki",
+    "name": "Lek Ladki Yojana",
+    "short": "Lek Ladki",
+    "level": "Maharashtra",
+    "category": "girl_child",
+    "benefit": "Your daughter gets 1,01,000 rupees in parts, from birth until she turns 18.",
+    "amount_inr": 101000,
+    "eligibility": {
+      "girl_child": true,
+      "bpl_or_low_income": true,
+      "notes": "For yellow or orange ration card families; girls born on or after 1 April 2023. It replaced Majhi Kanya Bhagyashree.",
+      "states": [
+        "Maharashtra"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Yellow or orange ration card",
+      "Aadhaar card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply at your anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://en.vikaspedia.in/viewcontent/schemesall/state-specific-schemes/welfare-schemes-of-maharashtra/lek-ladki-scheme",
+    "status": "active"
+  },
+  {
+    "id": "mh-ladki-bahin",
+    "name": "Mukhyamantri Majhi Ladki Bahin Yojana",
+    "short": "Ladki Bahin",
+    "level": "Maharashtra",
+    "category": "general_women",
+    "benefit": "Eligible women get 1,500 rupees every month in their bank account.",
+    "amount_inr": null,
+    "eligibility": {
+      "bpl_or_low_income": true,
+      "min_age": 21,
+      "notes": "For Maharashtra women from low income families.",
+      "states": [
+        "Maharashtra"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Income certificate",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply through the Ladki Bahin portal or at your anganwadi centre.",
+    "helpline": "181",
+    "source_url": "https://www.myscheme.gov.in/schemes/mmlby",
+    "status": "active"
+  },
+  {
+    "id": "mp-ladli-laxmi",
+    "name": "Mukhyamantri Ladli Laxmi Yojana",
+    "short": "Ladli Laxmi",
+    "level": "Madhya Pradesh",
+    "category": "girl_child",
+    "benefit": "Your daughter gets about 1,43,000 rupees in parts as she studies, with the last 1 lakh at age 21.",
+    "amount_inr": 143000,
+    "eligibility": {
+      "girl_child": true,
+      "notes": "She must study up to class 12 and not marry before the legal age.",
+      "states": [
+        "Madhya Pradesh"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Samagra ID",
+      "Aadhaar card"
+    ],
+    "how_to_apply": "Apply at your anganwadi centre or on ladlilaxmi.mp.gov.in.",
+    "helpline": "0755-2700800",
+    "source_url": "https://myscheme.gov.in/schemes/lly",
+    "status": "active"
+  },
+  {
+    "id": "mp-ladli-behna",
+    "name": "Mukhyamantri Ladli Behna Yojana",
+    "short": "Ladli Behna",
+    "level": "Madhya Pradesh",
+    "category": "general_women",
+    "benefit": "Eligible women get 1,500 rupees every month in their bank account.",
+    "amount_inr": null,
+    "eligibility": {
+      "min_age": 21,
+      "max_age": 60,
+      "bpl_or_low_income": true,
+      "states": [
+        "Madhya Pradesh"
+      ]
+    },
+    "documents": [
+      "Samagra ID",
+      "Aadhaar card",
+      "Bank account linked to Aadhaar"
+    ],
+    "how_to_apply": "Registration is done at camps by the gram panchayat or ward office.",
+    "helpline": "181",
+    "source_url": "https://myscheme.gov.in/schemes/cmlby",
+    "status": "active"
+  },
+  {
+    "id": "up-kanya-sumangala",
+    "name": "Mukhyamantri Kanya Sumangala Yojana",
+    "short": "Kanya Sumangala",
+    "level": "Uttar Pradesh",
+    "category": "girl_child",
+    "benefit": "Your daughter gets up to 25,000 rupees in six parts, starting with 5,000 at birth, until she finishes school or college.",
+    "amount_inr": 25000,
+    "eligibility": {
+      "girl_child": true,
+      "max_children": 2,
+      "notes": "For girls born on or after 1 April 2019 in Uttar Pradesh.",
+      "states": [
+        "Uttar Pradesh"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Aadhaar card",
+      "Income certificate",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply online at mksy.up.gov.in or at the block or district office.",
+    "helpline": null,
+    "source_url": "https://mksy.up.gov.in",
+    "status": "active"
+  },
+  {
+    "id": "br-kanya-utthan",
+    "name": "Mukhyamantri Kanya Utthan Yojana",
+    "short": "Kanya Utthan",
+    "level": "Bihar",
+    "category": "girl_child",
+    "benefit": "Your daughter gets money at birth, for school, for sanitary napkins and uniforms, and a larger amount when she passes class 12 and graduates.",
+    "amount_inr": null,
+    "eligibility": {
+      "girl_child": true,
+      "notes": "Amounts differ by stage; graduation payment is reported as 25,000 or 50,000.",
+      "states": [
+        "Bihar"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Bank account passbook",
+      "Marksheet"
+    ],
+    "how_to_apply": "Birth stage through the anganwadi; study stages through the Medhasoft portal.",
+    "helpline": null,
+    "source_url": "https://en.vikaspedia.in/viewcontent/schemesall/state-specific-schemes/welfare-schemes-of-bihar/mukhyamantri-kanya-utthaan-yojana--mkuy-",
+    "status": "active"
+  },
+  {
+    "id": "rj-igmpy",
+    "name": "Indira Gandhi Matritva Poshan Yojana",
+    "short": "IGMPY",
+    "level": "Rajasthan",
+    "category": "pregnancy",
+    "benefit": "You get 6,000 rupees in five parts for your second pregnancy, for check-ups, delivery and your baby's vaccines.",
+    "amount_inr": 6000,
+    "eligibility": {
+      "pregnant": true,
+      "notes": "For the second child; cannot be taken with PMMVY for the same pregnancy.",
+      "states": [
+        "Rajasthan"
+      ]
+    },
+    "documents": [
+      "Jan Aadhaar card",
+      "Aadhaar card",
+      "Mother and child protection card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register at your anganwadi centre or with the ANM; no separate form is needed for each part.",
+    "helpline": null,
+    "source_url": "https://www.drishtiias.com/state-pcs-current-affairs/indira-gandhi-matritva-poshan-yojana",
+    "status": "active"
+  },
+  {
+    "id": "rj-lado-protsahan",
+    "name": "Lado Protsahan Yojana",
+    "short": "Lado Protsahan",
+    "level": "Rajasthan",
+    "category": "girl_child",
+    "benefit": "Your daughter gets 1 lakh rupees in parts from birth until she finishes graduation.",
+    "amount_inr": 100000,
+    "eligibility": {
+      "girl_child": true,
+      "notes": "For girls born on or after 1 August 2024; it replaced Rajshri Yojana.",
+      "states": [
+        "Rajasthan"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Jan Aadhaar card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register when your daughter is born in a government or approved hospital.",
+    "helpline": null,
+    "source_url": "https://www.thestatesman.com/india/raj-govts-lado-protsahan-yojana-for-new-born-girl-child-1503375810.html",
+    "status": "active"
+  },
+  {
+    "id": "gj-namo-shri",
+    "name": "Namo Shri Yojana",
+    "short": "Namo Shri",
+    "level": "Gujarat",
+    "category": "pregnancy",
+    "benefit": "You get 12,000 rupees from pregnancy until after delivery.",
+    "amount_inr": 12000,
+    "eligibility": {
+      "pregnant": true,
+      "notes": "For the first two live children.",
+      "states": [
+        "Gujarat"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Mother and child protection card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register at your anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://en.vikaspedia.in/viewcontent/schemesall/state-specific-schemes/welfare-schemes-of-gujarat/namo-shree-yojana",
+    "status": "active"
+  },
+  {
+    "id": "gj-vahli-dikri",
+    "name": "Vahli Dikri Yojana",
+    "short": "Vahli Dikri",
+    "level": "Gujarat",
+    "category": "girl_child",
+    "benefit": "Your daughter gets about 1,10,000 rupees in parts: at class 1, at class 9, and 1 lakh at age 18.",
+    "amount_inr": 110000,
+    "eligibility": {
+      "girl_child": true,
+      "max_children": 2,
+      "bpl_or_low_income": true,
+      "notes": "For girls born on or after 2 August 2019.",
+      "states": [
+        "Gujarat"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Aadhaar card",
+      "Income certificate",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply at your anganwadi centre or the district women and child office.",
+    "helpline": null,
+    "source_url": "https://myscheme.gov.in/schemes/vdy",
+    "status": "active"
+  },
+  {
+    "id": "ka-thayi-bhagya",
+    "name": "Thayi Bhagya",
+    "short": "Thayi Bhagya",
+    "level": "Karnataka",
+    "category": "childbirth",
+    "benefit": "You can deliver for free at a listed private hospital near your home.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "bpl_or_low_income": true,
+      "institutional_delivery": true,
+      "notes": "For BPL, SC or ST women.",
+      "states": [
+        "Karnataka"
+      ]
+    },
+    "documents": [
+      "BPL card",
+      "Aadhaar card",
+      "Mother and child protection card"
+    ],
+    "how_to_apply": "Ask your ASHA or PHC for the list of listed private hospitals.",
+    "helpline": null,
+    "source_url": "https://www.myscheme.gov.in/schemes/thayi-bhagya",
+    "status": "unclear"
+  },
+  {
+    "id": "ka-bhagyalakshmi",
+    "name": "Bhagyalakshmi Scheme",
+    "short": "Bhagyalakshmi",
+    "level": "Karnataka",
+    "category": "girl_child",
+    "benefit": "Money is saved in your daughter's name and paid when she grows up.",
+    "amount_inr": null,
+    "eligibility": {
+      "girl_child": true,
+      "max_children": 2,
+      "bpl_or_low_income": true,
+      "states": [
+        "Karnataka"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "BPL card",
+      "Aadhaar card"
+    ],
+    "how_to_apply": "Apply at your anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://myscheme.gov.in/schemes/bys",
+    "status": "unclear"
+  },
+  {
+    "id": "tn-muthulakshmi",
+    "name": "Dr Muthulakshmi Reddy Maternity Benefit Scheme",
+    "short": "Muthulakshmi scheme",
+    "level": "Tamil Nadu",
+    "category": "pregnancy",
+    "benefit": "You get 18,000 rupees, part as cash and part as nutrition kits, for your first two deliveries.",
+    "amount_inr": 18000,
+    "eligibility": {
+      "pregnant": true,
+      "max_children": 2,
+      "min_age": 19,
+      "states": [
+        "Tamil Nadu"
+      ]
+    },
+    "documents": [
+      "PICME number",
+      "Aadhaar card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register your pregnancy with your VHN or PHC to get a PICME number.",
+    "helpline": "102",
+    "source_url": "https://en.vikaspedia.in/viewcontent/schemesall/state-specific-schemes/welfare-schemes-of-tamil-nadu/dr-muthulakshmi-reddy-maternity-benefit-scheme",
+    "status": "active"
+  },
+  {
+    "id": "tg-mch-kit",
+    "name": "Mother and Child Health Kit",
+    "short": "MCH Kit (formerly KCR Kit)",
+    "level": "Telangana",
+    "category": "newborn",
+    "benefit": "After delivery in a government hospital you get a kit of baby care items.",
+    "amount_inr": null,
+    "eligibility": {
+      "institutional_delivery": true,
+      "notes": "Formerly called KCR Kit; the cash part may have changed.",
+      "states": [
+        "Telangana"
+      ]
+    },
+    "documents": [
+      "Mother and child protection card"
+    ],
+    "how_to_apply": "Deliver at a government hospital; the kit is given there.",
+    "helpline": null,
+    "source_url": "https://en.wikipedia.org/wiki/Amma_Odi_%26_KCR_Kit",
+    "status": "unclear"
+  },
+  {
+    "id": "ap-ntr-baby-kit",
+    "name": "NTR Baby Kit Scheme",
+    "short": "NTR Baby Kit",
+    "level": "Andhra Pradesh",
+    "category": "newborn",
+    "benefit": "After delivery in a government hospital you get a baby kit with 11 items worth 1,410 rupees.",
+    "amount_inr": null,
+    "eligibility": {
+      "institutional_delivery": true,
+      "notes": "Not for private hospital deliveries.",
+      "states": [
+        "Andhra Pradesh"
+      ]
+    },
+    "documents": [
+      "Aadhaar card"
+    ],
+    "how_to_apply": "Deliver at a government hospital; the kit is given to you.",
+    "helpline": null,
+    "source_url": "https://thesouthfirst.com/andhrapradesh/andhra-pradesh-set-to-provide-ntr-baby-kits-to-parents-of-2-45-lakh-newborns-at-govt-hospitals-each-year/",
+    "status": "active"
+  },
+  {
+    "id": "ap-thalli-bidda",
+    "name": "Thalli Bidda Express",
+    "short": "Thalli Bidda Express",
+    "level": "Andhra Pradesh",
+    "category": "childbirth",
+    "benefit": "You get free transport to the hospital for check-ups and delivery, and a free ride home with your baby.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "states": [
+        "Andhra Pradesh"
+      ]
+    },
+    "documents": [],
+    "how_to_apply": "Call 102.",
+    "helpline": "102",
+    "source_url": "https://deccanherald.com/india/andhra-pradesh/andhra-pradesh-to-deploy-500-thalli-bidda-express-vehicles-for-mothers-newborns-4080231",
+    "status": "active"
+  },
+  {
+    "id": "kl-thinkal",
+    "name": "Thinkal Menstrual Cup Project",
+    "short": "Thinkal",
+    "level": "Kerala",
+    "category": "menstrual",
+    "benefit": "Women can get a free reusable menstrual cup.",
+    "amount_inr": null,
+    "eligibility": {
+      "notes": "Given through local bodies and Kudumbashree.",
+      "states": [
+        "Kerala"
+      ]
+    },
+    "documents": [],
+    "how_to_apply": "Ask your panchayat, municipality or Kudumbashree unit.",
+    "helpline": null,
+    "source_url": "https://theprint.in/india/thinkal-project-distributes-7-5-lakh-menstrual-cups-nationwide-cutting-waste-and-carbon-emissions/2339111",
+    "status": "active"
+  },
+  {
+    "id": "wb-kanyashree",
+    "name": "Kanyashree Prakalpa",
+    "short": "Kanyashree",
+    "level": "West Bengal",
+    "category": "girl_child",
+    "benefit": "Unmarried girls in school get 1,000 rupees a year from age 13, and 25,000 rupees once at age 18.",
+    "amount_inr": null,
+    "eligibility": {
+      "girl_child": true,
+      "min_age": 13,
+      "max_age": 19,
+      "notes": "She must be unmarried and studying.",
+      "states": [
+        "West Bengal"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Bank account passbook",
+      "School certificate"
+    ],
+    "how_to_apply": "Apply through your school or college, or on wbkanyashree.gov.in.",
+    "helpline": null,
+    "source_url": "https://s24pgs.gov.in/kanyashree-prakalpa/",
+    "status": "active"
+  },
+  {
+    "id": "wb-lakshmir-bhandar",
+    "name": "Lakshmir Bhandar",
+    "short": "Lakshmir Bhandar",
+    "level": "West Bengal",
+    "category": "general_women",
+    "benefit": "Women get money every month in their bank account; SC and ST women get a little more.",
+    "amount_inr": null,
+    "eligibility": {
+      "min_age": 25,
+      "max_age": 60,
+      "notes": "You must be enrolled in Swasthya Sathi.",
+      "states": [
+        "West Bengal"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Swasthya Sathi card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply at a Duare Sarkar camp.",
+    "helpline": null,
+    "source_url": "https://www.myscheme.gov.in/schemes/lbs-wb",
+    "status": "active"
+  },
+  {
+    "id": "od-mamata-pmmvy",
+    "name": "Mamata cum Pradhan Mantri Matru Vandana Yojana",
+    "short": "Mamata",
+    "level": "Odisha",
+    "category": "pregnancy",
+    "benefit": "You get 10,000 rupees for pregnancy and delivery, or 12,000 rupees if your baby is a girl.",
+    "amount_inr": null,
+    "eligibility": {
+      "pregnant": true,
+      "notes": "Mamata was merged with PMMVY.",
+      "states": [
+        "Odisha"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Mother and child protection card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Register at your anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://www.deccanchronicle.com/nation/odisha-to-give-rs-12000-for-girl-child-birth-under-merged-mamata-pmmvy-scheme-1878993",
+    "status": "active"
+  },
+  {
+    "id": "od-subhadra",
+    "name": "Subhadra Yojana",
+    "short": "Subhadra",
+    "level": "Odisha",
+    "category": "general_women",
+    "benefit": "Eligible women get 50,000 rupees over five years, 10,000 rupees a year in two parts.",
+    "amount_inr": 50000,
+    "eligibility": {
+      "min_age": 21,
+      "max_age": 60,
+      "states": [
+        "Odisha"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply at the anganwadi centre, block office or online Subhadra portal.",
+    "helpline": null,
+    "source_url": "https://wcd.odisha.gov.in/sites/default/files/2026-06/2025-26%20Budget%20Speech.pdf",
+    "status": "active"
+  },
+  {
+    "id": "pb-udaan",
+    "name": "Udaan Scheme",
+    "short": "Udaan",
+    "level": "Punjab",
+    "category": "menstrual",
+    "benefit": "Needy women and girls get free sanitary pads every month from the anganwadi.",
+    "amount_inr": null,
+    "eligibility": {
+      "bpl_or_low_income": true,
+      "states": [
+        "Punjab"
+      ]
+    },
+    "documents": [],
+    "how_to_apply": "Ask at your anganwadi centre.",
+    "helpline": null,
+    "source_url": "https://www.tribuneindia.com/news/amritsar/udaan-scheme-1-lakh-women-to-receive-sanitary-pads-for-free-260344",
+    "status": "unclear"
+  },
+  {
+    "id": "pb-ashirwad",
+    "name": "Ashirwad Scheme",
+    "short": "Ashirwad",
+    "level": "Punjab",
+    "category": "girl_child",
+    "benefit": "Poor families get 51,000 rupees for a daughter's marriage.",
+    "amount_inr": 51000,
+    "eligibility": {
+      "girl_child": true,
+      "max_children": 2,
+      "bpl_or_low_income": true,
+      "notes": "For SC, BC and economically weaker families.",
+      "states": [
+        "Punjab"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Income certificate",
+      "Marriage proof",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Apply on the Ashirwad portal or at the district social welfare office.",
+    "helpline": null,
+    "source_url": "https://myscheme.gov.in/hi/schemes/asd",
+    "status": "active"
+  },
+  {
+    "id": "dl-lakhpati-bitiya",
+    "name": "Delhi Lakhpati Bitiya Yojana",
+    "short": "Lakhpati Bitiya",
+    "level": "Delhi",
+    "category": "girl_child",
+    "benefit": "Your daughter gets money at birth and at school stages, kept for her future; it replaced the Ladli scheme.",
+    "amount_inr": null,
+    "eligibility": {
+      "girl_child": true,
+      "max_children": 2,
+      "bpl_or_low_income": true,
+      "notes": "Family must live in Delhi for 3 years and earn under 1.2 lakh a year.",
+      "states": [
+        "Delhi"
+      ]
+    },
+    "documents": [
+      "Birth certificate",
+      "Residence proof",
+      "Income certificate",
+      "Aadhaar card"
+    ],
+    "how_to_apply": "Apply through the Delhi women and child development department.",
+    "helpline": null,
+    "source_url": "https://www.tribuneindia.com/news/delhi/govt-notifies-lakhpati-bitiya-scheme-will-replace-ladli-plan-from-today/",
+    "status": "active"
+  },
+  {
+    "id": "dl-mahila-samriddhi",
+    "name": "Mahila Samriddhi Yojana",
+    "short": "Mahila Samriddhi",
+    "level": "Delhi",
+    "category": "general_women",
+    "benefit": "Eligible women are promised 2,500 rupees every month.",
+    "amount_inr": null,
+    "eligibility": {
+      "min_age": 18,
+      "max_age": 60,
+      "bpl_or_low_income": true,
+      "states": [
+        "Delhi"
+      ]
+    },
+    "documents": [
+      "Aadhaar card",
+      "Income certificate",
+      "Bank account passbook"
+    ],
+    "how_to_apply": "Watch for official Delhi government announcements on how to register.",
+    "helpline": null,
+    "source_url": "https://www.onmanorama.com/upsc/current-affairs/2026/07/07/impact-of-women-targeted-cash-transfer-schemes.html",
+    "status": "unclear"
+  }
+]
