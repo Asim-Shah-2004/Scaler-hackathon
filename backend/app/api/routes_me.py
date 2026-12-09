@@ -52,6 +52,8 @@ class BodyMark(BaseModel):
     x: float = Field(ge=-1, le=1)
     y: float = Field(ge=-1, le=1)
     z: float = Field(ge=-1, le=1)
+    note: str | None = Field(None, max_length=200)
+    severity: int | None = Field(None, ge=1, le=5)
 
 
 class Measurement(BaseModel):

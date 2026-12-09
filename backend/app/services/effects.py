@@ -1,7 +1,8 @@
 from datetime import date, datetime, timedelta
 
-from app.core.clock import today
+from app.core.clock import iso_now, today
 from app.core.ids import new_id
+from app.domain import body_regions
 from app.domain.facilities import SPECIALTIES
 from app.services import tasks, timeline
 from app.store import Doc, DocumentStore
@@ -22,6 +23,20 @@ async def _concern(store: DocumentStore, user: Doc, card: Doc) -> dict[str, obje
     if existing:
         return {"task_id": existing["id"], "merged": True}
     task = await tasks.open_task(store, user, "concern", data["summary"], _join(data.get("symptoms")), priority)
+    region = body_regions.guess(f"{data['summary']} {_join(data.get('symptoms'))}") or data.get("region")
+    if region:
+        await store.put(
+            "body_marks",
+            {
+                "id": f"{user['id']}:{card['id']}",
+                "user_id": user["id"],
+                "region": region,
+                "note": data["summary"][:200],
+                "severity": int(data.get("severity", 2)),
+                "source": "voice",
+                "created_at": iso_now(),
+            },
+        )
     await timeline.record(store, user["id"], "concern", "Concern shared with your care team", data["summary"])
     return {"task_id": task["id"]}
 
