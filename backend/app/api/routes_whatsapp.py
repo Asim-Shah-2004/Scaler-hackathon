@@ -20,7 +20,7 @@ from app.core import http
 from app.core.clock import iso_now
 from app.core.ratelimit import TokenBucket
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import home, users, vision
+from app.services import home, users, vision, whatsapp_out
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -369,10 +369,17 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
             return _twiml()
         if not hmac.compare_digest(link["code_hash"], _hash(match[1])):
             return _twiml()
-        connected = {"id": user["id"], "user_id": user["id"], "status": "connected", "created_at": link["created_at"]}
+        connected = {
+            "id": user["id"],
+            "user_id": user["id"],
+            "status": "connected",
+            "created_at": link["created_at"],
+            "account_sid": form.get("AccountSid", ""),
+        }
         if await c.store.replace_if_current(COLLECTION, link, connected):
             return _twiml("WhatsApp is connected to Sakhi. Send HELP for the available commands.")
     elif link and link["status"] == "connected":
+        await whatsapp_out.remember_account(c.store, user, form.get("AccountSid", ""))
         if form.get("NumMedia", "0") != "0":
             return await _media(c, user, form, command)
         if command.upper() == "STATUS":
