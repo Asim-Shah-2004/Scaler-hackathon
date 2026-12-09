@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
 
 const BASE = process.env.APP_URL ?? 'http://127.0.0.1:5173'
+const API = process.env.API_URL ?? BASE
 const OUT = resolve(process.env.OUT ?? '../docs/screenshots')
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const LANGUAGE = process.env.LANG_CODE ?? 'en-IN'
@@ -17,7 +18,7 @@ const STILL = '*{animation:none!important;transition:none!important;caret-color:
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function api(path, token, body, method = 'POST') {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetch(`${API}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -25,23 +26,26 @@ async function api(path, token, body, method = 'POST') {
   return response.json()
 }
 
+async function form(path, token, fields) {
+  const body = new FormData()
+  for (const [key, value] of Object.entries(fields)) body.append(key, value)
+  const response = await fetch(`${API}${path}`, { method: 'POST', body, headers: { Authorization: `Bearer ${token}` } })
+  return response.text()
+}
+
 async function turn(token, text) {
-  const form = new FormData()
-  form.append('text', text)
-  form.append('language', LANGUAGE)
-  form.append('speak', 'false')
-  const response = await fetch(`${BASE}/v1/voice/turn`, { method: 'POST', body: form, headers: { Authorization: `Bearer ${token}` } })
-  const cards = (await response.text())
+  const events = (await form('/v1/voice/turn', token, { text, language: LANGUAGE, speak: 'false' }))
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
-    .filter((event) => event.type === 'card' && event.card.status === 'proposed')
-  for (const event of cards) await api(`/v1/cards/${event.card.id}/confirm`, token)
+  for (const event of events) {
+    if (event.type === 'card' && event.card.status === 'proposed') await api(`/v1/cards/${event.card.id}/confirm`, token)
+  }
 }
 
 async function shot(page, name) {
   await page.addStyleTag({ content: STILL })
-  await wait(250)
+  await wait(300)
   await page.screenshot({ path: `${OUT}/${PREFIX}-${name}.png` })
   console.log('saved', name)
 }
@@ -58,7 +62,8 @@ async function type(page, selector, value) {
   await page.evaluate(
     (sel, val) => {
       const el = document.querySelector(sel)
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, val)
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val)
       el.dispatchEvent(new Event('input', { bubbles: true }))
     },
     selector,
@@ -66,12 +71,42 @@ async function type(page, selector, value) {
   )
 }
 
-async function patient(browser, t) {
+async function session(browser, phone, profile) {
+  const page = await browser.newPage()
+  await page.setViewport(VIEWPORT)
+  const login = await api('/v1/auth/demo', null, { phone, code: '123456' })
+  const user = await api('/v1/me', login.token, { language: LANGUAGE, ...profile }, 'PATCH')
+  await page.goto(APP)
+  await page.evaluate(
+    (token, me, lang) => {
+      localStorage.clear()
+      localStorage.setItem('cr.token', JSON.stringify(token))
+      localStorage.setItem('cr.profile', JSON.stringify(me))
+      localStorage.setItem('cr.language', JSON.stringify(lang))
+      localStorage.setItem('cr.langDone', 'true')
+      sessionStorage.setItem(`cr.arrived.${me.id}`, 'true')
+    },
+    login.token,
+    user,
+    LANGUAGE,
+  )
+  return { page, token: login.token }
+}
+
+async function open(page, query, settle = 2200) {
+  await page.goto(`${APP}${query}`)
+  await wait(settle)
+  await page.evaluate(() => document.querySelector('.tour-card .icon-btn')?.click())
+  await wait(300)
+}
+
+async function signIn(browser, t) {
   const page = await browser.newPage()
   await page.setViewport(VIEWPORT)
   await page.goto(APP)
   await page.evaluate((lang) => {
     localStorage.clear()
+    sessionStorage.clear()
     localStorage.setItem('cr.language', JSON.stringify(lang))
   }, LANGUAGE)
   await page.reload()
@@ -86,116 +121,96 @@ async function patient(browser, t) {
   await type(page, 'input[autocomplete=one-time-code]', '12345')
   await shot(page, '04-otp')
   await type(page, 'input[autocomplete=one-time-code]', '123456')
-  await wait(1600)
-  await shot(page, '05-onboarding-name')
-  await type(page, '.field input', LANGUAGE === 'hi-IN' ? 'सुनीता' : 'Sunita')
-  await click(page, t.continue)
-  await type(page, '.field input', 'Pune')
-  await shot(page, '06-onboarding-city')
-  await click(page, t.continue)
-  await click(page, t.topicPeriods)
-  await click(page, t.topicPcos)
-  await shot(page, '07-onboarding-topics')
-  await click(page, t.continue)
-  await shot(page, '08-onboarding-privacy')
-  await click(page, t.letsBegin)
-  await wait(1500)
-  for (let step = 1; step <= 6; step += 1) {
-    const open = await page.$('.tour-card')
-    if (!open) break
-    await wait(700)
-    await shot(page, `09-tour-${step}`)
-    await page.evaluate(() => [...document.querySelectorAll('.tour-card .btn')].pop().click())
-  }
+  await wait(5000)
+  await shot(page, '05-arrival')
+  await page.close()
+}
 
-  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('cr.token')))
-  await api('/v1/me', token, { city: 'Pune' }, 'PATCH')
+async function patient(browser, t) {
+  const { page, token } = await session(browser, PHONE, {
+    name: LANGUAGE === 'hi-IN' ? 'सुनीता' : 'Sunita',
+    city: 'Nagpur',
+    gender: 'female',
+    pregnant: true,
+    due_date: new Date(Date.now() + 150 * 86400000).toISOString().slice(0, 10),
+  })
   await turn(token, t.seedConcern)
   await turn(token, t.seedVisit)
   await turn(token, t.seedReminder)
   for (const day of ['2026-09-02', '2026-09-30', '2026-10-29']) await api('/v1/periods', token, { start_date: day, pain: 6 })
   await turn(token, t.seedPending)
-  await page.reload()
-  await wait(1800)
-  await shot(page, '10-home')
-  await page.evaluate((y) => window.scrollTo(0, y), DESKTOP ? 600 : 820)
-  await shot(page, '11-home-tools')
-  await page.evaluate(() => window.scrollTo(0, 0))
 
-  await click(page, t.preferType)
-  await wait(400)
-  await type(page, '.composer input', t.seedChat)
-  await page.click('.send')
-  await wait(6000)
-  await shot(page, '12-chat')
-  await page.click('.chat-head .icon-btn')
-  await wait(500)
-
-  await page.evaluate(() => document.querySelector('[data-tour="talk"]').click())
-  await wait(1500)
-  await shot(page, '13-voice')
-  await page.click('.voice-head .icon-btn')
-  await wait(900)
-  await shot(page, '22-mini-voice')
-  await page.evaluate(() => document.querySelector('.mini-voice .clay')?.click())
+  await open(page, '', 3000)
+  await shot(page, '06-home')
+  await page.evaluate(() => document.querySelector('[data-tour="hide"]')?.click())
+  await wait(700)
+  await shot(page, '07-hidden')
+  await page.evaluate(() => document.querySelector('[data-tour="hide"]')?.click())
   await wait(600)
 
-  await page.evaluate(() => document.querySelector('[data-tour="hide"]').click())
-  await wait(700)
-  await shot(page, '23-hide')
-  await page.evaluate(() => document.querySelector('[data-tour="hide"]').click())
-  await wait(3200)
+  await open(page, '?open=voice', 4000)
+  await shot(page, '08-voice')
 
-  for (const [label, name] of [
-    [t.toolVisits, '14-visits'],
-    [t.toolReminders, '15-reminders'],
-    [t.toolCycle, '16-cycle'],
-    [t.toolCareTeam, '17-care-team'],
-    [t.toolClinics, '18-clinics'],
-    [t.toolProfile, '19-profile'],
+  await open(page, '?open=chat', 1500)
+  await type(page, '.composer input:not([type=file])', t.seedChat)
+  await page.click('.send')
+  await wait(8000)
+  await shot(page, '09-chat')
+
+  for (const [query, name, settle] of [
+    ['?open=body', '10-body', 6000],
+    ['?open=visits', '11-visits'],
+    ['?open=reminders', '12-reminders'],
+    ['?open=cycle', '13-cycle'],
+    ['?open=benefits', '14-benefits'],
+    ['?open=doctor', '15-doctor-note', 4000],
+    ['?open=providers', '16-providers', 12000],
+    ['?open=documents', '18-documents'],
+    ['?open=summary', '19-summary'],
+    ['?open=nutrition', '20-nutrition', 3000],
+    ['?open=care', '21-care-team'],
+    ['?open=profile', '22-profile'],
   ]) {
-    await page.evaluate((text) => {
-      const tool = [...document.querySelectorAll('.tool')].find((node) => node.innerText.includes(text))
-      tool?.click()
-    }, label)
-    await wait(1400)
-    if (await page.$('.tour-card')) {
-      await wait(500)
-      await shot(page, `${name}-guide`)
-      await page.evaluate(() => document.querySelector('.tour-card .icon-btn')?.click())
-      await wait(400)
-      await page.evaluate(() => window.scrollTo(0, 0))
-    }
+    await open(page, query, settle)
     await shot(page, name)
-    if (DESKTOP) await page.evaluate(() => [...document.querySelectorAll('.side-link')][0].click())
-    else await page.click('.topbar .icon-btn')
-    await wait(500)
   }
+
+  await open(page, '?open=body', 6000)
+  await page.evaluate((label) => {
+    const target = [...document.querySelectorAll('.body-layer button')].find((node) => node.innerText.includes(label))
+    target?.click()
+  }, t.bodyOrgans)
+  await wait(2500)
+  await shot(page, '23-body-organs')
+
+  await open(page, '?open=reminders', 1500)
+  await page.evaluate(() => document.querySelector('.fab-orb')?.closest('button')?.click())
+  await wait(1500)
+  await shot(page, '24-mini-voice')
   await page.close()
 }
 
-async function coordinator(browser, t) {
-  const page = await browser.newPage()
-  await page.setViewport(VIEWPORT)
-  const session = await api('/v1/auth/demo', null, { phone: '9000000001', code: '123456' })
-  session.user = await api('/v1/me', session.token, { language: LANGUAGE, name: 'Priya' }, 'PATCH')
-  await page.goto(APP)
-  await page.evaluate(
-    (s, lang) => {
-      localStorage.setItem('cr.token', JSON.stringify(s.token))
-      localStorage.setItem('cr.profile', JSON.stringify(s.user))
-      localStorage.setItem('cr.language', JSON.stringify(lang))
-      localStorage.setItem('cr.langDone', 'true')
-    },
-    session,
-    LANGUAGE,
-  )
-  await page.reload()
-  await wait(2200)
-  await shot(page, '20-coordinator')
+async function coordinator(browser) {
+  const { page } = await session(browser, '9000000001', { name: 'Priya' })
+  await open(page, '', 3000)
+  await shot(page, '30-coordinator')
   await page.evaluate(() => document.querySelector('.card.tap.row')?.click())
   await wait(1500)
-  await shot(page, '21-coordinator-task')
+  await shot(page, '31-coordinator-task')
+  await page.close()
+}
+
+async function asha(browser, t) {
+  const { page, token } = await session(browser, '9000000003', { name: 'Lata' })
+  await form('/v1/asha/visits', token, { text: t.seedAsha, language: LANGUAGE })
+  await open(page, '', 3000)
+  await shot(page, '32-asha')
+  await type(page, 'textarea', t.seedAshaDraft)
+  await click(page, t.ashaReview)
+  await wait(500)
+  await click(page, t.ashaSave)
+  await wait(8000)
+  await shot(page, '33-asha-saved')
   await page.close()
 }
 
@@ -205,14 +220,18 @@ const SEEDS = {
     seedVisit: 'Book a gynaecologist video consult tomorrow at 11 am. Yes, book it.',
     seedReminder: 'Remind me to take my iron tablet every night at 9 pm for 30 days. Yes.',
     seedPending: 'I cannot go to the hospital because my children are at home.',
-    seedChat: 'My periods are irregular and I have acne. What should I do?',
+    seedChat: 'I feel very tired in my pregnancy. What should I eat?',
+    seedAsha: 'Meena, Wardha, 7 months pregnant, swollen face and headache, BP high',
+    seedAshaDraft: 'Rekha, Hinganghat, 5 months pregnant, missed last checkup, feels tired',
   },
   'hi-IN': {
     seedConcern: 'मुझे 3 महीने से पीरियड्स में बहुत दर्द है। हाँ, इसे सेव कर दो।',
     seedVisit: 'कल सुबह 11 बजे गायनेकोलॉजिस्ट से वीडियो कॉल पर मिलना है। हाँ, बुक कर दो।',
     seedReminder: 'रोज़ रात 9 बजे आयरन की गोली याद दिलाना, 30 दिन तक। हाँ।',
     seedPending: 'बच्चों की वजह से मैं अस्पताल नहीं जा पा रही।',
-    seedChat: 'मेरे पीरियड्स अनियमित हैं और चेहरे पर दाने हैं। क्या करूँ?',
+    seedChat: 'गर्भ में बहुत थकान रहती है। क्या खाऊँ?',
+    seedAsha: 'मीना, वर्धा, 7 महीने गर्भ, चेहरे पर सूजन, सिर दर्द, बीपी ज़्यादा',
+    seedAshaDraft: 'रेखा, हिंगणघाट, 5 महीने गर्भ, पिछली जाँच छूटी, थकान',
   },
 }
 
@@ -229,8 +248,10 @@ const browser = await puppeteer.launch({
 const base = strings?.en ?? strings?.default ?? {}
 const t = { ...base, ...SEEDS[LANGUAGE] }
 try {
+  await signIn(browser, t)
   await patient(browser, t)
-  await coordinator(browser, t)
+  await coordinator(browser)
+  await asha(browser, t)
 } finally {
   await browser.close()
 }
