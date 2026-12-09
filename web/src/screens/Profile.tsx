@@ -1,4 +1,4 @@
-import { ChevronRight, Compass, FileHeart, SlidersHorizontal, Languages, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
+import { Landmark, Stethoscope, ChevronRight, Compass, FileHeart, SlidersHorizontal, Languages, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LanguageOptions } from '../components/LanguageOptions'
 import { PatientBrief } from '../components/PatientBrief'
@@ -126,6 +126,8 @@ export function Profile({ onTour }: { onTour: () => void }) {
       </Sheet>
       <div className="section">
         <h2 className="settings-group">{t.settingsConnectedApps}</h2>
+        <Row icon={<Landmark size={18} />} title={t.benefitsTitle} body={t.benefitsProfileHint} onClick={() => go('benefits')} />
+        <Row icon={<Stethoscope size={18} />} title={t.doctorNoteTitle} body={t.doctorNoteProfileHint} onClick={() => go('doctor')} />
         <Row icon={<Watch size={18} />} title={t.watchData} body={t.watchProfileHint} onClick={() => go('watch')} />
         {!profile?.discreet && documents.length > 0 && <details className="card private">
           <summary>{t.savedDocuments} · {documents.length}</summary>
