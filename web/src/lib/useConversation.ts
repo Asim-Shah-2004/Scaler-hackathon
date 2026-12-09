@@ -317,7 +317,10 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
               (diarySaveClaim.test(claim) && !cycleSaveConfirmed)) {
               suppressedAudio.add(event.index)
               handle({ ...event, text: t.actionContextChanged }, assistantId, started)
-              if (speak) player.current.audio(event.index, null)
+              if (speak) {
+                player.current.text(event.index, '')
+                player.current.audio(event.index, null)
+              }
               continue
             }
           }
@@ -560,6 +563,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     async (text: string) => {
       window.clearTimeout(resumeTimer.current)
       const run = ++greetingRun.current
+      abort.current?.abort()
       player.current.reset()
       setPhase('speaking')
       if (handsFreeRef.current) listenRef.current(true)
@@ -641,7 +645,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     setHeard('')
   }, [stopAll])
 
-  const clearItems = useCallback(() => setItems(current => current.slice(-1)), [])
+  const clearItems = useCallback(() => setItems([]), [])
 
   return {
     clearItems,
