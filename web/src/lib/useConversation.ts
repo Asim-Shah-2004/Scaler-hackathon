@@ -78,6 +78,8 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   const [heard, setHeard] = useState('')
   const [latency, setLatency] = useState<number | null>(null)
   const [handsFree, setHandsFree] = useState(speak)
+  const shownLevel = useRef(0)
+  const silences = useRef(0)
   const recorder = useRef(new VoiceRecorder())
   const player = useRef(new SpeechPlayer())
   const abort = useRef<AbortController | null>(null)
@@ -299,6 +301,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
           controller.signal,
         )) {
           if (controller.signal.aborted) break
+          if (event.type === 'text') window.clearTimeout(deadline)
           if (event.type === 'transcript') {
             if (input.text) continue
             confirmedRequest = requestedPage(event.text)
@@ -435,7 +438,9 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       const { blob, end, spoke } = await recorder.current.record({
         onAudio: localStream ? chunk => localStream?.push(chunk) : live ? chunk => live.audio(chunk) : undefined,
         onLevel: (value) => {
-          if (capture.current === 'normal') setLevel(value)
+          if (capture.current !== 'normal' || Math.abs(value - shownLevel.current) < 0.08) return
+          shownLevel.current = value
+          setLevel(value)
         },
         onSpeechStart: () => {
           userSpeaking.current = true
@@ -458,12 +463,16 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       setLevel(0)
       if (end === 'cancel') return setPhase('idle')
       if (!spoke || blob.size < 1200) {
-        if (end === 'silence') {
+        if (end === 'silence' && ++silences.current >= 3) {
+          silences.current = 0
           setHandsFree(false)
           recorder.current.close()
+        } else if (end === 'silence' && handsFreeRef.current) {
+          resumeTimer.current = window.setTimeout(() => listenRef.current(), 300)
         }
         return setPhase('idle')
       }
+      silences.current = 0
       const finalText = localStream ? await localStream.finish() : live ? await live.finish() : ''
       if (run !== captureRun.current) return
       if (local && !finalText) {
