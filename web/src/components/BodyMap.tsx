@@ -92,13 +92,13 @@ function surface(model: Mesh, point: BodyPoint) {
   return hit ? hit.point.addScaledVector(hit.face?.normal ?? new Vector3(0, 0, side), 0.012) : new Vector3(point.x, point.y, point.z)
 }
 
-function Organs({ visible, highlight, onPick }: { visible: boolean; highlight?: Organ | null; onPick?: (organ: Organ, point: Vector3) => void }) {
+function Organs({ visible, highlight, onPick, female }: { visible: boolean; highlight?: Organ | null; onPick?: (organ: Organ, point: Vector3) => void; female: boolean }) {
   const { invalidate } = useThree()
   const [groups, setGroups] = useState<{ group: Group; meshes: Mesh[]; parts: Organ[] }[]>([])
   useEffect(() => {
     let active = true
     const built: { group: Group; meshes: Mesh[]; parts: Organ[] }[] = []
-    void Promise.all(placements.map(async place => {
+    void Promise.all(placements.filter(place => female || place.model === 'heart').map(async place => {
       const meshes = referenceMeshes(await prepareAnatomyModel(place.model))
       const group = new Group()
       group.add(...meshes)
@@ -114,7 +114,7 @@ function Organs({ visible, highlight, onPick }: { visible: boolean; highlight?: 
       active = false
       built.forEach(({ meshes }) => meshes.forEach(mesh => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose() }))
     }
-  }, [invalidate])
+  }, [female, invalidate])
   useEffect(() => {
     groups.forEach(({ meshes }) => meshes.forEach(mesh => {
       const material = mesh.material as MeshStandardMaterial
@@ -288,7 +288,7 @@ function Camera({ back, zoom, focus }: { back: boolean; zoom?: BodyZoom | null; 
   return null
 }
 
-export function BodyMap({ point, back, t, onSelect, zoom, marks = [], focus, inside = false, organ, onOrgan, fresh, still }: {
+export function BodyMap({ point, back, t, onSelect, zoom, marks = [], focus, inside = false, organ, onOrgan, fresh, still, female = true }: {
   point: BodyPoint | null
   back: boolean
   t: Strings
@@ -301,6 +301,7 @@ export function BodyMap({ point, back, t, onSelect, zoom, marks = [], focus, ins
   onOrgan?: (organ: Organ, point: BodyPoint) => void
   fresh?: string | null
   still?: boolean
+  female?: boolean
 }) {
   const [ready, setReady] = useState(false)
   return (
@@ -312,7 +313,7 @@ export function BodyMap({ point, back, t, onSelect, zoom, marks = [], focus, ins
         <Camera back={back} zoom={zoom} focus={focus} />
         <Suspense fallback={null}>
           <Body onSelect={onSelect} point={point} marks={marks} inside={inside} fresh={fresh} onReady={setReady} />
-          <Organs visible={inside} highlight={organ} onPick={onOrgan && ((name, at) => onOrgan(name, { region: regionAt(at.x, at.y, at.z), x: at.x, y: at.y, z: at.z }))} />
+          <Organs female={female} visible={inside} highlight={organ} onPick={onOrgan && ((name, at) => onOrgan(name, { region: regionAt(at.x, at.y, at.z), x: at.x, y: at.y, z: at.z }))} />
         </Suspense>
       </Canvas>
     </div>

@@ -21,9 +21,9 @@ const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | n
 
 type History = typeof initial
 
-function organFor(point: BodyPoint, marks: BodyMark[]): Organ | null {
+function organFor(point: BodyPoint, marks: BodyMark[], female: boolean): Organ | null {
   if (point.region === 'chest') return 'heart'
-  if (point.region !== 'pelvis' && point.region !== 'lower_abdomen') return null
+  if (!female || point.region !== 'pelvis' && point.region !== 'lower_abdomen') return null
   return marks.some(mark => mark.region === point.region && /urin|pee|bladder|पेशाब/i.test(mark.note ?? '')) ? 'bladder' : 'uterus'
 }
 
@@ -44,6 +44,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const [fresh, setFresh] = useState<string | null>(null)
   const seen = useRef<Set<string> | null>(null)
   const marksRef = useRef<BodyMark[]>([])
+  const femaleRef = useRef(true)
+  femaleRef.current = profile?.gender !== 'male'
   const [history, setHistory] = useState(initial)
   const [marks, setMarks] = useState<BodyMark[]>([])
   const [compared, setCompared] = useState<BodyMark[]>([])
@@ -66,8 +68,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     selectBodyRegion(point.region)
     setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point, future: [] }))
     setFocus(point)
-    setInside(showsInside(point.region))
-    setOrgan(organFor(point, marksRef.current))
+    setInside(showsInside(point.region) && (femaleRef.current || point.region === 'chest'))
+    setOrgan(organFor(point, marksRef.current, femaleRef.current))
     setError(false)
     setConfirmed(false)
   }, [selectBodyRegion])
@@ -86,8 +88,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         selectBodyRegion(at.region)
         setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] }))
         setFocus(at)
-        setInside(showsInside(at.region))
-        setOrgan(organFor(at, data))
+        setInside(showsInside(at.region) && (femaleRef.current || at.region === 'chest'))
+        setOrgan(organFor(at, data, femaleRef.current))
         setBack(at.z < 0)
       }
       setLoadError(false)
@@ -190,7 +192,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   }
   const bodyPanel = (
     <section className="body-studio" aria-label={t.bodyMap}>
-      <BodyMap point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} marks={shown} focus={focus} inside={inside} organ={organ} fresh={fresh}
+      <BodyMap female={profile?.gender !== 'male'} point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} marks={shown} focus={focus} inside={inside} organ={organ} fresh={fresh}
         onOrgan={(name, at) => { setOrgan(name); selectBodyRegion(at.region); setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] })); setConfirmed(false) }} />
       <div className="body-tools">
         <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'in' })} aria-label={t.zoomIn}><ZoomIn size={20} /></button>
@@ -210,7 +212,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           <button className="icon-btn" type="button" onClick={zoomOut} aria-label={t.bodyWholeBody}><Minimize2 size={17} /></button>
         </header>
         {organText && <p>{organText[1]}</p>}
-        {inside && (history.point.region === 'pelvis' || history.point.region === 'lower_abdomen') && <div className="body-organs" role="group" aria-label={t.bodyInside}>
+        {inside && profile?.gender !== 'male' && (history.point.region === 'pelvis' || history.point.region === 'lower_abdomen') && <div className="body-organs" role="group" aria-label={t.bodyInside}>
           {(['uterus', 'ovaries', 'tubes', 'bladder'] as const).map(name => <button key={name} type="button" aria-pressed={organ === name} onClick={() => setOrgan(name)}>{{ uterus: t.organUterus, ovaries: t.organOvaries, tubes: t.organTubes, bladder: t.organBladder }[name]}</button>)}
         </div>}
         {!profile?.discreet && here.slice(0, 3).map(mark => <p key={mark.id} className="body-focus-mark">
