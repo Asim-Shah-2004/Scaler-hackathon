@@ -112,6 +112,13 @@ export async function downloadBrief(title: string, stamp: string, footer: string
   for (const section of sections) {
     if (y > 1390) { finishPage(); openPage() }
     sectionHeading(section.heading)
+    if (section.image) {
+      const height = Math.min(520, section.image.height * 420 / section.image.width)
+      const drawn = section.image.width * height / section.image.height
+      if (y + height > 1510) { finishPage(); openPage(); sectionHeading(section.heading) }
+      ctx.drawImage(section.image, 70 + (width - drawn) / 2, y - 20, drawn, height)
+      y += height + 10
+    }
     for (const item of section.lines) {
       ctx.font = '29px ' + font
       for (const line of wraps(item)) {

@@ -1,8 +1,9 @@
 import { FileText, MessageCircle, RefreshCw, Stethoscope } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { BodyMap, markPoint, regionLabel } from '../components/BodyMap'
 import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
-import type { DoctorNote as Note } from '../lib/types'
+import type { BodyMark, DoctorNote as Note } from '../lib/types'
 import { useApp } from '../state'
 import '../styles/benefits.css'
 
@@ -11,6 +12,8 @@ export function DoctorNote() {
   const [note, setNote] = useState<Note | null>()
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<string>()
+  const [marks, setMarks] = useState<BodyMark[]>([])
+  const bodyBox = useRef<HTMLDivElement>(null)
   async function write() {
     setBusy(true)
     setStatus(undefined)
@@ -18,6 +21,7 @@ export function DoctorNote() {
     catch { setStatus(t.networkProblem) }
     finally { setBusy(false) }
   }
+  useEffect(() => { api.bodyMarks().then(setMarks).catch(() => undefined) }, [])
   useEffect(() => {
     api.doctorNote().then(({ note }) => note ? setNote(note) : void write()).catch(() => setStatus(t.networkProblem))
   }, [])
@@ -38,6 +42,8 @@ export function DoctorNote() {
       { id: 'reports', heading: 'Reports', lines: note.reports },
       { id: 'questions', heading: 'Her questions', lines: note.questions },
     ].filter(section => section.lines.length)
+    const picture = bodyBox.current?.querySelector('canvas')
+    if (picture && marks.length) sections.splice(1, 0, { id: 'body', heading: 'Where it hurts', lines: marks.slice(0, 6).map(mark => `${regionLabel(t, mark.region)}${mark.note ? ': ' + mark.note : ''}`), image: picture } as typeof sections[number])
     await downloadBrief('Patient note for the doctor', new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(), t.briefFooter, sections)
   }
   const block = (title: string, lines: string[]) => lines.length > 0 && <section><h3>{title}</h3><ul>{lines.map(line => <li key={line}>{line}</li>)}</ul></section>
@@ -49,6 +55,10 @@ export function DoctorNote() {
       <header><Stethoscope size={20} /><span>Clinical summary</span><small>{new Date(note.created_at).toLocaleDateString('en-IN')}</small></header>
       <p className="rx-main">{note.chief_complaint}</p>
       {note.red_flags.length > 0 && <section className="rx-flags"><h3>Warning signs</h3><ul>{note.red_flags.map(line => <li key={line}>{line}</li>)}</ul></section>}
+      {marks.length > 0 && <section className="rx-body"><h3>Where it hurts</h3>
+        <div ref={bodyBox} className="rx-body-map"><BodyMap point={null} back={markPoint(marks[0]).z < 0} t={t} marks={marks.slice(0, 6)} still /></div>
+        <ul>{marks.slice(0, 6).map(mark => <li key={mark.id}>{regionLabel(t, mark.region)}{mark.note ? ': ' + mark.note : ''}</li>)}</ul>
+      </section>}
       {block('History', note.history)}
       {block('Medicines', note.medications)}
       {note.cycle && <section><h3>Cycle</h3><p>{note.cycle}</p></section>}

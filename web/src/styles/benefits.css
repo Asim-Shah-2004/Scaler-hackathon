@@ -32,3 +32,6 @@
 .rx-paper blockquote { margin: 14px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--leaf); color: var(--muted); font-style: italic; }
 .doctor-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .page.benefits, .page.doctor-note { padding-bottom: 110px; }
+.rx-body-map { position: relative; block-size: 260px; margin: 4px 0 8px; pointer-events: none; }
+.rx-body-map .body-stage { position: absolute; inset: 0; }
+.rx-body-map .body-stage > div { position: absolute !important; inset: 0; }

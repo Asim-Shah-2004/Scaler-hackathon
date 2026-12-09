@@ -1,7 +1,7 @@
 import type { BodyMark, CareNote, Home } from './types'
 import type { Strings } from './i18n'
 
-export type BriefSection = { id: string; heading: string; lines: string[]; table?: { columns: string[]; rows: string[][] } }
+export type BriefSection = { id: string; heading: string; lines: string[]; table?: { columns: string[]; rows: string[][] }; image?: HTMLCanvasElement }
 
 export function whatsappNumber(value: string): string | undefined {
   let digits = value.replace(/\D/g, '')
