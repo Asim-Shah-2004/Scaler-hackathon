@@ -619,3 +619,22 @@
 .document-upload-caption { max-width: 32ch; color: var(--forest); }
 .document-replace { width: max-content; cursor: pointer; }
 .document-status:empty { display: none; }
+
+.body-range { position: absolute; top: 0.65rem; left: 0.65rem; display: flex; gap: 0.25rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.body-range button { border: 0; background: none; padding: 0.35rem 0.65rem; border-radius: 999px; font: inherit; font-size: 0.75rem; color: var(--muted); cursor: pointer; }
+.body-range button[aria-pressed='true'] { background: var(--forest); color: #fff; }
+.body-focus { position: absolute; left: 0.65rem; right: 4rem; bottom: calc(100% - 100% + 9.5rem); z-index: 2; padding: 0.8rem 0.9rem; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 0.85rem; animation: body-focus-in 0.35s ease-out; }
+.body-focus header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.body-focus header strong { font-size: 1rem; color: var(--forest); }
+.body-focus header .icon-btn { inline-size: 2rem; block-size: 2rem; }
+.body-focus p { margin: 0.35rem 0; color: var(--ink); }
+.body-focus-mark { display: flex; align-items: center; gap: 0.5rem; }
+.body-focus-mark i { flex: none; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; }
+.body-focus-mark span { flex: 1; }
+.body-focus-mark time { color: var(--muted); font-size: 0.75rem; }
+.body-focus-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
+.body-focus-actions .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+@keyframes body-focus-in { from { opacity: 0; transform: translateY(8px); } }
+.body-organs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; }
+.body-organs button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 0.25rem 0.6rem; font: inherit; font-size: 0.75rem; color: var(--forest); cursor: pointer; }
+.body-organs button[aria-pressed='true'] { background: var(--clay-soft); border-color: var(--clay); color: var(--clay); }

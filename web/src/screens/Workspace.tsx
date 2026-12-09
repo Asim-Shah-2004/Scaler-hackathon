@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, House, MapPin, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, FileText, History as HistoryIcon, House, Layers, MapPin, Mic, Minimize2, Redo2, Scan, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BodyMap, regionLabel, regionPoint, type BodyZoom } from '../components/BodyMap'
+import { BodyMap, markPoint, regionLabel, regionPoint, showsInside, type BodyZoom, type Organ } from '../components/BodyMap'
+import { fmt } from '../lib/i18n'
 import { CareHistoryEntry, CareSummary, DocumentReview } from '../components/CareNotes'
 import { Lessons, type LessonRequest } from '../components/Lessons'
 import { MiniVoice } from '../components/MiniVoice'
@@ -9,6 +10,7 @@ import { ReportComparison } from '../components/ReportComparison'
 import { api } from '../lib/api'
 import type { BodyEdit, BodyMark, BodyPoint, BodyRegion, CareNote, ProviderSpecialty, WorkspacePanel } from '../lib/types'
 import { useApp } from '../state'
+import { useVoiceSession } from '../lib/voiceSession'
 import '../styles/workspace.css'
 
 export type WorkspaceRequest = LessonRequest & { mode: WorkspacePanel; region?: BodyRegion | null; specialty?: ProviderSpecialty; city?: string | null; edit?: BodyEdit; providerIndex?: number; whatsappDraft?: string; fromOutside?: boolean }
@@ -19,6 +21,12 @@ const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | n
 
 type History = typeof initial
 
+function organFor(point: BodyPoint, marks: BodyMark[]): Organ | null {
+  if (point.region === 'chest') return 'heart'
+  if (point.region !== 'pelvis' && point.region !== 'lower_abdomen') return null
+  return marks.some(mark => mark.region === point.region && /urin|pee|bladder|पेशाब/i.test(mark.note ?? '')) ? 'bladder' : 'uterus'
+}
+
 function move(history: History, direction: 'undo' | 'redo'): History {
   const { past, point, future } = history
   if (direction === 'undo' && past.length) return { past: past.slice(0, -1), point: past.at(-1)!, future: [point, ...future] }
@@ -27,7 +35,15 @@ function move(history: History, direction: 'undo' | 'redo'): History {
 }
 
 export function Workspace({ requested }: { requested: WorkspaceRequest | null }) {
-  const { back: goBack, go, t, language, selectBodyRegion, selectWorkspacePanel, profile } = useApp()
+  const { back: goBack, go, t, language, selectBodyRegion, selectWorkspacePanel, profile, home } = useApp()
+  const voice = useVoiceSession()
+  const [focus, setFocus] = useState<BodyPoint | null>(null)
+  const [inside, setInside] = useState(false)
+  const [organ, setOrgan] = useState<Organ | null>(null)
+  const [range, setRange] = useState<7 | 30 | 0>(30)
+  const [fresh, setFresh] = useState<string | null>(null)
+  const seen = useRef<Set<string> | null>(null)
+  const marksRef = useRef<BodyMark[]>([])
   const [history, setHistory] = useState(initial)
   const [marks, setMarks] = useState<BodyMark[]>([])
   const [compared, setCompared] = useState<BodyMark[]>([])
@@ -49,6 +65,9 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     pending.current = null
     selectBodyRegion(point.region)
     setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point, future: [] }))
+    setFocus(point)
+    setInside(showsInside(point.region))
+    setOrgan(organFor(point, marksRef.current))
     setError(false)
     setConfirmed(false)
   }, [selectBodyRegion])
@@ -57,7 +76,20 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     try {
       const data = await api.bodyMarks()
       if (!current()) return
+      const added = seen.current ? data.find(mark => !seen.current!.has(mark.id)) : undefined
+      seen.current = new Set(data.map(mark => mark.id))
       setMarks(data)
+      marksRef.current = data
+      if (added) {
+        setFresh(added.id)
+        const at = markPoint(added)
+        selectBodyRegion(at.region)
+        setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] }))
+        setFocus(at)
+        setInside(showsInside(at.region))
+        setOrgan(organFor(at, data))
+        setBack(at.z < 0)
+      }
       setLoadError(false)
     } catch {
       if (current()) setLoadError(true)
@@ -70,6 +102,11 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     void api.careNotes().then((rows) => { if (active) setNotes(rows) }).catch(() => undefined)
     return () => { active = false }
   }, [reload])
+  useEffect(() => {
+    let active = true
+    if (seen.current) void reload(() => active)
+    return () => { active = false }
+  }, [home, reload])
 
   const addNote = (note: CareNote) => setNotes((rows) => [note, ...rows.filter((row) => row.id !== note.id)])
 
@@ -141,21 +178,55 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     setLessonRequest({ topic })
     showPanel('research')
   }
+  const since = range ? Date.now() - range * 86400000 : 0
+  const shown = marks.filter(mark => new Date(mark.created_at).getTime() >= since)
+  const here = history.point ? shown.filter(mark => mark.region === history.point!.region) : []
+  const organText = organ ? { uterus: [t.organUterus, t.organUterusAbout], ovaries: [t.organOvaries, t.organOvariesAbout], tubes: [t.organTubes, t.organTubesAbout], bladder: [t.organBladder, t.organBladderAbout], pelvis_bone: [t.organPelvis, t.organPelvisAbout], heart: [t.organHeart, t.organHeartAbout] }[organ] : null
+  const zoomOut = () => { setFocus(null); setInside(false); setOrgan(null) }
+  const ask = () => {
+    if (!history.point) return
+    voice.begin()
+    void voice.convo.send({ text: fmt(t.bodyAskSeed, { place: organText?.[0] ?? regionLabel(t, history.point.region) }) })
+  }
   const bodyPanel = (
     <section className="body-studio" aria-label={t.bodyMap}>
-      <BodyMap point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} />
+      <BodyMap point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} marks={shown} focus={focus} inside={inside} organ={organ} fresh={fresh}
+        onOrgan={(name, at) => { setOrgan(name); selectBodyRegion(at.region); setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] })); setConfirmed(false) }} />
       <div className="body-tools">
         <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'in' })} aria-label={t.zoomIn}><ZoomIn size={20} /></button>
         <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'out' })} aria-label={t.zoomOut}><ZoomOut size={20} /></button>
+        <button className="icon-btn" type="button" aria-pressed={inside} onClick={() => setInside(!inside)} aria-label={t.bodyInside}><Layers size={19} /></button>
         <button className="icon-btn" type="button" disabled={!history.past.length} onClick={() => navigateHistory('undo')} aria-label={t.bodyUndo}><Undo2 size={18} /></button>
         <button className="icon-btn" type="button" disabled={!history.future.length} onClick={() => navigateHistory('redo')} aria-label={t.bodyRedo}><Redo2 size={18} /></button>
         {!profile?.discreet && <button className="icon-btn" type="button" onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory} aria-label={t.bodyHistory}><HistoryIcon size={20} /></button>}
         <button className="icon-btn" type="button" aria-label={t.careResearch} onClick={() => openLesson()}><BookOpen size={19} /></button>
       </div>
+      {!profile?.discreet && marks.length > 0 && <div className="body-range" role="group" aria-label={t.bodyRange}>
+        {([7, 30, 0] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days ? fmt(t.bodyLastDays, { n: String(days) }) : t.bodyAllTime}</button>)}
+      </div>}
+      {focus && history.point && <article className="body-focus">
+        <header>
+          <strong>{organText?.[0] ?? regionLabel(t, history.point.region)}</strong>
+          <button className="icon-btn" type="button" onClick={zoomOut} aria-label={t.bodyWholeBody}><Minimize2 size={17} /></button>
+        </header>
+        {organText && <p>{organText[1]}</p>}
+        {inside && (history.point.region === 'pelvis' || history.point.region === 'lower_abdomen') && <div className="body-organs" role="group" aria-label={t.bodyInside}>
+          {(['uterus', 'ovaries', 'tubes', 'bladder'] as const).map(name => <button key={name} type="button" aria-pressed={organ === name} onClick={() => setOrgan(name)}>{{ uterus: t.organUterus, ovaries: t.organOvaries, tubes: t.organTubes, bladder: t.organBladder }[name]}</button>)}
+        </div>}
+        {!profile?.discreet && here.slice(0, 3).map(mark => <p key={mark.id} className="body-focus-mark">
+          <i style={{ background: ['#e2b84f', '#e2b84f', '#df9a4b', '#d87a45', '#c4614e', '#a63c2c'][mark.severity ?? 2] }} />
+          <span>{mark.note || regionLabel(t, mark.region)}</span>
+          <time dateTime={mark.created_at}>{new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(mark.created_at))}</time>
+        </p>)}
+        <div className="body-focus-actions">
+          <button className="btn sm" type="button" onClick={ask}><Mic size={16} />{t.bodyAskHere}</button>
+          <button className="btn sm ghost" type="button" disabled={saving || confirmed} onClick={() => void save()}>{confirmed ? t.saved : saving ? t.statusThinking : t.bodySave}</button>
+        </div>
+      </article>}
       <div className="body-dock">
       <div className="body-view" role="group" aria-label={t.bodyMap}>
-        <button type="button" aria-pressed={!back} onClick={() => setBack(false)}>{t.bodyViewFront}</button>
-        <button type="button" aria-pressed={back} onClick={() => setBack(true)}>{t.bodyViewBack}</button>
+        <button type="button" aria-pressed={!back} onClick={() => { setBack(false); setFocus(null) }}>{t.bodyViewFront}</button>
+        <button type="button" aria-pressed={back} onClick={() => { setBack(true); setFocus(null) }}>{t.bodyViewBack}</button>
       </div>
       <div className="workspace-regions" aria-label={t.bodyChoose} role="group">
         {regions.map((region) => (
@@ -169,7 +240,6 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
       <div className="workspace-status" role="status">
         {error ? t.networkProblem : confirmed ? t.saved : history.point ? regionLabel(t, history.point.region) : t.bodyChoose}
       </div>
-      {history.point && <button className="btn sm" type="button" disabled={saving || confirmed} onClick={() => void save()}>{saving ? t.statusThinking : t.bodySave}</button>}
       </div>
       </div>
     </section>
@@ -201,12 +271,12 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           {compared.length === 2 && <div className="workspace-provider-compare" aria-label={t.bodyCompare}>
             {compared.map(mark => <section className="workspace-card" key={mark.id}>
               <strong>{regionLabel(t, mark.region)}</strong>
-              <BodyMap point={mark} back={mark.z < 0} t={t} />
+              <BodyMap point={markPoint(mark)} back={markPoint(mark).z < 0} t={t} marks={[mark]} />
             </section>)}
           </div>}
           {marks.map(mark => <div key={mark.id} className="workspace-entry">
-            <button className="link" onClick={() => { pick(mark); setBack(mark.z < 0); setConfirmed(true) }}>
-              {regionLabel(t, mark.region)} · <time dateTime={mark.created_at}>{new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(mark.created_at))}</time>
+            <button className="link" onClick={() => { pick(markPoint(mark)); setBack(markPoint(mark).z < 0); setConfirmed(true) }}>
+              {mark.note || regionLabel(t, mark.region)} · <time dateTime={mark.created_at}>{new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(mark.created_at))}</time>
             </button>
             {marks.length > 1 && <button className="btn sm ghost" aria-pressed={compared.some(item => item.id === mark.id)} onClick={() => {
               setCompared(items => items.some(item => item.id === mark.id) ? items.filter(item => item.id !== mark.id) : [...items.slice(-1), mark])
