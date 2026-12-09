@@ -38,6 +38,13 @@ CLAIM = re.compile(
     re.I,
 )
 
+HELPLINE = re.compile(r"\b(?:108|112|181|14416)\b")
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+
+
 SCREEN_LINES = {
     "home": "You're on the home screen now. It shows your next visit, reminders and anything waiting for you. "
     "What would you like to do next?",
@@ -115,6 +122,8 @@ class Turn:
         self.compound = False
         self.explicit_submit = False
         self.held: list[act.Action] = []
+        self.said_before: set[str] = set()
+        self.emergency_answered = False
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
         self.screen = data.screen
@@ -639,6 +648,9 @@ class Turn:
         if history is None:
             history = [] if self.data.external_chat else await self._history()
         recent = [m["text"] for m in history if m["role"] == "user"][-1:]
+        earlier = [m["text"] for m in history if m["role"] == "assistant"][-3:]
+        self.said_before = {_plain(part) for said in earlier for part in re.split(r"(?<=[.!?।])\s+", said)}
+        self.emergency_answered = any(HELPLINE.search(said) for said in earlier[-2:])
         self.requested = any(fastpath.requests(said) for said in [text, *recent])
         remembered = await self.memory_task
         if not self.data.external_chat and (self.screen == "cycle" or self.underlying_screen == "cycle"):
@@ -900,6 +912,8 @@ class Turn:
                 continue
             if not self.ui_done and CLAIM.search(sentence):
                 continue
+            if len(sentence.split()) > 4 and _plain(sentence) in self.said_before:
+                continue
             index = len(self.audio_tasks)
             self.audio_tasks.append(asyncio.create_task(self._voice(sentence)))
             yield {"type": "text", "index": index, "text": sentence}
@@ -1071,7 +1085,7 @@ class Turn:
                 async for event in self._undo():
                     yield event
                 continue
-            if isinstance(action, act.Emergency) and self.flagged:
+            if isinstance(action, act.Emergency) and (self.flagged or self.emergency_answered):
                 continue
             if isinstance(action, act.SAVING_TYPES):
                 self.held.append(action)
