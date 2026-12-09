@@ -22,10 +22,19 @@ const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | n
 
 type History = typeof initial
 
+function organsAt(region: BodyRegion | undefined, female: boolean): Organ[] {
+  if (region === 'chest') return female ? ['heart', 'breast'] : ['heart']
+  if (region === 'pelvis' || region === 'lower_abdomen') return female ? ['uterus', 'ovaries', 'tubes', 'bladder', 'kidneys'] : ['bladder', 'kidneys']
+  if (region === 'lower_back' || region === 'left_side' || region === 'right_side' || region === 'upper_abdomen') return ['kidneys']
+  return []
+}
+
 function organFor(point: BodyPoint, marks: BodyMark[], female: boolean): Organ | null {
-  if (point.region === 'chest') return 'heart'
-  if (!female || point.region !== 'pelvis' && point.region !== 'lower_abdomen') return null
-  return marks.some(mark => mark.region === point.region && /urin|pee|bladder|पेशाब/i.test(mark.note ?? '')) ? 'bladder' : 'uterus'
+  const found = organsAt(point.region, female)
+  const note = marks.filter(mark => mark.region === point.region).map(mark => mark.note ?? '').join(' ')
+  if (found.includes('breast') && /breast|nipple|lump|स्तन/i.test(note)) return 'breast'
+  if (found.includes('bladder') && /urin|pee|bladder|पेशाब/i.test(note)) return 'bladder'
+  return found[0] ?? null
 }
 
 function move(history: History, direction: 'undo' | 'redo'): History {
@@ -69,7 +78,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
     selectBodyRegion(point.region)
     setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point, future: [] }))
     setFocus(point)
-    setInside(showsInside(point.region) && (femaleRef.current || point.region === 'chest'))
+    setInside(showsInside(point.region) && organsAt(point.region, femaleRef.current).length > 0)
     setOrgan(organFor(point, marksRef.current, femaleRef.current))
     setError(false)
     setConfirmed(false)
@@ -89,7 +98,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
         selectBodyRegion(at.region)
         setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] }))
         setFocus(at)
-        setInside(showsInside(at.region) && (femaleRef.current || at.region === 'chest'))
+        setInside(showsInside(at.region) && organsAt(at.region, femaleRef.current).length > 0)
         setOrgan(organFor(at, data, femaleRef.current))
         setBack(at.z < 0)
       }
@@ -184,7 +193,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const since = range ? Date.now() - range * 86400000 : 0
   const shown = marks.filter(mark => new Date(mark.created_at).getTime() >= since)
   const here = history.point ? shown.filter(mark => mark.region === history.point!.region) : []
-  const organText = organ ? { uterus: [t.organUterus, t.organUterusAbout], ovaries: [t.organOvaries, t.organOvariesAbout], tubes: [t.organTubes, t.organTubesAbout], bladder: [t.organBladder, t.organBladderAbout], pelvis_bone: [t.organPelvis, t.organPelvisAbout], heart: [t.organHeart, t.organHeartAbout] }[organ] : null
+  const organNames: Record<Organ, [string, string]> = { uterus: [t.organUterus, t.organUterusAbout], ovaries: [t.organOvaries, t.organOvariesAbout], tubes: [t.organTubes, t.organTubesAbout], bladder: [t.organBladder, t.organBladderAbout], pelvis_bone: [t.organPelvis, t.organPelvisAbout], heart: [t.organHeart, t.organHeartAbout], breast: [t.organBreast, t.organBreastAbout], kidneys: [t.organKidneys, t.organKidneysAbout] }
+  const organText = organ ? organNames[organ] : null
   const zoomOut = () => { setFocus(null); setInside(false); setOrgan(null) }
   const ask = () => {
     if (!history.point) return
@@ -214,8 +224,8 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
           <button className="icon-btn" type="button" onClick={zoomOut} aria-label={t.bodyWholeBody}><Minimize2 size={17} /></button>
         </header>
         {organText && <p>{organText[1]}</p>}
-        {inside && profile?.gender !== 'male' && (history.point.region === 'pelvis' || history.point.region === 'lower_abdomen') && <div className="body-organs" role="group" aria-label={t.bodyInside}>
-          {(['uterus', 'ovaries', 'tubes', 'bladder'] as const).map(name => <button key={name} type="button" aria-pressed={organ === name} onClick={() => setOrgan(name)}>{{ uterus: t.organUterus, ovaries: t.organOvaries, tubes: t.organTubes, bladder: t.organBladder }[name]}</button>)}
+        {inside && organsAt(history.point.region, profile?.gender !== 'male').length > 1 && <div className="body-organs" role="group" aria-label={t.bodyInside}>
+          {organsAt(history.point.region, profile?.gender !== 'male').map(name => <button key={name} type="button" aria-pressed={organ === name} onClick={() => setOrgan(name)}>{organNames[name][0]}</button>)}
         </div>}
         {!profile?.discreet && here.slice(0, 3).map(mark => <p key={mark.id} className="body-focus-mark">
           <i style={{ background: ['#e2b84f', '#e2b84f', '#df9a4b', '#d87a45', '#c4614e', '#a63c2c'][mark.severity ?? 2] }} />
