@@ -12,6 +12,15 @@ export function strings(language: string | null | undefined): Strings {
   return { ...en, ...(LOCALES[language ?? ''] ?? {}) }
 }
 
+const PERIOD_WORDS = /\b(?:menstrual periods?|menstrual cycles?|menstruation|menses|periods?)\b|पीरियड(?:्स)?|माहवारी|मासिक धर्म|पिरियड|मासिक पाळी|மாதவிடாய்|পিরিয়ড(?:ের)?|মাসিক|పీరియడ్|నెలసరి|ಪೀರಿಯಡ್|ಮುಟ್ಟು|മാസവ[ാ]?രി|ആർത്തവം|પીરિયડ(?:નું)?|માસિક|ਪੀਰੀਅਡ|ਮਾਹਵਾਰੀ|ପିରିଅଡ୍|ଋତୁସ୍ରାବ/gi
+const KEEP = new Set<string>(['setupAlias', 'setupAliasBody'])
+
+export function privateStrings(base: Strings, alias?: string | null): Strings {
+  const word = alias?.trim()
+  if (!word) return base
+  return Object.fromEntries(Object.entries(base).map(([key, value]) => [key, KEEP.has(key) ? value : value.replace(PERIOD_WORDS, word)])) as Strings
+}
+
 export function fmt(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match))
 }

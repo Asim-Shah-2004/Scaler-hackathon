@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, hasSession, onSessionExpired, setSession, syncOffline } from './lib/api'
-import { strings, type Strings } from './lib/i18n'
+import { privateStrings, strings, type Strings } from './lib/i18n'
 import { syncReminders } from './lib/notify'
 import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
@@ -217,7 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       profile,
       home,
       language,
-      t: strings(language),
+      t: privateStrings(strings(language), profile?.gender === 'male' ? null : profile?.period_alias),
       route,
       overlay,
       setProviderSearch,
