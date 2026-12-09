@@ -35,10 +35,10 @@ and a real care coordinator follows up until it is done.</p>
   <a href="https://storage.googleapis.com/carerelay-releases/carerelay-latest.apk"><b>Download the Android app</b></a>
 </p>
 
-<img src="docs/screenshots/en-IN-10-home.png" width="190" alt="Home" />
-<img src="docs/screenshots/en-IN-13-voice.png" width="190" alt="Talking to Sakhi" />
-<img src="docs/screenshots/en-IN-12-chat.png" width="190" alt="Chat with action cards" />
-<img src="docs/screenshots/hi-IN-10-home.png" width="190" alt="Home in Hindi" />
+<img src="docs/screenshots/en-IN-06-home.png" width="190" alt="Home" />
+<img src="docs/screenshots/en-IN-08-voice.png" width="190" alt="Talking to Sakhi" />
+<img src="docs/screenshots/en-IN-10-body.png" width="190" alt="3D body map" />
+<img src="docs/screenshots/hi-IN-06-home.png" width="190" alt="Home in Hindi" />
 
 </div>
 
@@ -94,7 +94,13 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 | **Coordinator desk** | Priority queue, patient snapshot, one-tap call, voice-dictated notes, timeline updates |
 | **Safety first** | Red-flag phrases trigger 108, 102, 112, 14416 and 181 before the model replies |
 | **Privacy** | One-tap eye on Home blurs health details on every screen, neutral reminder words, delete-all, no audio stored |
-| **Onboarding** | Language preview, OTP with resend, and a choice of first task. Home opens Voice and Chat. Chat groups care tools as shortcuts with a More sheet and a spotlight walkthrough. Tours can be opened from Profile and Cycle |
+| **Getting started** | Language preview, phone OTP with resend and SMS auto-read on Android, then Sakhi greets her by voice and learns her name, city and needs in conversation |
+| **Government benefits** | Schemes she may qualify for in her state (PMMVY, JSY, JSSK, PMSMA and more), with cash amounts, what each covers and how to claim |
+| **Doctor note** | A one-page clinical summary of concerns, warning signs, where it hurts, history and medicines, ready to show or send to a doctor |
+| **Pregnancy week by week** | Baby size, body changes, this week's to-dos and danger signs from her due date, inside the 3D body view |
+| **Body and organs** | The 3D body opens on the skin; a switch shows 18 organs inside, each with a plain-language explanation |
+| **Gender aware** | Women's health pages and topics stay hidden for men, and Sakhi never raises them |
+| **Private words** | She can set her own word for periods; Sakhi uses it in every reply and on screen |
 | **Meal plans** | Calendar meal menus, diet and health-focus filters, recipe swaps, ingredient weights and protein estimates based on USDA food-composition data. Pregnancy guidance links to NHS and ICMR–NIN resources |
 | **Visit brief** | Review selected cycle records, saved reports, reminders, visits, and questions in one editable text brief |
 | **Ask Sakhi anywhere** | A floating Sakhi button on every screen starts live voice without leaving the page; haptic feedback on taps, confirmations and voice turns |
@@ -106,65 +112,69 @@ Open http://localhost:8000 for the website and http://localhost:8000/app/ for th
 
 ### Getting started
 
-| Language | Sign in | Code | Onboarding |
+| Splash | Language | Sign in | Code |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-02-language.png" width="180"/> | <img src="docs/screenshots/en-IN-03-login.png" width="180"/> | <img src="docs/screenshots/en-IN-04-otp.png" width="180"/> | <img src="docs/screenshots/en-IN-05-onboarding-name.png" width="180"/> |
-
-| City | Topics | Privacy | Home tour |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-06-onboarding-city.png" width="180"/> | <img src="docs/screenshots/en-IN-07-onboarding-topics.png" width="180"/> | <img src="docs/screenshots/en-IN-08-onboarding-privacy.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-1.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-01-splash.png" width="180"/> | <img src="docs/screenshots/en-IN-02-language.png" width="180"/> | <img src="docs/screenshots/en-IN-03-login.png" width="180"/> | <img src="docs/screenshots/en-IN-04-otp.png" width="180"/> |
 
 ### Home and voice
 
-<img src="docs/screenshots/en-IN-care-canvas.png" width="190" alt="Care canvas with a 3D symptom marker on Android" />
-
-| Home | Toolkit | Ask Sakhi anywhere | Health details hidden |
+| Home | Health details hidden | Talk to Sakhi | Chat |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-10-home.png" width="180"/> | <img src="docs/screenshots/en-IN-11-home-tools.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-5.png" width="180"/> | <img src="docs/screenshots/en-IN-23-hide.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-06-home.png" width="180"/> | <img src="docs/screenshots/en-IN-07-hidden.png" width="180"/> | <img src="docs/screenshots/en-IN-08-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-09-chat.png" width="180"/> |
 
-| Talk to Sakhi | Voice keeps running | Chat and action cards | Your day at a glance |
+| Ask Sakhi anywhere | Arrival | Care canvas on Android |
+| --- | --- | --- |
+| <img src="docs/screenshots/en-IN-24-mini-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-05-arrival.png" width="180"/> | <img src="docs/screenshots/en-IN-care-canvas.png" width="180"/> |
+
+### Body and pregnancy
+
+| 3D body | Organs inside | Doctor note | Government benefits |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-22-mini-voice.png" width="180"/> | <img src="docs/screenshots/en-IN-12-chat.png" width="180"/> | <img src="docs/screenshots/en-IN-09-tour-2.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-10-body.png" width="180"/> | <img src="docs/screenshots/en-IN-23-body-organs.png" width="180"/> | <img src="docs/screenshots/en-IN-15-doctor-note.png" width="180"/> | <img src="docs/screenshots/en-IN-14-benefits.png" width="180"/> |
 
 ### Your care
 
-| Visits | Page guide | Reminders | Cycle |
+| Visits | Reminders | Cycle | Meal plans |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/en-IN-14-visits-guide.png" width="180"/> | <img src="docs/screenshots/en-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/en-IN-16-cycle.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-11-visits.png" width="180"/> | <img src="docs/screenshots/en-IN-12-reminders.png" width="180"/> | <img src="docs/screenshots/en-IN-13-cycle.png" width="180"/> | <img src="docs/screenshots/en-IN-20-nutrition.png" width="180"/> |
 
-| Cycle guide | Care team | Clinics near you | Profile |
+| Find a doctor | Upload a report | Visit brief | Care team |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/en-IN-16-cycle-guide.png" width="180"/> | <img src="docs/screenshots/en-IN-17-care-team.png" width="180"/> | <img src="docs/screenshots/en-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/en-IN-19-profile.png" width="180"/> |
+| <img src="docs/screenshots/en-IN-16-providers.png" width="180"/> | <img src="docs/screenshots/en-IN-18-documents.png" width="180"/> | <img src="docs/screenshots/en-IN-19-summary.png" width="180"/> | <img src="docs/screenshots/en-IN-21-care-team.png" width="180"/> |
 
-### Care coordinator
+| Profile |
+| --- |
+| <img src="docs/screenshots/en-IN-22-profile.png" width="180"/> |
 
-| Queue | Patient task |
-| --- | --- |
-| <img src="docs/screenshots/en-IN-20-coordinator.png" width="180"/> | <img src="docs/screenshots/en-IN-21-coordinator-task.png" width="180"/> |
+### Care coordinator and ASHA worker
+
+| Queue | Patient task | ASHA home visits | Visit saved |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/en-IN-30-coordinator.png" width="180"/> | <img src="docs/screenshots/en-IN-31-coordinator-task.png" width="180"/> | <img src="docs/screenshots/en-IN-32-asha.png" width="180"/> | <img src="docs/screenshots/en-IN-33-asha-saved.png" width="180"/> |
 
 ### हिन्दी
 
-| होम | सखी से बात | चैट | पीरियड |
+| होम | सखी से बात | चैट | शरीर |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/hi-IN-10-home.png" width="180"/> | <img src="docs/screenshots/hi-IN-13-voice.png" width="180"/> | <img src="docs/screenshots/hi-IN-12-chat.png" width="180"/> | <img src="docs/screenshots/hi-IN-16-cycle.png" width="180"/> |
+| <img src="docs/screenshots/hi-IN-06-home.png" width="180"/> | <img src="docs/screenshots/hi-IN-08-voice.png" width="180"/> | <img src="docs/screenshots/hi-IN-09-chat.png" width="180"/> | <img src="docs/screenshots/hi-IN-10-body.png" width="180"/> |
 
-| विज़िट | रिमाइंडर | क्लिनिक | प्रोफ़ाइल |
+| लाभ | चक्र | कोऑर्डिनेटर | आशा |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/hi-IN-14-visits.png" width="180"/> | <img src="docs/screenshots/hi-IN-15-reminders.png" width="180"/> | <img src="docs/screenshots/hi-IN-18-clinics.png" width="180"/> | <img src="docs/screenshots/hi-IN-19-profile.png" width="180"/> |
+| <img src="docs/screenshots/hi-IN-14-benefits.png" width="180"/> | <img src="docs/screenshots/hi-IN-13-cycle.png" width="180"/> | <img src="docs/screenshots/hi-IN-30-coordinator.png" width="180"/> | <img src="docs/screenshots/hi-IN-33-asha-saved.png" width="180"/> |
 
 ### Desktop
 
 | Sign in | Home |
 | --- | --- |
-| <img src="docs/screenshots/desktop-en-IN-03-login.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-10-home.png" width="420"/> |
+| <img src="docs/screenshots/desktop-en-IN-03-login.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-06-home.png" width="420"/> |
 
-| Chat | Voice while browsing |
+| Chat | 3D body |
 | --- | --- |
-| <img src="docs/screenshots/desktop-en-IN-12-chat.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-22-mini-voice.png" width="420"/> |
+| <img src="docs/screenshots/desktop-en-IN-09-chat.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-10-body.png" width="420"/> |
 
-| Page guide | Coordinator |
+| Benefits | Coordinator |
 | --- | --- |
-| <img src="docs/screenshots/desktop-en-IN-14-visits-guide.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-20-coordinator.png" width="420"/> |
+| <img src="docs/screenshots/desktop-en-IN-14-benefits.png" width="420"/> | <img src="docs/screenshots/desktop-en-IN-30-coordinator.png" width="420"/> |
 
 ## How the voice loop stays fast
 
@@ -248,6 +258,7 @@ Screenshots of every screen:
 ```bash
 cd web && node scripts/screenshots.mjs
 LANG_CODE=hi-IN node scripts/screenshots.mjs
+DESKTOP=1 node scripts/screenshots.mjs
 ```
 
 New UI strings: add them to `web/src/locales/en.ts`, then fill every language with
