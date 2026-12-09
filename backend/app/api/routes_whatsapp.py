@@ -20,7 +20,7 @@ from app.core import http
 from app.core.clock import iso_now
 from app.core.ratelimit import TokenBucket
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import home, users, vision, whatsapp_out
+from app.services import benefits, home, users, vision, whatsapp_out
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -387,7 +387,11 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
         if command.upper() in {"HELP", "TALK"}:
             return _twiml(
                 "You can talk to Sakhi here. Send a message, voice note or photo. "
-                "Send VISITS, REMINDERS or SUMMARY for a quick update."
+                "Send VISITS, REMINDERS, BENEFITS or SUMMARY for a quick update."
+            )
+        if command.upper() == "BENEFITS":
+            return _twiml(
+                *whatsapp_out.chunks(benefits.message(user) or "Tell me your state and whether you are pregnant first.")
             )
         if command.upper() in {"VISITS", "REMINDERS", "SUMMARY"}:
             return _twiml(await _account_reply(c, user, command.upper()))

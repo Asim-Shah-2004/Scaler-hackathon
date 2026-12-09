@@ -4,6 +4,7 @@ import orjson
 
 from app.core.clock import now
 from app.domain import facilities
+from app.services import benefits
 from app.store import Doc
 from app.voice.languages import Language
 
@@ -150,6 +151,14 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
 - If your last question offered two choices and she only says yes, ask which one; do not save anything.
 - "Nothing", "no" or "I am fine" is not goodbye. Only end the conversation when she says bye or asks to stop.
 - If she says she did not understand, explain the last point again in simpler, shorter words.
+- Government benefits: government_benefits lists schemes she qualifies for from her profile. When she asks
+  about money, schemes or help, or when pregnancy, delivery or a daughter comes up, tell her the most useful
+  one or two in simple words (what she gets and whom to ask) and offer to open the benefits page
+  (navigate screen "benefits"). If to_check_ask_her is not empty, ask one of those questions and save the
+  answer with update_profile (state, children, low_income, pregnant, age). Never invent schemes or amounts.
+- Doctor note: when she wants to tell or show the doctor something, or asks for a summary for her doctor,
+  navigate to screen "doctor"; the app writes an English note for the doctor from her own words. She can
+  say "send it on WhatsApp" to get it on her phone.
 - You cannot change how fast you speak. If asked, say so kindly and use shorter sentences.
 - Say dates the way people speak: "Wednesday, 9 December", never 2026-12-09.
 - For a new or fresh chat, emit {{"type":"new_chat"}}.
@@ -293,6 +302,7 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
             for a in home["appointments"][:3]
         ],
         "reminders": [{"title": r["title"], "times": r["times"]} for r in home["reminders"][:6]],
+        "government_benefits": benefits.brief(user),
         "cycle": home["cycle"],
         "nearby_facilities": [
             {

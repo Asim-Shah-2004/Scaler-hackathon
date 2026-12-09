@@ -16,3 +16,19 @@ def test_unknown_details_become_questions():
 
 def test_men_get_none():
     assert benefits.for_user({"gender": "male", "city": "Pune"})["eligible"] == []
+
+
+def test_send_and_screen_commands():
+    from app.agent import commands
+
+    assert [a.screen for a in commands.detect("show me government schemes")] == ["benefits"]
+    assert [a.screen for a in commands.detect("make a note for my doctor")] == ["doctor"]
+    assert commands.SEND_WHATSAPP.search("send it on whatsapp")
+
+
+def test_whatsapp_chunks_keep_blocks_under_limit():
+    from app.services.whatsapp_out import chunks
+
+    text = "\n\n".join("Block " + "x" * 400 for _ in range(10))
+    parts = chunks(text)
+    assert all(len(part) <= 1500 for part in parts) and len(parts) > 1

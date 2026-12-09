@@ -9,6 +9,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from typing import Literal
 
+import httpx
 import orjson
 from pydantic import ValidationError
 
@@ -18,7 +19,19 @@ from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
 from app.domain import safety
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, conversation, effects, home, memory, reminders, ui, users
+from app.services import (
+    benefits,
+    cards,
+    conversation,
+    doctor_note,
+    effects,
+    home,
+    memory,
+    reminders,
+    ui,
+    users,
+    whatsapp_out,
+)
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -100,6 +113,10 @@ SCREEN_LINES = {
     "chat": "Chat is open. You can type or keep talking to me here.",
     "show_body_map": "I've opened the 3D body map. Point to where it hurts, or tell me and I'll mark it for you.",
     "workspace": "Your care workspace is open.",
+    "benefits": "Your benefits page is open. It shows the government schemes you may get, how much, and whom to ask. "
+    "Say send it on WhatsApp to keep a copy.",
+    "doctor": "I'm writing a note for your doctor in English from what you've told me. "
+    "You can show it at the clinic, or say send it on WhatsApp.",
 }
 
 
@@ -693,6 +710,10 @@ class Turn:
             else:
                 yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
+        if commands.SEND_WHATSAPP.search(text):
+            async for event in self._send_whatsapp(text):
+                yield event
+            return
         if PROFILE_QUESTION.search(text) and self.language.code == "en-IN":
             if not self.data.external_chat:
                 async for event in self._ui(act.Navigate(type="navigate", screen="profile")):
@@ -963,6 +984,50 @@ class Turn:
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
+
+    async def _send_whatsapp(self, text: str) -> AsyncIterator[Event]:
+        lowered = text.lower()
+        visible = (self.data.visible or "") + " " + self.screen + " " + (self.underlying_screen or "")
+        if re.search(r"doctor|note|summary|डॉक्टर", lowered) or "doctor" in visible:
+            what = "doctor_note"
+        elif re.search(r"benefit|scheme|yojana|योजना", lowered) or "benefits" in visible:
+            what = "benefits"
+        else:
+            note = await doctor_note.latest(self.c.store, self.user)
+            what = "doctor_note" if note else "benefits"
+        line = await self._deliver(what)
+        async for event in self._say(re.split(r"(?<=[.!?])\s+", line)):
+            yield event
+        await self._remember(line)
+        async for event in self._drain():
+            yield event
+
+    async def _message(self, what: str) -> str | None:
+        if what == "benefits":
+            return benefits.message(self.user)
+        note = await doctor_note.latest(self.c.store, self.user)
+        return note["text"] if note else None
+
+    async def _deliver(self, what: str) -> str:
+        if self.data.external_chat:
+            body = await self._message(what)
+            return body or "There is nothing to send yet."
+        try:
+            if what == "doctor_note" and not await doctor_note.latest(self.c.store, self.user):
+                await doctor_note.build(self.c.groq, self.c.settings.llm_model, self.c.store, self.user)
+            body = await self._message(what)
+            if not body:
+                return "I couldn't find anything to send yet. Tell me a little more about your health first."
+            await whatsapp_out.send(self.c.store, self.c.settings, self.user, body)
+        except whatsapp_out.NotLinked:
+            return (
+                "Your WhatsApp is not linked yet. Open your profile and tap Link WhatsApp, "
+                "then send Sakhi one message there, and I can send it."
+            )
+        except (httpx.HTTPError, ProviderUnavailable, ProviderNotConfigured):
+            return "I couldn't send it right now. Please try again in a minute."
+        label = "doctor note" if what == "doctor_note" else "list of benefits"
+        return f"Done. I've sent your {label} to your WhatsApp."
 
     def _profile_line(self) -> str:
         user = self.user

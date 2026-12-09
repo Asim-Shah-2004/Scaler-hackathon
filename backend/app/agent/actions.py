@@ -109,7 +109,19 @@ class CancelCard(_Action):
 
 
 Screen = Literal[
-    "home", "visits", "reminders", "cycle", "care", "clinics", "profile", "chat", "workspace", "nutrition", "watch"
+    "home",
+    "visits",
+    "reminders",
+    "cycle",
+    "care",
+    "clinics",
+    "profile",
+    "chat",
+    "workspace",
+    "nutrition",
+    "watch",
+    "benefits",
+    "doctor",
 ]
 BodyRegion = Literal[
     "head",

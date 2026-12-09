@@ -14,6 +14,9 @@ VERBS = (
 VERB = re.compile("|".join(VERBS), re.IGNORECASE)
 
 SCREENS: dict[str, str] = {
+    "doctor": r"\b(?:doctor(?:'s)? (?:note|summary|letter)|(?:note|summary|letter) for (?:my |the )?doctor)\b"
+    r"|डॉक्टर (?:के लिए )?(?:नोट|सारांश)",
+    "benefits": r"\b(?:benefits?|schemes?|yojana|government (?:money|help|support)|sarkari)\b|योजना|सरकारी (?:मदद|पैसा)",
     "watch": r"\b(?:watch data|health devices?|wearables?|coros)\b|वॉच डेटा",
     "visits": r"visits?|appointments?|अपॉइंटमेंट|विज़िट|विजिट|मुलाकात",
     "reminders": r"reminders?|रिमाइंडर|याद दिलान",
@@ -297,6 +300,11 @@ LANGUAGE_CUE = re.compile(
     re.IGNORECASE,
 )
 CLOSE = re.compile(r"\b(?:close|hide|exit|dismiss|leave)\b|बंद", re.I)
+SEND_WHATSAPP = re.compile(
+    r"\b(?:send|share|forward|whatsapp)\b.*\b(?:whatsapp|to me|my phone)\b|\bsend (?:it|this|that)\b"
+    r"|व्हाट्सएप पर भेज|भेज दो",
+    re.I,
+)
 QUESTION = re.compile(r"(?:is|are|am|was|do|does|did|can|what|which|why|how|when)\b|.*\?\s*$", re.I)
 DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्रीट|प्राइवेट मोड|छुपा", re.IGNORECASE)
 OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
@@ -698,7 +706,10 @@ def ordered_screens(text: str) -> list[act.Action]:
     pieces = re.split(r"\s*(?:,?\s*\bthen\b|,?\s*\band then\b)\s+", text.strip().rstrip(".!?"), flags=re.I)
     if not 2 <= len(pieces) <= 8:
         return []
-    known = {name: name for name in ("home", "visits", "reminders", "profile", "chat", "clinics", "nutrition", "watch")}
+    known = {
+        name: name
+        for name in ("home", "visits", "reminders", "profile", "chat", "clinics", "nutrition", "watch", "benefits")
+    }
     known.update({"meal plans": "nutrition", "watch data": "watch"})
     out: list[act.Action] = []
     for phrase in pieces:
@@ -788,6 +799,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.ShowBodyMap(type="show_body_map"))
     elif UPLOAD.search(text):
         found.append(act.OpenDocumentReview(type="open_document_review"))
+    elif SCREEN_PATTERNS["doctor"].search(text) and not SEND_WHATSAPP.search(text):
+        found.append(act.Navigate(type="navigate", screen="doctor"))
     elif SUMMARY.search(text):
         found.append(act.OpenCareSummary(type="open_care_summary"))
     elif providers := _providers(text):
