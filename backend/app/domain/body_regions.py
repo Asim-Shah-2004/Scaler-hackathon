@@ -5,7 +5,7 @@ from app.agent.actions import BodyRegion
 WORDS: list[tuple[BodyRegion, str]] = [
     ("head", r"head|migraine|dizz|सिर|चक्कर"),
     ("neck", r"neck|throat|thyroid|गला|गर्दन"),
-    ("chest", r"chest|breast|nipple|heart|breath|छाती|स्तन|सीना"),
+    ("chest", r"chest|breast|nipple|heart|breath|cough|छाती|स्तन|सीना|खांसी"),
     ("lower_back", r"lower back|back pain|backache|कमर"),
     ("upper_back", r"upper back|shoulder blade|पीठ"),
     ("pelvis", r"pelvi|vagina|discharge|bleeding|spotting|period|cramp|urine|urinat|bladder|पेशाब|योनि|पीरियड|माहवारी"),
@@ -14,6 +14,17 @@ WORDS: list[tuple[BodyRegion, str]] = [
     ("leg", r"\bleg|knee|foot|feet|ankle|swelling in (?:my )?(?:legs|feet)|पैर|घुटन"),
     ("arm", r"\barm|hand|wrist|elbow|हाथ"),
 ]
+
+
+SYMPTOMS = re.compile(
+    r"pain|ache|hurt|bleed|spot|swell|swollen|fever|vomit|nausea|discharge|itch|burn|cramp|tired|weak|dizz|"
+    r"headache|cough|rash|lump|late|missed|breath|urin|दर्द|सूजन|बुखार|खून|उल्टी|चक्कर|खुजली|जलन",
+    re.I,
+)
+
+
+def symptoms(text: str) -> frozenset[str]:
+    return frozenset(match.lower() for match in SYMPTOMS.findall(text))
 
 
 def guess(text: str) -> BodyRegion | None:

@@ -50,6 +50,7 @@ def signature(card: Doc) -> tuple[object, ...]:
             data.get("specialty"),
             body_regions.guess(f"{data.get('summary', '')} {' '.join(data.get('symptoms') or [])}")
             or data.get("region"),
+            body_regions.symptoms(str(data.get("summary", ""))),
         ),
         "appointment": (data.get("specialty"), data.get("preferred_date"), data.get("mode")),
         "reminder": (str(data.get("title", "")).strip().lower(), tuple(data.get("times") or ())),

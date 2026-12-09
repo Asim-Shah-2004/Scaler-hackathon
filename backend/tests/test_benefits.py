@@ -42,3 +42,13 @@ def test_concerns_in_different_places_are_not_duplicates():
     head = {"type": "concern", "data": {"specialty": "gynaecology", "summary": "headache every evening"}}
     assert signature(belly) != signature(head)
     assert guess("burning urine") == "pelvis" and guess("swelling in my feet") == "leg"
+
+
+def test_different_symptoms_in_one_place_are_kept():
+    from app.services.cards import signature
+
+    dizzy = {"type": "concern", "data": {"specialty": "general", "summary": "feel dizzy when standing"}}
+    headache = {"type": "concern", "data": {"specialty": "general", "summary": "headaches every evening"}}
+    again = {"type": "concern", "data": {"specialty": "general", "summary": "Headaches in the evening"}}
+    assert signature(dizzy) != signature(headache)
+    assert signature(headache) == signature(again)
