@@ -1053,5 +1053,16 @@
   "riskMedium": "ਧਿਆਨ",
   "riskLow": "ਸਧਾਰਨ",
   "reminderTaken": "ਲਿਆ",
-  "reminderLater": "ਬਾਅਦ ਵਿੱਚ ਯਾਦ ਦਿਵਾਓ"
+  "reminderLater": "ਬਾਅਦ ਵਿੱਚ ਯਾਦ ਦਿਵਾਓ",
+  "pregWeek": "ਹਫ਼ਤਾ {n}",
+  "pregThisWeek": "ਤੁਸੀਂ ਇੱਥੇ ਹੋ",
+  "pregSize": "ਬੱਚਾ ਲਗਭਗ {fruit} ਵਰਗਾ ਹੈ",
+  "pregBaby": "ਬੱਚਾ:",
+  "pregBody": "ਤੁਸੀਂ:",
+  "pregEarlier": "ਪਿਛਲਾ ਹਫ਼ਤਾ",
+  "pregLater": "ਅਗਲਾ ਹਫ਼ਤਾ",
+  "pregAsk": "ਸਾਖੀ ਨੂੰ ਪੁੱਛੋ",
+  "pregDanger": "ਜੇ ਹੋਵੇ ਤਾਂ ਹਸਪਤਾਲ ਜਾਓ",
+  "pregNoDate": "ਆਪਣਾ ਡਿਊ ਡੇਟ ਸਾਖੀ ਨੂੰ ਦੱਸੋ ਤਾਂ ਜੋ ਆਪਣਾ ਹਫ਼ਤਾ ਵੇਖ ਸਕੋ।",
+  "pregAskSeed": "ਮੈਂ ਹਫ਼ਤਾ {n} ਦੀ ਗਰਭਵਤੀ ਹਾਂ। ਇਸ ਹਫ਼ਤੇ ਮੈਨੂੰ ਕੀ ਜਾਣਨਾ ਤੇ ਕਰਨਾ ਚਾਹੀਦਾ ਹੈ?"
 }

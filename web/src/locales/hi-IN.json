@@ -1053,5 +1053,16 @@
   "riskMedium": "ध्यान रखें",
   "riskLow": "रूटीन",
   "reminderTaken": "ले ली",
-  "reminderLater": "बाद में याद दिलाएँ"
+  "reminderLater": "बाद में याद दिलाएँ",
+  "pregWeek": "हफ्ता {n}",
+  "pregThisWeek": "आप यहाँ हैं",
+  "pregSize": "बच्चा लगभग {fruit} के आकार का है",
+  "pregBaby": "बच्चा:",
+  "pregBody": "आप:",
+  "pregEarlier": "पहला हफ्ता",
+  "pregLater": "अगला हफ्ता",
+  "pregAsk": "सखी से पूछें",
+  "pregDanger": "अगर ये हो तो अस्पताल जाएँ",
+  "pregNoDate": "सखी को अपना ड्यू डेट बताइए, फिर आप अपना हफ्ता देख पाएँगी।",
+  "pregAskSeed": "मैं गर्भावस्था के हफ्ता {n} में हूँ। इस हफ्ते मुझे क्या जानना और करना चाहिए?"
 }

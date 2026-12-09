@@ -1073,6 +1073,17 @@ export const en = {
   riskLow: 'Routine',
   reminderTaken: 'Taken',
   reminderLater: 'Remind me later',
+  pregWeek: 'Week {n}',
+  pregThisWeek: 'You are here',
+  pregSize: 'Baby is about the size of a {fruit}',
+  pregBaby: 'Baby:',
+  pregBody: 'You:',
+  pregEarlier: 'Earlier week',
+  pregLater: 'Later week',
+  pregAsk: 'Ask Sakhi',
+  pregDanger: 'Go to hospital if',
+  pregNoDate: 'Tell Sakhi your due date to see your own week.',
+  pregAskSeed: 'I am in week {n} of pregnancy. What should I know and do this week?',
 }
 
 export type Strings = typeof en

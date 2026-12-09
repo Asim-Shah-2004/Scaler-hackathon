@@ -5,6 +5,7 @@ import { fmt } from '../lib/i18n'
 import { CareHistoryEntry, CareSummary, DocumentReview } from '../components/CareNotes'
 import { Lessons, type LessonRequest } from '../components/Lessons'
 import { MiniVoice } from '../components/MiniVoice'
+import { PregnancyWeek } from '../components/PregnancyWeek'
 import { ProviderSearch } from '../components/ProviderSearch'
 import { ReportComparison } from '../components/ReportComparison'
 import { api } from '../lib/api'
@@ -206,6 +207,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
       {!profile?.discreet && marks.length > 0 && <div className="body-range" role="group" aria-label={t.bodyRange}>
         {([7, 30, 0] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days ? fmt(t.bodyLastDays, { n: String(days) }) : t.bodyAllTime}</button>)}
       </div>}
+      {!focus && !profile?.discreet && <PregnancyWeek onAsk={week => { voice.begin(); void voice.convo.send({ text: fmt(t.pregAskSeed, { n: String(week) }) }) }} />}
       {focus && history.point && <article className="body-focus">
         <header>
           <strong>{organText?.[0] ?? regionLabel(t, history.point.region)}</strong>

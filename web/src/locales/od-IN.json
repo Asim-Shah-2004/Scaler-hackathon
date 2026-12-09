@@ -1053,5 +1053,16 @@
   "riskMedium": "ଧ୍ୟାନ ଦିଅ",
   "riskLow": "ସାଧାରଣ",
   "reminderTaken": "ନିଆଗଲା",
-  "reminderLater": "ପରେ ମନେ ପକାଇବେ"
+  "reminderLater": "ପରେ ମନେ ପକାଇବେ",
+  "pregWeek": "ସପ୍ତାହ {n}",
+  "pregThisWeek": "ତୁମେ ଏଠାରେ",
+  "pregSize": "ଶିଶୁ {fruit} ଭଳି ଆକାରରେ ଅଛି",
+  "pregBaby": "ଶିଶୁ:",
+  "pregBody": "ତୁମେ:",
+  "pregEarlier": "ପୂର୍ବ ସପ୍ତାହ",
+  "pregLater": "ପରେ ସପ୍ତାହ",
+  "pregAsk": "ସାଖିଙ୍କୁ ପଚାର",
+  "pregDanger": "ଯଦି ଆବଶ୍ୟକ, ହସ୍ପିଟାଲକୁ ଯାଅ",
+  "pregNoDate": "ତୁମର ଜନ୍ମ ତାରିଖ ସାଖିଙ୍କୁ କୁହ, ତାହାରୁ ତୁମର ସପ୍ତାହ ଦେଖିପାରିବ",
+  "pregAskSeed": "ମୁଁ {n} ସପ୍ତାହ ଗର୍ଭାବସ୍ଥାରେ ଅଛି। ଏହି ସପ୍ତାହରେ କ'ଣ ଜାଣିବା ଓ କରିବା ଉଚିତ?"
 }

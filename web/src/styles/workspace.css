@@ -638,3 +638,18 @@
 .body-organs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; }
 .body-organs button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 0.25rem 0.6rem; font: inherit; font-size: 0.75rem; color: var(--forest); cursor: pointer; }
 .body-organs button[aria-pressed='true'] { background: var(--clay-soft); border-color: var(--clay); color: var(--clay); }
+
+.preg-week { position: absolute; left: 12px; right: 64px; bottom: 150px; z-index: 3; max-height: 46%; overflow-y: auto; background: #fff; border-radius: 20px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(54, 83, 51, 0.16); display: grid; gap: 8px; }
+.preg-week header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; }
+.preg-title { display: flex; align-items: center; gap: 10px; justify-content: center; background: none; border: 0; color: #365333; font: inherit; cursor: pointer; }
+.preg-title span { display: grid; text-align: left; }
+.preg-title strong { font-size: 17px; }
+.preg-title small, .preg-hint { color: #6b7a67; font-size: 12px; }
+.preg-size span:last-child { white-space: nowrap; }
+.preg-size { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #E9EFDF; color: #365333; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.preg-week p { margin: 0; font-size: 14px; line-height: 1.45; }
+.preg-week b { color: #365333; }
+.preg-week ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.preg-week footer { display: flex; gap: 8px; }
+.preg-week footer button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 12px; border: 1px solid #d6dfcd; background: #F7F6F2; color: #365333; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.preg-danger { color: #9b2c2c; }

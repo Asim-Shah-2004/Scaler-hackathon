@@ -1,4 +1,4 @@
-import type { Benefits, DocumentDraft, DoctorNote } from "./types"
+import type { Benefits, Pregnancy, DocumentDraft, DoctorNote } from "./types"
 import type { ChatTour } from '../state'
 import type { CustomRecipe, DayPlan, MealSlot } from './mealPlan'
 import { read, write } from './storage'
@@ -226,6 +226,7 @@ export const api = {
   bodyMarks: () => request<BodyMark[]>('/v1/me/body-marks'),
   providerPhoto: (name: string, signal?: AbortSignal) => request<{ url: string }>('/v1/provider-photo', { ...json('POST', { name }), signal }),
   benefits: () => request<Benefits>('/v1/me/benefits'),
+  pregnancy: () => request<Pregnancy>('/v1/me/pregnancy'),
   doctorNote: () => request<{ note: DoctorNote | null }>('/v1/me/doctor-note'),
   writeDoctorNote: () => request<{ note: DoctorNote }>('/v1/me/doctor-note', { ...json('POST'), signal: AbortSignal.timeout(45000) }),
   sendToWhatsapp: (what: 'doctor_note' | 'benefits') => request<{ sent: number }>('/v1/me/whatsapp/send', json('POST', { what })),

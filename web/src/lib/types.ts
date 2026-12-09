@@ -298,3 +298,6 @@ export type UiAction =
 export type Scheme = { id: string; name: string; short: string; level: string; category: string; benefit: string; amount_inr: number | null; documents: string[]; how_to_apply: string; helpline: string | null; source_url: string; conditions: string | null; needs: string[]; status: string }
 export type Benefits = { eligible: Scheme[]; possible: Scheme[]; total_inr: number; ask: string[]; state: string | null }
 export type DoctorNote = { chief_complaint: string; history: string[]; red_flags: string[]; medications: string[]; cycle: string | null; reports: string[]; questions: string[]; her_words: string; text: string; created_at: string }
+
+export type PregnancyStage = { week: number; fruit: string; length_cm: number; weight_g: number | null; baby: string; body: string; todo: string[] }
+export type Pregnancy = { pregnant: boolean; due_date: string | null; week: number | null; stage: PregnancyStage | null; stages: PregnancyStage[]; danger_signs: string[]; sources: string[] }

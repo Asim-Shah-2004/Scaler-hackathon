@@ -1053,5 +1053,16 @@
   "riskMedium": "जागरूक रहा",
   "riskLow": "सामान्य",
   "reminderTaken": "घेतले",
-  "reminderLater": "नंतर आठवण द्या"
+  "reminderLater": "नंतर आठवण द्या",
+  "pregWeek": "आठवडा {n}",
+  "pregThisWeek": "तुम्ही इथे आहात",
+  "pregSize": "बाळ {fruit} इतकं मोठं आहे",
+  "pregBaby": "बाळ:",
+  "pregBody": "तू:",
+  "pregEarlier": "आधीचा आठवडा",
+  "pregLater": "नंतरचा आठवडा",
+  "pregAsk": "सखीला विचारा",
+  "pregDanger": "रुग्णालयात जा जर",
+  "pregNoDate": "तुमचा प्रसूतीचा दिवस सखीला सांगा, जेणेकरून तुमचा आठवडा दिसेल.",
+  "pregAskSeed": "मी गर्भधारणेचा {n}वा आठवडा आहे. या आठवड्यात मला काय माहित असावं आणि काय करावं?"
 }
