@@ -65,7 +65,7 @@ function visibleNow(view?: AppView): string | undefined {
   if (kind === 'voice') return `live voice screen over the ${page}`
   if (kind === 'chat') {
     const hub = document.querySelector('.feature-hub')
-    const tour = view.chatTour ? `, app tour step ${view.chatTour.step} of ${view.chatTour.total}` : ''
+    const tour = view.chatTour ? `, app tour step ${view.chatTour.step} of ${view.chatTour.total} showing ${view.chatTour.feature.replace('feature-', '')}` : ''
     return `chat${hub ? ', feature choices list' : ''}${tour}, over the ${page}`
   }
   return kind ? `${kind} over the ${page}` : page
@@ -79,6 +79,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   const [latency, setLatency] = useState<number | null>(null)
   const [handsFree, setHandsFree] = useState(speak)
   const shownLevel = useRef(0)
+  const talked = useRef(false)
   const silences = useRef(0)
   const recorder = useRef(new VoiceRecorder())
   const player = useRef(new SpeechPlayer())
@@ -201,6 +202,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       abort.current?.abort()
       const controller = new AbortController()
       abort.current = controller
+      talked.current = true
       lastInput.current = input
       player.current.reset()
       setPhase('thinking')
@@ -540,6 +542,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
 
   const playGreeting = useCallback(
     async (url: string, text: string) => {
+      if (talked.current) return
       const run = (greetingRun.current += 1)
       setItems((list) => [...list, { id: key(), kind: 'assistant', text }])
       setHeard(text)
@@ -640,6 +643,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   }, [])
 
   const reset = useCallback(() => {
+    talked.current = false
     stopAll()
     setItems([])
     setHeard('')
