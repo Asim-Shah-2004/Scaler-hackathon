@@ -38,6 +38,27 @@ CLAIM = re.compile(
     re.I,
 )
 
+SCREEN_LINES = {
+    "home": "You're on the home screen now. It shows your next visit, reminders and anything waiting for you. "
+    "What would you like to do next?",
+    "profile": "Your profile is open. You can change your name, language, privacy and health details here. "
+    "What would you like to update?",
+    "reminders": "Your reminders are open, with your medicine and visit reminders listed. "
+    "Shall I add a new one for you?",
+    "visits": "Your visits are open, showing upcoming and past appointments. Would you like to book a new one?",
+    "clinics": "The clinics map is open, with health centres near you. "
+    "Tell me a speciality or a place and I'll narrow it down.",
+    "cycle": "Your cycle tracker is open, with your calendar and period history. "
+    "Would you like to log something or hear your pattern?",
+    "care": "Your care team screen is open. You can see your coordinator and any open requests here.",
+    "nutrition": "The meal planner is open. Tell me a meal and your diet, and I'll suggest options.",
+    "watch": "Your watch data is open, with your steps, sleep and heart readings. Want me to explain any of it?",
+    "chat": "Chat is open. You can type or keep talking to me here.",
+    "show_body_map": "I've opened the 3D body map. Point to where it hurts, or tell me and I'll mark it for you.",
+    "workspace": "Your care workspace is open.",
+}
+
+
 @dataclass
 class TurnInput:
     user: Doc
@@ -625,7 +646,7 @@ class Turn:
         payload = self._payload(text, snapshot, conversation.select_history(history, text), remembered)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         try:
-            async with asyncio.timeout(12):
+            async with asyncio.timeout(25):
                 async for delta in self.c.groq.stream_chat(payload):
                     self.clock.mark("llm_first_token")
                     speech = splitter.feed(delta)
@@ -767,7 +788,7 @@ class Turn:
             yield event
 
     async def _acknowledge_ui(self, text: str, spoken: str | None = None) -> AsyncIterator[Event]:
-        spoken = spoken or fastpath.UI_ACKNOWLEDGMENT[self.language.code]
+        spoken = spoken or self._screen_line() or fastpath.UI_ACKNOWLEDGMENT[self.language.code]
         async for event in self._say([spoken]):
             yield event
         await self._remember(spoken)
@@ -842,6 +863,18 @@ class Turn:
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
+
+    def _screen_line(self) -> str | None:
+        if self.language.code != "en-IN" or not self.ui_done:
+            return None
+        done = self.ui_done[-1]
+        if done["type"] == "navigate" and done.get("meal"):
+            return (
+                "I've opened the meal planner with that request. Your plan options will appear on screen in a moment, "
+                "and you can pick one or ask me to change it."
+            )
+        screen = done.get("screen") if done["type"] == "navigate" else done["type"]
+        return SCREEN_LINES.get(str(screen))
 
     def _now_showing(self) -> str | None:
         for done in reversed(self.ui_done):
