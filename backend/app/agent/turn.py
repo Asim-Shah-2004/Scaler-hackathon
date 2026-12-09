@@ -510,6 +510,11 @@ class Turn:
                 async for event in self._acknowledge_ui(text, f"You're on the {label}."):
                     yield event
                 return
+            to_provider = re.search(r"\b(?:to|for) (?:the |my )?(?:doctor|clinic|provider)\b", text, re.IGNORECASE)
+            if commands.SEND_WHATSAPP.search(text) and not to_provider:
+                async for event in self._send_whatsapp(text):
+                    yield event
+                return
             if re.search(r"whats\s*app|व्हाट्सऐप|व्हाट्सएप", text, re.IGNORECASE) and re.search(
                 r"\b(?:doctor|clinic|provider|draft|message|send)\b|डॉक्टर|क्लिनिक|मैसेज", text, re.IGNORECASE
             ):
@@ -611,6 +616,10 @@ class Turn:
                     yield event
                 await self._remember(spoken)
                 return
+        if commands.SEND_WHATSAPP.search(text) and not (self.compound or self.read_only):
+            async for event in self._send_whatsapp(text):
+                yield event
+            return
         workspace_panel = "providers" if visible_screen == "clinics" else self.data.workspace_panel
         edit = (
             commands.workspace_action(text, workspace_panel)
@@ -709,10 +718,6 @@ class Turn:
                     yield event
             else:
                 yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
-            return
-        if commands.SEND_WHATSAPP.search(text):
-            async for event in self._send_whatsapp(text):
-                yield event
             return
         if PROFILE_QUESTION.search(text) and self.language.code == "en-IN":
             if not self.data.external_chat:
