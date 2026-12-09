@@ -120,7 +120,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [saved, refresh])
 
   useEffect(() => {
-    if (endAfterReply.current && convo.phase === 'idle') end()
+    if (endAfterReply.current && (convo.phase === 'idle' || convo.phase === 'listening')) end()
     if (active && convo.phase === 'listening') haptic.tap()
   }, [convo.phase, end, active])
 
