@@ -72,7 +72,7 @@ def test_whatsapp_codes_expire_and_delete_data_unlinks(api, monkeypatch):
     assert not api.client.get("/v1/whatsapp", headers=headers).json()["connected"]
 
 
-def test_linked_whatsapp_dialogue_responds_in_whatsapp_without_mutating_history(api):
+def test_linked_whatsapp_dialogue_is_remembered(api):
     settings = configured(api)
     owner = "+919876543210"
     headers = api.login(owner)
@@ -84,7 +84,8 @@ def test_linked_whatsapp_dialogue_responds_in_whatsapp_without_mutating_history(
     response = deliver(api, settings, owner, "Where can I review my report?", sid=sid)
     assert "<Message>You can review that in the app.</Message>" in response.text
     assert deliver(api, settings, owner, "Where can I review my report?", sid=sid).text == "<Response></Response>"
-    assert api.client.get("/v1/history", headers=headers).json() == []
+    history = api.client.get("/v1/history", headers=headers).json()
+    assert [item["role"] for item in history] == ["user", "assistant"]
 
 
 def test_delivery_status_checks_its_own_webhook_signature(api):

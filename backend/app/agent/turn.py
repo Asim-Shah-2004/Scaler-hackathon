@@ -46,6 +46,15 @@ SAVE_CLAIM = re.compile(
     r"|(?:नोट|सेव|सेट|बुक|दर्ज|रद्द|भेज) (?:कर )?(?:दिया|दी|दिए|लिया)",
     re.I,
 )
+SCREEN_KEYS = {
+    "current_screen",
+    "visible_now",
+    "now_showing_after_this_reply",
+    "keep_screen_and_records_unchanged",
+    "multi_step_request",
+    "done_just_now_because_she_asked",
+    "underlying_screen",
+}
 HELPLINE = re.compile(r"\b(?:108|112|181|14416)\b")
 
 
@@ -176,12 +185,11 @@ class Turn:
         if not text.strip():
             yield {"type": "error", "code": "empty", "message": "No speech detected."}
             return
-        if not self.data.external_chat:
-            self.message_id = new_id("msg")
-            await self.c.store.put(
-                "messages",
-                {"id": self.message_id, "user_id": self.user["id"], "role": "user", "text": text, "ts": time.time()},
-            )
+        self.message_id = new_id("msg")
+        await self.c.store.put(
+            "messages",
+            {"id": self.message_id, "user_id": self.user["id"], "role": "user", "text": text, "ts": time.time()},
+        )
         async for event in self._respond(text):
             yield event
         yield {"type": "done", "timings": self.clock.marks}
@@ -678,7 +686,7 @@ class Turn:
                 yield {"type": "error", "code": "key_not_set", "message": "AI key not set (GROQ_API_KEYS)."}
             return
         if history is None:
-            history = [] if self.data.external_chat else await self._history()
+            history = await self._history()
         recent = [m["text"] for m in history if m["role"] == "user"][-1:]
         earlier = [m["text"] for m in history if m["role"] == "assistant"][-3:]
         self.said_before = {_plain(part) for said in earlier for part in re.split(r"(?<=[.!?।])\s+", said)}
@@ -858,8 +866,6 @@ class Turn:
             yield event
 
     async def _memory(self) -> Doc:
-        if self.data.external_chat:
-            return {}
         snapshot = await self.snapshot_task
         found, notes = await asyncio.gather(
             memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
@@ -919,7 +925,11 @@ class Turn:
                 context["anatomy_topic"] = self.data.anatomy_topic
                 context["anatomy_model"] = self.data.anatomy_model
         if self.data.external_chat:
-            context = {"channel": "WhatsApp", "current_screen": "chat", "emergency": self.flagged}
+            context = {
+                **{key: value for key, value in context.items() if key not in SCREEN_KEYS},
+                "channel": "WhatsApp",
+                "emergency": self.flagged,
+            }
         messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
         messages += prompt.history(history) + [{"role": "user", "content": text}]
         model = self.c.settings.llm_model
@@ -1199,8 +1209,6 @@ class Turn:
                 yield {"type": "card", "card": card}
 
     async def _remember(self, reply: str) -> None:
-        if self.data.external_chat:
-            return
         if reply:
             await self.c.store.put(
                 "messages",
