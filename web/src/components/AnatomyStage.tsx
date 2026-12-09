@@ -14,8 +14,8 @@ export type AnatomyTool = 'draw' | 'orbit' | 'erase'
 export type StageAction = { kind: 'rotate' | 'zoom_in' | 'zoom_out' | 'undo' | 'clear' | 'mark'; focus?: AnatomyFocus }
 type PackedModel = [number, string, string, number[][]]
 
-const models = new Map<AnatomyModel, Promise<PackedModel>>()
-export function prepareAnatomyModel(model: AnatomyModel): Promise<PackedModel> {
+const models = new Map<string, Promise<PackedModel>>()
+export function prepareAnatomyModel(model: AnatomyModel | 'organs'): Promise<PackedModel> {
   const cached = models.get(model)
   if (cached) return cached
   const path = new URL(import.meta.env.BASE_URL + 'anatomy/' + model + '.json', location.origin)

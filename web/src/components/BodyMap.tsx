@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Canvas, type ThreeEvent, useLoader, useThree } from '@react-three/fiber'
 import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
-import { Box3, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import asset from '../assets/body.glb?url'
@@ -31,17 +31,10 @@ const anchors = {
   other: [0, 0, 0],
 } satisfies Record<BodyRegion, [number, number, number]>
 
-export type Organ = 'uterus' | 'ovaries' | 'tubes' | 'bladder' | 'pelvis_bone' | 'heart' | 'breast' | 'kidneys'
-const pelvicParts: Organ[] = ['pelvis_bone', 'uterus', 'ovaries', 'ovaries', 'tubes', 'tubes', 'bladder']
-type Placement = { model: 'overview' | 'heart' | 'urinary' | 'breast'; center: number[]; width: number; parts: Organ[]; female?: boolean; male?: boolean; mirror?: boolean }
-const placements: Placement[] = [
-  { model: 'overview', center: [0, 0.035, 0.01], width: 0.36, parts: pelvicParts, female: true },
-  { model: 'heart', center: [0.035, 0.5, 0.03], width: 0.15, parts: ['heart'] },
-  { model: 'urinary', center: [0, 0.14, -0.02], width: 0.18, parts: ['kidneys', 'kidneys', 'kidneys', 'kidneys', 'bladder'] },
-  { model: 'breast', center: [0.085, 0.43, 0.07], width: 0.1, parts: ['breast'], female: true },
-  { model: 'breast', center: [-0.085, 0.43, 0.07], width: 0.1, parts: ['breast'], female: true, mirror: true },
-]
-const insideRegions: BodyRegion[] = ['chest', 'upper_abdomen', 'lower_abdomen', 'pelvis', 'left_side', 'right_side', 'lower_back']
+export const ORGANS = ['brain', 'eyes', 'airway', 'lungs', 'heart', 'liver', 'pancreas', 'spleen', 'small_intestine', 'colon', 'kidneys', 'bladder', 'uterus', 'ovaries', 'tubes', 'breast', 'spine', 'pelvis_bone'] as const
+export type Organ = typeof ORGANS[number]
+const FEMALE_ONLY: Organ[] = ['uterus', 'ovaries', 'tubes', 'breast']
+const insideRegions: BodyRegion[] = ['head', 'neck', 'upper_back', 'chest', 'upper_abdomen', 'lower_abdomen', 'pelvis', 'left_side', 'right_side', 'lower_back']
 const severityColor = ['#e2b84f', '#e2b84f', '#df9a4b', '#d87a45', '#c4614e', '#a63c2c']
 
 export function regionAt(x: number, y: number, z: number): BodyRegion {
@@ -102,18 +95,15 @@ function Organs({ visible, highlight, onPick, female }: { visible: boolean; high
   useEffect(() => {
     let active = true
     const built: { group: Group; meshes: Mesh[]; parts: Organ[] }[] = []
-    void Promise.all(placements.filter(place => female || !place.female).map(async place => {
-      const meshes = referenceMeshes(await prepareAnatomyModel(place.model))
+    void prepareAnatomyModel('organs').then(model => {
+      const meshes = referenceMeshes(model).filter((mesh, index) => {
+        mesh.userData.organ = ORGANS[index]
+        return female || !FEMALE_ONLY.includes(ORGANS[index])
+      })
       const group = new Group()
       group.add(...meshes)
-      const box = new Box3().setFromObject(group)
-      const size = box.getSize(new Vector3())
-      const scale = place.width / Math.max(size.x, 0.001)
-      group.scale.set(place.mirror ? -scale : scale, scale, scale)
-      group.position.set(...(place.center as [number, number, number])).sub(box.getCenter(new Vector3()).multiplyScalar(scale))
-      meshes.forEach((mesh, index) => { mesh.userData.organ = place.parts[index] ?? place.parts[0] })
-      built.push({ group, meshes, parts: place.parts })
-    })).then(() => { if (active) { setGroups(built); invalidate() } }).catch(() => undefined)
+      built.push({ group, meshes, parts: [...ORGANS] })
+    }).then(() => { if (active) { setGroups(built); invalidate() } }).catch(() => undefined)
     return () => {
       active = false
       built.forEach(({ meshes }) => meshes.forEach(mesh => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose() }))
