@@ -148,7 +148,7 @@ NEW_CHAT = re.compile(
 )
 VISIBLE_SCREEN = re.compile(
     r"(?:what|which) (?:screen|page|view)(?: (?:am i|are we|is this)(?: (?:on|in))?)?"
-    r"|where (?:am i|are we)(?: in the app)?",
+    r"|where (?:am i|are we)(?: in the app)?(?: (?:right )?now| currently)?",
     re.I,
 )
 
@@ -775,7 +775,7 @@ def detect(text: str) -> list[act.Action]:
         found.append(language)
     if DISCREET.search(text) and not QUESTION.match(text.strip()):
         found.append(act.SetDiscreet(type="set_discreet", on=not OFF.search(text)))
-    elif TOUR.search(text) and VERB.search(text):
+    elif TOUR.search(text) and (VERB.search(text) or re.search(r"\b(?:give|want|need|do|take)\b", text, re.I)):
         found.append(act.StartTour(type="start_tour"))
     elif NEW_CHAT.search(text):
         found.append(act.NewChat(type="new_chat"))
