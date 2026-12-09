@@ -293,9 +293,10 @@ LANGUAGE_NAMES: dict[str, str] = {
 }
 LANGUAGE_PATTERNS = {code: re.compile(pattern, re.IGNORECASE) for code, pattern in LANGUAGE_NAMES.items()}
 LANGUAGE_CUE = re.compile(
-    r"language|bhasha|भाषा|switch|change|speak|talk|baat|बात|बोलो|बोलिए|में|mein|me\b|app",
+    r"language|bhasha|भाषा|switch|change|speak|talk|baat|बात|बोलो|बोलिए|में|mein|me\b|app|please|\bin \w+$|only",
     re.IGNORECASE,
 )
+CLOSE = re.compile(r"\b(?:close|hide|exit|dismiss|leave)\b|बंद", re.I)
 QUESTION = re.compile(r"(?:is|are|am|was|do|does|did|can|what|which|why|how|when)\b|.*\?\s*$", re.I)
 DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्रीट|प्राइवेट मोड|छुपा", re.IGNORECASE)
 OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
@@ -781,6 +782,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.NewChat(type="new_chat"))
     elif END.search(text):
         found.append(act.EndConversation(type="end_conversation"))
+    elif BODY_MAP.search(text) and CLOSE.search(text):
+        found.append(act.Navigate(type="navigate", screen="home"))
     elif BODY_MAP.search(text) and VERB.search(text):
         found.append(act.ShowBodyMap(type="show_body_map"))
     elif UPLOAD.search(text):

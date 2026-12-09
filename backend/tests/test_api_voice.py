@@ -597,3 +597,10 @@ def test_self_harm_phrases_raise_mental_health_line():
 
     flag = safety.detect("I feel very sad and don't want to live")
     assert flag and "mental_health" in flag.helplines
+
+
+def test_close_body_map_goes_home_and_please_switches_language():
+    from app.agent.commands import detect
+
+    assert [(a.type, getattr(a, "screen", None)) for a in detect("close the body map")] == [("navigate", "home")]
+    assert [a.type for a in detect("english please")] == ["set_language"]
