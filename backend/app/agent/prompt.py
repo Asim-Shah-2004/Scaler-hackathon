@@ -340,6 +340,19 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
     }
 
 
+PROMPT_CHARS = 17000
+
+
+def fit(turns: list[dict[str, str]], used: int, budget: int = PROMPT_CHARS) -> list[dict[str, str]]:
+    kept: list[dict[str, str]] = []
+    for turn in reversed(turns):
+        used += len(turn["content"]) + 16
+        if used > budget:
+            break
+        kept.append(turn)
+    return kept[::-1]
+
+
 def history(messages: list[Doc]) -> list[dict[str, str]]:
     ordered = sorted(messages, key=lambda m: m.get("ts", 0))
     return [{"role": m["role"], "content": m["text"]} for m in ordered]

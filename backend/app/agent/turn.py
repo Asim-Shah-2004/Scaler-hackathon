@@ -1011,8 +1011,12 @@ class Turn:
                 "channel": "WhatsApp",
                 "emergency": self.flagged,
             }
-        messages = [{"role": "system", "content": prompt.system_prompt(self.language, context)}]
-        messages += prompt.history(history) + [{"role": "user", "content": text}]
+        system = {"role": "system", "content": prompt.system_prompt(self.language, context)}
+        messages = [
+            system,
+            *prompt.fit(prompt.history(history), len(system["content"]) + len(text)),
+            {"role": "user", "content": text},
+        ]
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
