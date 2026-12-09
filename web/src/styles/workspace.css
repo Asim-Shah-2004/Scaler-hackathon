@@ -661,3 +661,7 @@
 .body-focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem; }
 .body-focus-actions > * { min-height: 2.6rem; justify-content: center; font-size: 0.78rem; white-space: nowrap; padding-inline: 0.5rem; }
 .preg-week { right: 4rem; border-radius: 1.25rem; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.body-focus { grid-template-columns: minmax(0, 1fr); }
+.body-focus > * { min-width: 0; }
+.body-focus-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.body-inside-hint { position: absolute; top: 3.6rem; left: 0.75rem; right: 4rem; z-index: 2; margin: 0; padding: 0.45rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--forest); font-size: 0.78rem; font-weight: 600; text-align: center; }
