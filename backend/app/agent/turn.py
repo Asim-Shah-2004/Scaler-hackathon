@@ -52,6 +52,13 @@ CLAIM = re.compile(
     re.I,
 )
 
+SYMPTOM = re.compile(
+    r"\b(?:pains?|aches?|aching|hurts?|bleed\w*|spotting|swell\w*|swollen|fever|vomit\w*|nausea|discharge|itch\w*|burning|"
+    r"cramps?|tired|weak\w*|dizz\w*|headaches?|cough\w*|rash|lump|late|missed|breathless\w*)\b"
+    r"|दर्द|सूजन|बुखार|खून|उल्टी|चक्कर|खुजली|जलन|कमज़ोरी|कमजोरी|dard|sujan|bukhar|ulti|chakkar",
+    re.I,
+)
+OTHER_INTENT = re.compile(r"\b(?:remind|reminder|book|appointment|schedule|call me|medicine at|tablet at)\b", re.I)
 WOMENS_ONLY = "That part of the app is for women. I can help with your own health instead."
 WOMENS_SPECIALTIES = {"gynaecology", "obstetrics", "fertility"}
 PERIOD_WORDS = re.compile(
@@ -62,8 +69,9 @@ PERIOD_WORDS = re.compile(
     re.I,
 )
 SAVE_CLAIM = re.compile(
-    r"\b(?:i(?:'ve| have)|i’ve|has been|have been|is now|are now) (?:noted|saved|set|booked|cancelled|canceled|"
-    r"stopped|removed|deleted|logged|updated|recorded|added|scheduled)\b|\bi(?:'ll|’ll| will) (?:remind|call) you\b"
+    r"\b(?:i(?:'ve| have)|i’ve|has been|have been|'s been|’s been|is now|are now) (?:noted|saved|set|booked|"
+    r"cancelled|canceled|stopped|removed|deleted|logged|updated|recorded|added|scheduled)\b"
+    r"|\bi(?:'ll|’ll| will) (?:remind|call) you\b"
     r"|\b(?:got it|done)[,!.]? i(?:'ll|’ll| will)\b"
     r"|(?:नोट|सेव|सेट|बुक|दर्ज|रद्द|भेज) (?:कर )?(?:दिया|दी|दिए|लिया)",
     re.I,
@@ -188,6 +196,7 @@ class Turn:
         self.said_before: set[str] = set()
         self.acted = False
         self.refused = False
+        self.claimed = False
         self.refusal_said = False
         self.heard = ""
         self.dropped: list[str] = []
@@ -792,6 +801,8 @@ class Turn:
                 yield event
         async for event in self._settle(splitter.spoken):
             yield event
+        async for event in self._rescue_concern(text):
+            yield event
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
         if not self.audio_tasks and self.dropped:
             self.said_before, self.closed_before, self.vocative = set(), False, None
@@ -1109,6 +1120,8 @@ class Turn:
             if not (self.acted or self.saved_now) and SAVE_CLAIM.search(sentence):
                 continue
             self.dropped.append(sentence)
+            if SAVE_CLAIM.search(sentence):
+                self.claimed = True
             if len(sentence.split()) > 4 and _repeated(sentence, self.said_before):
                 continue
             if self.closed_before and CLOSER.search(sentence) and self.audio_tasks:
@@ -1344,6 +1357,27 @@ class Turn:
         self.ui_done.append({"type": "undo_last", "what": card["title"] if card else None})
         if card:
             yield {"type": "card", "card": card}
+
+    async def _rescue_concern(self, text: str) -> AsyncIterator[Event]:
+        if self.acted or self.saved_now or self.read_only or self.data.external_chat:
+            return
+        if not (fastpath.requests(text) and SYMPTOM.search(text)) or OTHER_INTENT.search(text) or "?" in text:
+            return
+        summary = re.sub(r"[,.]?\s*(?:please\s+)?(?:note|save|log|record|add)\b.*$", "", text, flags=re.I).strip(" ,.")
+        action = act.LogConcern(type="log_concern", summary=(summary or text)[:400], agreed=True)
+        if self._womens_only(action) is True:
+            return
+        try:
+            card, self.user = await cards.handle(self.c.store, self.user, action)
+        except cards.CardError:
+            return
+        if card.pop("repeat", False):
+            return
+        self.saved_now = True
+        yield {"type": "card", "card": card}
+        if not self.claimed:
+            async for event in self._say(["I've saved that for your care team."]):
+                yield event
 
     async def _settle(self, spoken: str) -> AsyncIterator[Event]:
         asking = "?" in spoken
