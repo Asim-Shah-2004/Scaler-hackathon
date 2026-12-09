@@ -5,6 +5,7 @@ import {
   RotateCcw,
   Droplet,
   Info,
+  LoaderCircle,
   MapPinned,
   PhoneCall,
   PhoneOutgoing,
@@ -39,7 +40,7 @@ const ICONS: Record<CardType, LucideIcon> = {
 type Decide = (card: Card, decision: 'confirm' | 'dismiss') => Promise<void>
 
 export function ActionCard({ card: given, onDecide, compact = false }: { card: Card; onDecide?: Decide; compact?: boolean }) {
-  const { t, language, refresh, toast } = useApp()
+  const { t, language, home, refresh, toast } = useApp()
   const [card, setCard] = useState(given)
   useEffect(() => setCard(given), [given])
   const change = async (work: Promise<Card>, message: string) => {
@@ -53,6 +54,8 @@ export function ActionCard({ card: given, onDecide, compact = false }: { card: C
   const [busy, setBusy] = useState<'confirm' | 'dismiss' | null>(null)
   const [open, setOpen] = useState(!compact)
   const lines = open ? card.lines : card.lines.slice(0, 3)
+  const clinic = card.result?.clinic_request === true
+  const visit = clinic ? home?.appointments.find(item => item.id === card.result?.appointment_id) : undefined
   const more = !open && (card.lines.length > 3 || Boolean(card.options?.length) || Boolean(card.consent))
   const Icon = ICONS[card.type] ?? Info
   const tone = card.type === 'emergency' ? 'clay' : card.status === 'proposed' ? '' : 'meadow'
@@ -76,7 +79,10 @@ export function ActionCard({ card: given, onDecide, compact = false }: { card: C
           </div>
           <div className="strong">{cardTitle(t, card.type, card.title)}</div>
         </div>
-        {card.status === 'confirmed' && <span className="pill-tag"><Check size={13} /> {t.saved}</span>}
+        {card.status === 'confirmed' && <span className="pill-tag">
+          {clinic && visit?.status !== 'confirmed' && visit?.status !== 'requested' ? <LoaderCircle size={13} /> : <Check size={13} />}
+          {clinic ? (visit?.status === 'confirmed' ? t.clinicConfirmed : visit?.status === 'requested' ? t.clinicUnconfirmed : t.clinicCalling) : t.saved}
+        </span>}
         {card.status === 'dismissed' && <span className="pill-tag sand"><X size={13} /> {t.cancelled}</span>}
         {card.status === 'undone' && <span className="pill-tag sand"><RotateCcw size={13} /> {t.undone}</span>}
       </div>
@@ -125,7 +131,7 @@ export function ActionCard({ card: given, onDecide, compact = false }: { card: C
           </span>
         </a>
       ))}
-      {card.type === 'appointment' && Boolean(card.slots?.length) && ['proposed', 'confirmed'].includes(card.status) && (
+      {card.type === 'appointment' && !clinic && Boolean(card.slots?.length) && ['proposed', 'confirmed'].includes(card.status) && (
         <div style={{ marginTop: 12 }}>
           <div className="tiny" style={{ marginBottom: 6 }}>{t.otherTimes}</div>
           <div className="slot-chips">

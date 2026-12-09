@@ -84,6 +84,9 @@ export interface Appointment {
   specialty: string
   mode: 'in_person' | 'teleconsult'
   status: string
+  clinic_status?: 'calling' | 'confirmed' | 'declined' | 'no_answer' | 'failed'
+  clinic_attempts?: number
+  clinic_started_at?: string
 }
 
 export interface Reminder {
@@ -146,6 +149,7 @@ export interface TimelineEvent {
   title: string
   detail: string
   created_at: string
+  visit_id?: string
 }
 
 export interface Referral {
@@ -203,6 +207,8 @@ export interface Task {
   priority: 'critical' | 'high' | 'medium' | 'low'
   title: string
   detail: string
+  clinic_status?: Appointment['clinic_status']
+  clinic_summary?: string
   created_at: string
   updated_at: string
   patient: {

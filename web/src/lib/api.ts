@@ -265,6 +265,7 @@ export const api = {
   stopReminder: (id: string) => request(`/v1/reminders/${id}`, json('DELETE')),
   addReminder,
   cancelAppointment: (id: string) => request(`/v1/appointments/${id}`, json('DELETE')),
+  retryClinicCall: (id: string) => request(`/v1/me/visits/${encodeURIComponent(id)}/call-clinic`, json('POST')),
   logPeriod,
   cycleSample: (days?: number) => request<{ entries: Pick<CycleDay, 'day' | 'flow' | 'pain' | 'sleep_hours'>[] }>(days ? '/v1/cycle/sample?days=' + days : '/v1/cycle/sample'),
   saveCycleSample: (days: number) => request<{ entries: Pick<CycleDay, 'day' | 'flow' | 'pain' | 'sleep_hours'>[] }>('/v1/cycle/sample', json('PUT', { days })),

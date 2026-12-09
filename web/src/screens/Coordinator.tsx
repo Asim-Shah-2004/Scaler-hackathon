@@ -89,7 +89,8 @@ function TaskDetail({ task, onChange }: { task: Task; onChange: () => void }) {
         </div>
         <div className="strong" style={{ marginTop: 6 }}>{taskTitle(t, task.title)}</div>
         <small>{t.careOwner} · {task.assigned_name || t.coordinatorUnassigned}</small>
-        {task.detail && task.detail !== task.title && <div className="small">{readable(task.detail, date)}</div>}
+        {task.clinic_status && <div className="small">{t.clinicCall} · {t.clinicUnconfirmed}</div>}
+        {task.detail && task.detail !== task.title && <div className="small">{readable(task.clinic_summary ?? task.detail, date)}</div>}
       </div>
       {patient && (
         <div className="card small stack" style={{ gap: 6 }}>
