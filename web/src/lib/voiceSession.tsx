@@ -44,9 +44,15 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [])
   const getDocument = useCallback(() => documentRef.current, [])
   const endAfterReply = useRef(false)
+  const latestProfile = useRef(profile)
+  latestProfile.current = profile
   const onProfile = useCallback(
-    (patch: Partial<Profile>) => profile && setProfile({ ...profile, ...patch }),
-    [profile, setProfile],
+    (patch: Partial<Profile>) => {
+      if (!latestProfile.current) return
+      latestProfile.current = { ...latestProfile.current, ...patch }
+      setProfile(latestProfile.current)
+    },
+    [setProfile],
   )
   const handleUi = useCallback(
     (action: UiAction) => {
@@ -112,6 +118,14 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     }
     window.addEventListener('sakhi-voice-window', onWindow)
     return () => window.removeEventListener('sakhi-voice-window', onWindow)
+  }, [end])
+
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) end()
+    }
+    document.addEventListener('visibilitychange', pause)
+    return () => document.removeEventListener('visibilitychange', pause)
   }, [end])
 
   const saved = convo.items.filter((item) => item.kind === 'card').length
