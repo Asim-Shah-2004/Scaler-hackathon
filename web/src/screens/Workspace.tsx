@@ -22,11 +22,22 @@ const initial = { past: [] as (BodyPoint | null)[], point: null as BodyPoint | n
 
 type History = typeof initial
 
+const REGION_ORGANS: Partial<Record<BodyRegion, Organ[]>> = {
+  head: ['brain', 'eyes'],
+  neck: ['airway', 'spine'],
+  chest: ['heart', 'lungs', 'breast', 'airway'],
+  upper_back: ['lungs', 'spine'],
+  upper_abdomen: ['liver', 'pancreas', 'spleen', 'small_intestine'],
+  lower_abdomen: ['small_intestine', 'colon', 'uterus', 'bladder'],
+  pelvis: ['uterus', 'ovaries', 'tubes', 'bladder', 'colon', 'pelvis_bone'],
+  left_side: ['spleen', 'kidneys', 'colon'],
+  right_side: ['liver', 'kidneys', 'colon'],
+  lower_back: ['kidneys', 'spine'],
+}
+const FEMALE_ORGANS: Organ[] = ['uterus', 'ovaries', 'tubes', 'breast']
+
 function organsAt(region: BodyRegion | undefined, female: boolean): Organ[] {
-  if (region === 'chest') return female ? ['heart', 'breast'] : ['heart']
-  if (region === 'pelvis' || region === 'lower_abdomen') return female ? ['uterus', 'ovaries', 'tubes', 'bladder', 'kidneys'] : ['bladder', 'kidneys']
-  if (region === 'lower_back' || region === 'left_side' || region === 'right_side' || region === 'upper_abdomen') return ['kidneys']
-  return []
+  return (region ? REGION_ORGANS[region] ?? [] : []).filter(organ => female || !FEMALE_ORGANS.includes(organ))
 }
 
 function organFor(point: BodyPoint, marks: BodyMark[], female: boolean): Organ | null {
@@ -193,7 +204,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const since = range ? Date.now() - range * 86400000 : 0
   const shown = marks.filter(mark => new Date(mark.created_at).getTime() >= since)
   const here = history.point ? shown.filter(mark => mark.region === history.point!.region) : []
-  const organNames: Record<Organ, [string, string]> = { uterus: [t.organUterus, t.organUterusAbout], ovaries: [t.organOvaries, t.organOvariesAbout], tubes: [t.organTubes, t.organTubesAbout], bladder: [t.organBladder, t.organBladderAbout], pelvis_bone: [t.organPelvis, t.organPelvisAbout], heart: [t.organHeart, t.organHeartAbout], breast: [t.organBreast, t.organBreastAbout], kidneys: [t.organKidneys, t.organKidneysAbout] }
+  const organNames: Record<Organ, [string, string]> = { uterus: [t.organUterus, t.organUterusAbout], ovaries: [t.organOvaries, t.organOvariesAbout], tubes: [t.organTubes, t.organTubesAbout], bladder: [t.organBladder, t.organBladderAbout], pelvis_bone: [t.organPelvis, t.organPelvisAbout], heart: [t.organHeart, t.organHeartAbout], breast: [t.organBreast, t.organBreastAbout], kidneys: [t.organKidneys, t.organKidneysAbout], brain: [t.organBrain, t.organBrainAbout], eyes: [t.organEyes, t.organEyesAbout], airway: [t.organAirway, t.organAirwayAbout], lungs: [t.organLungs, t.organLungsAbout], liver: [t.organLiver, t.organLiverAbout], pancreas: [t.organPancreas, t.organPancreasAbout], spleen: [t.organSpleen, t.organSpleenAbout], small_intestine: [t.organGut, t.organGutAbout], colon: [t.organColon, t.organColonAbout], spine: [t.organSpine, t.organSpineAbout] }
   const organText = organ ? organNames[organ] : null
   const zoomOut = () => { setFocus(null); setInside(false); setOrgan(null) }
   const ask = () => {
@@ -204,7 +215,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
   const bodyPanel = (
     <section className="body-studio" aria-label={t.bodyMap}>
       <BodyMap female={profile?.gender !== 'male'} point={history.point} back={back} t={t} onSelect={pick} zoom={zoom} marks={shown} focus={focus} inside={inside} organ={organ} fresh={fresh}
-        onOrgan={(name, at) => { setOrgan(name); selectBodyRegion(at.region); setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] })); setConfirmed(false) }} />
+        onOrgan={(name, at) => { setOrgan(name); setFocus(at); setInside(true); selectBodyRegion(at.region); setHistory(({ past, point: previous }) => ({ past: [...past.slice(-39), previous], point: at, future: [] })); setConfirmed(false) }} />
       <div className="body-tools">
         <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'in' })} aria-label={t.zoomIn}><ZoomIn size={20} /></button>
         <button className="icon-btn" type="button" onClick={() => setZoom({ direction: 'out' })} aria-label={t.zoomOut}><ZoomOut size={20} /></button>
@@ -217,6 +228,7 @@ export function Workspace({ requested }: { requested: WorkspaceRequest | null })
       {!profile?.discreet && marks.length > 0 && <div className="body-range" role="group" aria-label={t.bodyRange}>
         {([7, 30, 0] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days ? fmt(t.bodyLastDays, { n: String(days) }) : t.bodyAllTime}</button>)}
       </div>}
+      {inside && !focus && <p className="body-inside-hint">{t.bodyInsideHint}</p>}
       {!focus && !profile?.discreet && <PregnancyWeek onAsk={week => { voice.begin(); void voice.convo.send({ text: fmt(t.pregAskSeed, { n: String(week) }) }) }} />}
       {focus && history.point && <article className="body-focus">
         <header>
