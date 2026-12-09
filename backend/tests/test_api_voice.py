@@ -584,3 +584,9 @@ def test_discreet_question_is_not_a_command():
 
     assert detect("is discreet mode on") == []
     assert [action.type for action in detect("turn on discreet mode")] == ["set_discreet"]
+
+
+def test_tour_requests_are_detected():
+    from app.agent.commands import detect
+
+    assert [action.type for action in detect("give me a tour of the app")] == ["start_tour"]
