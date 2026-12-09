@@ -583,6 +583,8 @@ export const en = {
   bodyBack: 'Lower back',
   bodyMarked: 'Selected area',
   bodySave: 'Save this spot',
+  bodyOutside: 'Body',
+  bodyOrgans: 'Organs',
   bodyInsideHint: 'Inside view. Tap any organ to learn what it does.',
   bodyHistory: 'Saved locations',
   bodyCompare: 'Compare locations',

@@ -665,3 +665,7 @@
 .body-focus > * { min-width: 0; }
 .body-focus-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .body-inside-hint { position: absolute; top: 3.6rem; left: 0.75rem; right: 4rem; z-index: 2; margin: 0; padding: 0.45rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--forest); font-size: 0.78rem; font-weight: 600; text-align: center; }
+.body-layer { position: absolute; top: 3.6rem; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; padding: 0.2rem; border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.body-layer button { border: 0; background: none; padding: 0.4rem 1rem; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.body-layer button[aria-pressed="true"] { background: var(--forest); color: #fff; }
+.body-inside-hint { top: 6.4rem; }

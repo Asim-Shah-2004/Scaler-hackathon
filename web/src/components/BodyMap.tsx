@@ -155,7 +155,7 @@ function Body({ onSelect, point, marks, inside, fresh, onReady }: {
   useEffect(() => {
     const material = skin.current
     if (!material) return
-    const target = inside ? 0.22 : 1
+    const target = inside ? 0.38 : 1
     const from = material.opacity
     const start = performance.now()
     let frame = 0
