@@ -57,7 +57,8 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
         .catch(() => convo.tap())
       return
     }
-    if (!config?.voice.tts) return convo.tap()
+    if (!config?.voice.tts || window.sessionStorage.getItem('cr.greeted')) return convo.tap()
+    window.sessionStorage.setItem('cr.greeted', '1')
     api
       .opener(language)
       .then(async ({ text }) => (text ? convo.playGreeting(await api.speakUrl(text, language), text) : convo.tap()))
