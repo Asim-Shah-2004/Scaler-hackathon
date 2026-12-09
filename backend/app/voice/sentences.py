@@ -5,7 +5,7 @@ _SOFT = re.compile(r"[,;:]\s+")
 
 
 class SentenceBuffer:
-    def __init__(self, min_chars: int = 10, first_limit: int = 40, limit: int = 120) -> None:
+    def __init__(self, min_chars: int = 10, first_limit: int = 70, limit: int = 240) -> None:
         self._pending = ""
         self._min_chars = min_chars
         self._first_limit = first_limit
