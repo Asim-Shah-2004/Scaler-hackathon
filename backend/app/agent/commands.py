@@ -296,6 +296,7 @@ LANGUAGE_CUE = re.compile(
     r"language|bhasha|भाषा|switch|change|speak|talk|baat|बात|बोलो|बोलिए|में|mein|me\b|app",
     re.IGNORECASE,
 )
+QUESTION = re.compile(r"(?:is|are|am|was|do|does|did|can|what|which|why|how|when)\b|.*\?\s*$", re.I)
 DISCREET = re.compile(r"discreet|private mode|privacy mode|डिस्क्रीट|प्राइवेट मोड|छुपा", re.IGNORECASE)
 OFF = re.compile(r"\b(off|disable|band|stop)\b|बंद|हटा", re.IGNORECASE)
 TOUR = re.compile(r"\btour\b|guide me|टूर|गाइड", re.IGNORECASE)
@@ -772,7 +773,7 @@ def detect(text: str) -> list[act.Action]:
     language = _language(text)
     if language:
         found.append(language)
-    if DISCREET.search(text):
+    if DISCREET.search(text) and not QUESTION.match(text.strip()):
         found.append(act.SetDiscreet(type="set_discreet", on=not OFF.search(text)))
     elif TOUR.search(text) and VERB.search(text):
         found.append(act.StartTour(type="start_tour"))
