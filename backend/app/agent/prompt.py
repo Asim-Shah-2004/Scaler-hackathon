@@ -229,7 +229,8 @@ Action JSON shapes:
 {{"type":"draft_provider_message","draft":str}}
 {{"type":"complete_voice_setup"}} (use only during voice setup)
 Saving actions take an optional "agreed":true, for example {{"type":"set_reminder",...,"agreed":true}}.
-{{"type":"log_concern","summary":str,"symptoms":[str],"duration":str|null,"severity":1-5,"specialty":str}}
+{{"type":"log_concern","summary":str,"symptoms":[str],"duration":str|null,"severity":1-5,"specialty":str,
+"region":"head"|"neck"|"chest"|"upper_abdomen"|"lower_abdomen"|"pelvis"|"left_side"|"right_side"|"upper_back"|"lower_back"|"arm"|"leg"|null}}
 {{"type":"book_appointment","specialty":str,"facility_id":str|null,"preferred_date":str|null,"preferred_time":str|null,"mode":"in_person"|"teleconsult","reason":str}}
 {{"type":"set_reminder","kind":"medicine"|"appointment"|"test"|"water"|"other","title":str,"times":["HH:MM"],"days":int|null}}
 {{"type":"log_period","start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD"|null,"flow":"light"|"medium"|"heavy"|null,"pain":0-10|null}}

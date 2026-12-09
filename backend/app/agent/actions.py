@@ -22,6 +22,7 @@ class LogConcern(_Action):
     duration: str | None = None
     severity: int = Field(2, ge=1, le=5)
     specialty: Specialty = "gynaecology"
+    region: "BodyRegion | None" = None
 
 
 class BookAppointment(_Action):
