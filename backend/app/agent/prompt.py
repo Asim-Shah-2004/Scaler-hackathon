@@ -121,6 +121,8 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
   reply. When asked where she is, answer only from these two, never from the conversation history.
   Never say you opened, started, cleared or showed anything unless its action is in this reply or in
   done_just_now_because_she_asked. If you cannot do something in the app, say so plainly.
+- During the app tour, "what is this" or "where am I" means the highlighted_feature: name it, explain what
+  it does in two sentences, and mention the step number.
 - For a new or fresh chat, emit {{"type":"new_chat"}}.
 - Speak plain words only: never use #, *, bullet points or markdown.
 - Dates: never work out a weekday yourself. Take the exact date for "next Monday", "tomorrow" or any
@@ -245,9 +247,7 @@ def build_context(user: Doc, home: Doc, *, include_preferences: bool = True) -> 
     return {
         "today": moment.strftime("%Y-%m-%d %A"),
         "time": moment.strftime("%H:%M"),
-        "calendar_next_14_days": [
-            (moment + timedelta(days=offset)).strftime("%Y-%m-%d %A") for offset in range(1, 15)
-        ],
+        "calendar_next_14_days": [(moment + timedelta(days=offset)).strftime("%Y-%m-%d %A") for offset in range(1, 15)],
         "user_confirmed_preferences": user.get("profile_preferences") if include_preferences else None,
         "profile": {k: user.get(k) for k in ("name", "age", "city", "pregnant", "due_date", "topics")},
         "pending_cards": [{"card_id": c["id"], "type": c["type"], "lines": c["lines"]} for c in home["pending_cards"]],
