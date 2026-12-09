@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../state'
 import { Sheet } from './Sheet'
@@ -36,7 +35,7 @@ export function ProfilePreferences({ onClose }: { onClose: () => void }) {
   return <Sheet open onClose={onClose} label={t.setupPreferences}>
     <section className="patient-brief private">
       <h2>{t.setupPreferences}</h2><p>{t.setupPreferencesBody}</p>
-      <button type="button" className="btn soft" disabled={status === 'busy'} onClick={() => void draft()}><Sparkles size={17} />{t.setupDraft}</button>
+      <button type="button" className="btn soft" disabled={status === 'busy'} onClick={() => void draft()}>{t.setupDraft}</button>
       {status === 'draft' && <p role="status">{t.setupDraftReady}</p>}
       {status === 'unavailable' && <p role="status">{t.setupDraftUnavailable}</p>}
       {status === 'retry' && <p role="alert">{t.networkProblem}</p>}

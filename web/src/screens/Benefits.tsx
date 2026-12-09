@@ -1,4 +1,4 @@
-import { Baby, HeartPulse, IndianRupee, MessageCircle, Salad, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react'
+import { Baby, HeartPulse, IndianRupee, MessageCircle, Salad, ShieldCheck, Mic, Stethoscope } from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
 import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
@@ -44,7 +44,7 @@ export function Benefits() {
         </div>
       </section>
       {found.ask.length > 0 && <button type="button" className="benefits-ask" onClick={() => open({ kind: 'voice', seed: t.benefitsCheckSeed })}>
-        <Sparkles size={18} /><span>{fmt(t.benefitsAskMore, { count: String(found.possible.length) })}</span>
+        <Mic size={18} /><span>{fmt(t.benefitsAskMore, { count: String(found.possible.length) })}</span>
       </button>}
       <ol className="benefits-path">
         {STAGES.map(stage => {

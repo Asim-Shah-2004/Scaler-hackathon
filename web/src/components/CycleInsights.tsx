@@ -1,4 +1,4 @@
-import { Activity, Baby, BookOpen, Droplet, HeartPulse, Moon, Sparkles, Sun, Waves } from 'lucide-react'
+import { Activity, Baby, BookOpen, Droplet, HeartPulse, Egg, Flower2, Heart, Moon, Sun, Waves } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { when } from '../lib/format'
@@ -27,7 +27,7 @@ export function CycleHighlights({ day, period, preceding, phase }: {
 }) {
   const { t, language } = useApp()
   const phaseLabel = { period: t.cycleBleedingLabel, fertile: t.cycleFertilityEstimate, ovulation: t.cycleOvulationEstimate, forecast: t.cycleEstimate, unknown: t.cycleSelectedDate }
-  const icons = { period: Droplet, fertile: Sparkles, ovulation: Sparkles, forecast: Moon, unknown: Sun }
+  const icons = { period: Droplet, fertile: Flower2, ovulation: Egg, forecast: Moon, unknown: Sun }
   const Icon = icons[phase]
   const tip = phase === 'period' ? t.cycleTipPeriod : phase === 'fertile' || phase === 'ovulation' ? t.cycleTipFertile : t.cycleTipDaily
   return <section className="cycle-highlights private" data-tour="cycle-highlights">
@@ -181,7 +181,7 @@ export function CycleCheckIn({ day, entry, recent, onDiary }: { day: string; ent
     </section>
     <CycleMoodChart entries={recent.slice(0, 30)} />
     <section className="cycle-visual cycle-life-stage">
-      <div className="cycle-chart-title"><Sparkles size={21} /><h3>{t.cyclePerimenopause}</h3></div>
+      <div className="cycle-chart-title"><Waves size={21} /><h3>{t.cyclePerimenopause}</h3></div>
       <p>{t.cyclePerimenopauseBody}</p>
       <a href={menopauseSource} target="_blank" rel="noreferrer">{t.cycleLearnMore}</a>
     </section>
@@ -220,7 +220,7 @@ export function CyclePregnancy({ today }: { today: string }) {
   return <div className="cycle-view-stack">
     <section className="cycle-pregnancy-hero private">
       <h2>{t.cyclePregnancy}</h2>
-      <div className="cycle-pregnancy-art" aria-hidden="true"><span /><span /><Baby size={76} strokeWidth={1.05} /><Sparkles size={26} /></div>
+      <div className="cycle-pregnancy-art" aria-hidden="true"><span /><span /><Baby size={76} strokeWidth={1.05} /><Heart size={26} /></div>
       {week != null && age != null && <div className="cycle-gestation">
         <strong>{fmt(t.cycleGestation, { week, days: age % 7 })}</strong>
         <small>{fmt(t.cycleTrimester, { n: week < 13 ? 1 : week < 28 ? 2 : 3 })}</small>

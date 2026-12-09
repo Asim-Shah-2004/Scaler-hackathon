@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Leaf, Sparkles } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Leaf } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { MealPhoto } from '../components/MealPhoto'
@@ -158,7 +158,7 @@ export function Nutrition({ request }: { request: NutritionRequest }) {
         <label className="workspace-field">{t.mealCustomTitle}
           <textarea value={brief} onChange={event => setBrief(event.target.value)} placeholder={t.mealCustomExample} rows={2} maxLength={420} />
         </label>
-        <button className="btn" type="submit" disabled={brief.trim().length < 3 || drafting === 'loading'}><Sparkles size={16} />{t.mealCreateDraft}</button>
+        <button className="btn" type="submit" disabled={brief.trim().length < 3 || drafting === 'loading'}>{t.mealCreateDraft}</button>
       </form>
       <div role="status">{drafting === 'loading' ? t.mealDraftLoading : drafting === 'error' ? t.mealDraftError : drafting === 'noMatch' ? t.mealDraftNoMatch : ''}</div>
       {proposal && <div className="meal-draft private">
