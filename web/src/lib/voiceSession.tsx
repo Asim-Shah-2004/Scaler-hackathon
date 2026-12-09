@@ -4,6 +4,7 @@ import { Orb } from '../components/Orb'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../state'
 import { haptic } from './haptics'
+import { confirmationText, markConfirmation, pendingConfirmation } from './clinicConfirmation'
 import type { DocumentDraft, DocumentKind, Profile, UiAction } from './types'
 import { useConversation } from './useConversation'
 
@@ -31,7 +32,7 @@ const VoicePreview = registerPlugin<{
 const Context = createContext<Session | null>(null)
 
 export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; onUi: (action: UiAction) => void | Promise<boolean> }) {
-  const { t, language, profile, setProfile, getView, refresh, config, open, toast } = useApp()
+  const { t, language, profile, setProfile, getView, refresh, config, open, toast, home } = useApp()
   const [active, setActive] = useState(false)
   const [floating, setFloating] = useState(false)
   const [documentDraft, updateDocument] = useState<DocumentDraft>()
@@ -90,6 +91,15 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   )
   const convo = useConversation({ language, t, speak: true, preloadFillers: active, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView, getDocument })
   const clear = convo.reset
+  const announce = convo.announce
+
+  useEffect(() => {
+    if (!active || !home || profile?.discreet || document.hidden) return
+    const confirmation = pendingConfirmation(home, 'voice')
+    if (confirmation && announce(confirmationText(confirmation.detail, language, t.clinicVoiceConfirmed))) {
+      markConfirmation('voice', confirmation.id)
+    }
+  }, [active, announce, convo.phase, home, language, profile?.discreet, t.clinicVoiceConfirmed])
 
   const begin = useCallback(() => {
     window.sessionStorage.removeItem('cr.voiceClosed')

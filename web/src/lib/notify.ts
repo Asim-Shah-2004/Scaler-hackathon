@@ -1,5 +1,6 @@
 import { api } from './api'
-import type { Reminder } from './types'
+import { confirmationText, markConfirmation, pendingConfirmation } from './clinicConfirmation'
+import type { Home, Reminder } from './types'
 
 export interface ReminderLabels {
   taken: string
@@ -42,6 +43,10 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean, la
   if (!listening) {
     listening = true
     await LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {
+      if (notification.extra?.clinicConfirmation) {
+        window.dispatchEvent(new Event('sakhi-open-visits'))
+        return
+      }
       const reminderId = (notification.extra as { reminderId?: string } | undefined)?.reminderId
       if (actionId === 'taken' && reminderId) void api.reminderTaken(reminderId).catch(() => undefined)
       if (actionId === 'later')
@@ -57,7 +62,8 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean, la
     })
   }
   const pending = await LocalNotifications.getPending()
-  if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications })
+  const remindersToReplace = pending.notifications.filter(notification => !notification.extra?.clinicConfirmation)
+  if (remindersToReplace.length) await LocalNotifications.cancel({ notifications: remindersToReplace })
   const now = Date.now()
   const notifications = reminders.flatMap((reminder) =>
     reminder.times.flatMap((time, index) => {
@@ -81,4 +87,24 @@ export async function syncReminders(reminders: Reminder[], discreet: boolean, la
 
 export function isNative(): boolean {
   return native()
+}
+
+export async function notifyClinicConfirmation(home: Home, title: string, template: string): Promise<void> {
+  if (!native()) return
+  const { LocalNotifications } = await import('@capacitor/local-notifications')
+  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+  const item = pendingConfirmation(home, 'device')
+  if (!item) return
+  const body = home.profile.discreet ? title : confirmationText(item.detail, home.profile.language ?? 'en-IN', template)
+  let id = 0
+  for (const char of item.id) id = (id * 31 + char.charCodeAt(0)) | 0
+  markConfirmation('device', item.id)
+  try {
+    await LocalNotifications.schedule({ notifications: [{
+      id: Math.abs(id) % 2_000_000_000, title, body, extra: { clinicConfirmation: true },
+    }] })
+  } catch (error) {
+    markConfirmation('device', item.id, false)
+    throw error
+  }
 }

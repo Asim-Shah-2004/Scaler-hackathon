@@ -2,7 +2,8 @@ import { Capacitor } from '@capacitor/core'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, hasSession, onSessionExpired, setSession, syncOffline } from './lib/api'
 import { privateStrings, strings, type Strings } from './lib/i18n'
-import { syncReminders } from './lib/notify'
+import { notifyClinicConfirmation, syncReminders } from './lib/notify'
+import { confirmationText, markConfirmation, pendingConfirmation } from './lib/clinicConfirmation'
 import { signOutPhone } from './lib/phoneAuth'
 import { read, write } from './lib/storage'
 import { offlineEnabled } from './lib/offlineStore'
@@ -167,11 +168,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setHome(next)
     setProfile(next.profile)
     const labels = strings(next.profile.language ?? 'en-IN')
+    const update = document.visibilityState === 'visible' && pendingConfirmation(next, 'notice')
+    if (update) {
+      markConfirmation('notice', update.id)
+      toast(next.profile.discreet ? labels.clinicNotice : confirmationText(
+        update.detail, next.profile.language ?? 'en-IN', labels.clinicVoiceConfirmed,
+      ))
+    }
     void syncReminders(next.reminders, Boolean(next.profile.discreet), {
       taken: labels.reminderTaken,
       later: labels.reminderLater,
-    }).catch(() => undefined)
-  }, [setProfile])
+    }).then(() => notifyClinicConfirmation(
+      next, labels.clinicNotice, labels.clinicVoiceConfirmed,
+    )).catch(() => undefined)
+  }, [setProfile, toast])
+
+  useEffect(() => {
+    const openConfirmedVisit = () => { open(null); go('visits') }
+    window.addEventListener('sakhi-open-visits', openConfirmedVisit)
+    return () => window.removeEventListener('sakhi-open-visits', openConfirmedVisit)
+  }, [go, open])
+
+  const clinicPending = home?.appointments?.some(visit => visit.status === 'pending_clinic') ?? false
+  useEffect(() => {
+    if (!clinicPending) return
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void refresh().catch(() => undefined)
+    }, 10_000)
+    const resume = () => {
+      if (document.visibilityState === 'visible') void refresh().catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      window.clearInterval(poll)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [clinicPending, refresh])
 
   useEffect(() => {
     onSessionExpired(() => clearSession(true))

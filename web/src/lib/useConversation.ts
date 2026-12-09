@@ -564,6 +564,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
 
   const speakText = useCallback(
     async (text: string) => {
+      player.current.unlock()
       window.clearTimeout(resumeTimer.current)
       const run = ++greetingRun.current
       abort.current?.abort()
