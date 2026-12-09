@@ -12,6 +12,7 @@ from app.api import (
     routes_app,
     routes_asha,
     routes_auth,
+    routes_care,
     routes_coordinator,
     routes_me,
     routes_nutrition,
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     for module in (
         routes_auth,
         routes_me,
+        routes_care,
         routes_nutrition,
         routes_voice,
         routes_realtime,
