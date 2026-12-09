@@ -38,6 +38,12 @@ CLAIM = re.compile(
     re.I,
 )
 
+SAVE_CLAIM = re.compile(
+    r"\b(?:i(?:'ve| have)|i’ve|has been|have been|is now|are now) (?:noted|saved|set|booked|cancelled|canceled|"
+    r"stopped|removed|deleted|logged|updated|recorded|added|scheduled)\b|\bi(?:'ll|’ll| will) (?:remind|call) you\b"
+    r"|\b(?:got it|done)[,!.]? i(?:'ll|’ll| will)\b",
+    re.I,
+)
 HELPLINE = re.compile(r"\b(?:108|112|181|14416)\b")
 
 
@@ -123,6 +129,7 @@ class Turn:
         self.explicit_submit = False
         self.held: list[act.Action] = []
         self.said_before: set[str] = set()
+        self.acted = False
         self.emergency_answered = False
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
@@ -912,6 +919,8 @@ class Turn:
                 continue
             if not self.ui_done and CLAIM.search(sentence):
                 continue
+            if not (self.acted or self.saved_now) and SAVE_CLAIM.search(sentence):
+                continue
             if len(sentence.split()) > 4 and _plain(sentence) in self.said_before:
                 continue
             index = len(self.audio_tasks)
@@ -1047,6 +1056,8 @@ class Turn:
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
         for action in actions:
+            if not isinstance(action, act.UI_TYPES):
+                self.acted = True
             if self.read_only and not isinstance(action, act.ShowInfo):
                 continue
             if isinstance(action, act.CompleteVoiceSetup):
