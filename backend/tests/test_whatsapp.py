@@ -48,7 +48,10 @@ def test_whatsapp_requires_signed_confirmation_from_same_phone(api):
     assert "WhatsApp is connected" in confirmed.text
     assert api.client.get("/v1/whatsapp", headers=headers).json()["connected"]
     assert "WhatsApp is connected" in deliver(api, settings, owner, "STATUS").text
-    assert "<Message>Upcoming visits: 0\nReminders: 0</Message>" in deliver(api, settings, owner, "SUMMARY").text
+    assert (
+        "<Message><Body>Upcoming visits: 0\nReminders: 0</Body></Message>"
+        in deliver(api, settings, owner, "SUMMARY").text
+    )
     assert deliver(api, settings, owner, body).text == "<Response></Response>"
     api.client.delete("/v1/whatsapp/link", headers=headers)
     assert deliver(api, settings, owner, "SUMMARY").text == "<Response></Response>"
@@ -82,7 +85,7 @@ def test_linked_whatsapp_dialogue_is_remembered(api):
     api.c.groq.replies.append(reply("You can review that in the app.", {"type": "open_document_review"}))
     sid = "SM" + "c" * 32
     response = deliver(api, settings, owner, "Where can I review my report?", sid=sid)
-    assert "<Message>You can review that in the app.</Message>" in response.text
+    assert "<Message><Body>You can review that in the app.</Body></Message>" in response.text
     assert deliver(api, settings, owner, "Where can I review my report?", sid=sid).text == "<Response></Response>"
     history = api.client.get("/v1/history", headers=headers).json()
     assert [item["role"] for item in history] == ["user", "assistant"]
@@ -181,4 +184,24 @@ def test_linked_photo_question_and_audio_roundtrip(api, monkeypatch):
     assert api.client.get(path, headers=api.login("+919876543211")).status_code == 404
 
     api.c.groq.replies.append(reply("Fixture reply to voice note"))
-    assert "Fixture reply to voice note" in send_media("SM" + "d" * 32, "audio/ogg", "").text
+    voice = send_media("SM" + "d" * 32, "audio/ogg", "").text
+    assert "Fixture reply to voice note" in voice
+    if "<Media>" in voice:
+        url = voice.split("<Media>")[1].split("</Media>")[0]
+        assert api.client.get("/v1/whatsapp/audio/" + url.rsplit("/", 1)[1]).status_code == 200
+
+
+def test_long_replies_split_at_sentences():
+    from app.api.routes_whatsapp import parts
+
+    text = " ".join(f"Sentence number {n} is here." for n in range(200))
+    chunks = parts(text)
+    assert all(len(chunk) <= 1500 and chunk.endswith(".") for chunk in chunks)
+    assert " ".join(chunks).startswith("Sentence number 0")
+
+
+def test_name_questions_are_recognised():
+    from app.agent.turn import NAME_QUESTION
+
+    assert all(NAME_QUESTION.search(q) for q in ["whats my name", "what is my name?", "who am I", "मेरा नाम क्या है"])
+    assert not NAME_QUESTION.search("my name is Asha")
