@@ -42,7 +42,8 @@ CLAIM = re.compile(
 SAVE_CLAIM = re.compile(
     r"\b(?:i(?:'ve| have)|i’ve|has been|have been|is now|are now) (?:noted|saved|set|booked|cancelled|canceled|"
     r"stopped|removed|deleted|logged|updated|recorded|added|scheduled)\b|\bi(?:'ll|’ll| will) (?:remind|call) you\b"
-    r"|\b(?:got it|done)[,!.]? i(?:'ll|’ll| will)\b",
+    r"|\b(?:got it|done)[,!.]? i(?:'ll|’ll| will)\b"
+    r"|(?:नोट|सेव|सेट|बुक|दर्ज|रद्द|भेज) (?:कर )?(?:दिया|दी|दिए|लिया)",
     re.I,
 )
 HELPLINE = re.compile(r"\b(?:108|112|181|14416)\b")
@@ -144,6 +145,7 @@ class Turn:
         self.said_before: set[str] = set()
         self.acted = False
         self.heard = ""
+        self.dropped: list[str] = []
         self.closed_before = False
         self.vocative: re.Pattern[str] | None = None
         self.emergency_answered = False
@@ -718,6 +720,10 @@ class Turn:
         async for event in self._settle(splitter.spoken):
             yield event
         spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
+        if not self.audio_tasks and self.dropped:
+            self.said_before, self.closed_before, self.vocative = set(), False, None
+            async for event in self._say(self.dropped[-1:]):
+                yield event
         if not self.audio_tasks:
             if not (self.saved_now or self.ui_done):
                 logger.warning("Voice model produced neither speech nor a usable app action")
@@ -953,6 +959,7 @@ class Turn:
                 continue
             if not (self.acted or self.saved_now) and SAVE_CLAIM.search(sentence):
                 continue
+            self.dropped.append(sentence)
             if len(sentence.split()) > 4 and _repeated(sentence, self.said_before):
                 continue
             if self.closed_before and CLOSER.search(sentence) and self.audio_tasks:
