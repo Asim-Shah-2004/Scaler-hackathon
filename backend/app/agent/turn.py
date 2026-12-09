@@ -962,6 +962,8 @@ class Turn:
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
         if not self.compound and any(done["type"] == action.type for done in self.ui_done):
             return
+        if isinstance(action, act.Navigate) and action.tour == "start" and action.screen != "chat":
+            action = action.model_copy(update={"screen": "chat"})
         if (
             isinstance(action, act.SetLanguage)
             and action.language == self.language.code
