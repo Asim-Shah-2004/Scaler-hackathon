@@ -118,6 +118,7 @@ export class SpeechPlayer {
   }
 
   private async playSegment(segment: Segment, generation: number): Promise<void> {
+    if (!segment.audio && !segment.text.trim()) return
     try {
       if (!segment.audio) throw new Error('no audio')
       this.unlock()
