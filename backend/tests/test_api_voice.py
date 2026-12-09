@@ -577,3 +577,10 @@ def test_new_chat_is_a_real_action():
     from app.agent.commands import detect
 
     assert [action.type for action in detect("start a new chat")] == ["new_chat"]
+
+
+def test_discreet_question_is_not_a_command():
+    from app.agent.commands import detect
+
+    assert detect("is discreet mode on") == []
+    assert [action.type for action in detect("turn on discreet mode")] == ["set_discreet"]
