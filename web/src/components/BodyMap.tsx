@@ -1,12 +1,13 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Canvas, type ThreeEvent, useLoader, useThree } from '@react-three/fiber'
 import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
-import { Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { Box3, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import asset from '../assets/body.glb?url'
-import type { BodyPoint, BodyRegion } from '../lib/types'
+import type { BodyMark, BodyPoint, BodyRegion } from '../lib/types'
 import type { Strings } from '../lib/i18n'
+import { prepareAnatomyModel, referenceMeshes } from './AnatomyStage'
 
 const bodyMesh = registerPlugin<{ getModel(): Promise<{ data: string }> }>('BodyMesh')
 const source = Capacitor.isPluginAvailable('BodyMesh')
@@ -30,6 +31,15 @@ const anchors = {
   other: [0, 0, 0],
 } satisfies Record<BodyRegion, [number, number, number]>
 
+export type Organ = 'uterus' | 'ovaries' | 'tubes' | 'bladder' | 'pelvis_bone' | 'heart'
+const pelvicParts: Organ[] = ['pelvis_bone', 'uterus', 'ovaries', 'ovaries', 'tubes', 'tubes', 'bladder']
+const placements = [
+  { model: 'overview' as const, center: [0, 0.035, 0.01], width: 0.36, parts: pelvicParts },
+  { model: 'heart' as const, center: [0.035, 0.5, 0.03], width: 0.15, parts: ['heart'] as Organ[] },
+]
+const insideRegions: BodyRegion[] = ['chest', 'upper_abdomen', 'lower_abdomen', 'pelvis', 'left_side', 'right_side', 'lower_back']
+const severityColor = ['#e2b84f', '#e2b84f', '#df9a4b', '#d87a45', '#c4614e', '#a63c2c']
+
 export function regionAt(x: number, y: number, z: number): BodyRegion {
   const ax = Math.abs(x)
   if (y > 0.77) return 'head'
@@ -47,6 +57,14 @@ export function regionAt(x: number, y: number, z: number): BodyRegion {
 export function regionPoint(region: BodyRegion): BodyPoint {
   const [x, y, z] = anchors[region]
   return { region, x, y, z }
+}
+
+export function markPoint(mark: BodyMark): BodyPoint {
+  return mark.x == null || mark.y == null || mark.z == null ? regionPoint(mark.region) : { region: mark.region, x: mark.x, y: mark.y, z: mark.z }
+}
+
+export function showsInside(region?: BodyRegion | null) {
+  return !!region && insideRegions.includes(region)
 }
 
 export function regionLabel(t: Strings, region: BodyRegion) {
@@ -67,27 +85,121 @@ export function regionLabel(t: Strings, region: BodyRegion) {
   }[region]
 }
 
-function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => void; point: BodyPoint | null; onReady: (ready: boolean) => void }) {
+function surface(model: Mesh, point: BodyPoint) {
+  const side = point.z < 0 ? -1 : 1
+  const ray = new Raycaster(new Vector3(point.x, point.y, 2 * side), new Vector3(0, 0, -side))
+  const hit = ray.intersectObject(model)[0]
+  return hit ? hit.point.addScaledVector(hit.face?.normal ?? new Vector3(0, 0, side), 0.012) : new Vector3(point.x, point.y, point.z)
+}
+
+function Organs({ visible, highlight, onPick }: { visible: boolean; highlight?: Organ | null; onPick?: (organ: Organ, point: Vector3) => void }) {
+  const { invalidate } = useThree()
+  const [groups, setGroups] = useState<{ group: Group; meshes: Mesh[]; parts: Organ[] }[]>([])
+  useEffect(() => {
+    let active = true
+    const built: { group: Group; meshes: Mesh[]; parts: Organ[] }[] = []
+    void Promise.all(placements.map(async place => {
+      const meshes = referenceMeshes(await prepareAnatomyModel(place.model))
+      const group = new Group()
+      group.add(...meshes)
+      const box = new Box3().setFromObject(group)
+      const size = box.getSize(new Vector3())
+      const scale = place.width / Math.max(size.x, 0.001)
+      group.scale.setScalar(scale)
+      group.position.set(...(place.center as [number, number, number])).sub(box.getCenter(new Vector3()).multiplyScalar(scale))
+      meshes.forEach((mesh, index) => { mesh.userData.organ = place.parts[index] ?? place.parts[0] })
+      built.push({ group, meshes, parts: place.parts })
+    })).then(() => { if (active) { setGroups(built); invalidate() } }).catch(() => undefined)
+    return () => {
+      active = false
+      built.forEach(({ meshes }) => meshes.forEach(mesh => { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose() }))
+    }
+  }, [invalidate])
+  useEffect(() => {
+    groups.forEach(({ meshes }) => meshes.forEach(mesh => {
+      const material = mesh.material as MeshStandardMaterial
+      const lit = !highlight || mesh.userData.organ === highlight
+      material.color.setHex(mesh.userData.baseColor as number)
+      if (!lit) material.color.multiplyScalar(0.55)
+      material.emissive.setHex(lit && highlight ? 0x5a2a1c : 0)
+      material.transparent = !lit
+      material.opacity = lit ? 1 : 0.18
+      material.needsUpdate = true
+    }))
+    invalidate()
+  }, [groups, highlight, invalidate])
+  const pick = (event: ThreeEvent<MouseEvent>) => {
+    if (!onPick || event.delta > 5 || !visible) return
+    event.stopPropagation()
+    onPick(event.object.userData.organ as Organ, event.point)
+  }
+  return <>{groups.map(({ group }, index) => <primitive key={index} object={group} visible={visible} onClick={pick} />)}</>
+}
+
+function Body({ onSelect, point, marks, inside, fresh, onReady }: {
+  onSelect?: (point: BodyPoint) => void
+  point: BodyPoint | null
+  marks: BodyMark[]
+  inside: boolean
+  fresh?: string | null
+  onReady: (ready: boolean) => void
+}) {
   const model = useLoader(GLTFLoader, use(source))
+  const { invalidate } = useThree()
+  const first = model.scene.children[0] as Mesh
   const geometry = useMemo(() => {
-    const first = model.scene.children[0] as Mesh
     first.geometry.computeVertexNormals()
     return first.geometry
-  }, [model])
+  }, [first])
+  const skin = useRef<MeshStandardMaterial>(null)
+  const pulse = useRef<Mesh>(null)
   useEffect(() => {
     onReady(true)
-    return () => onReady(false)
-  }, [onReady])
-  const mark = useMemo(() => {
-    if (!point) return null
-    const side = point.z < 0 ? -1 : 1
-    const origin = new Vector3(point.x, point.y, 2 * side)
-    const ray = new Raycaster(origin, new Vector3(0, 0, -side))
-    const hit = ray.intersectObject(model.scene.children[0])[0]
-    return hit ? hit.point.addScaledVector(hit.face?.normal ?? new Vector3(0, 0, side), 0.02) : new Vector3(point.x, point.y, point.z)
-  }, [model, point])
+    const frame = requestAnimationFrame(() => invalidate())
+    return () => { cancelAnimationFrame(frame); onReady(false) }
+  }, [invalidate, onReady])
+  useEffect(() => {
+    const material = skin.current
+    if (!material) return
+    const target = inside ? 0.22 : 1
+    const from = material.opacity
+    const start = performance.now()
+    let frame = 0
+    const step = (now: number) => {
+      const amount = Math.min(1, (now - start) / 450)
+      material.opacity = from + (target - from) * amount
+      const see = material.opacity < 0.99
+      if (see !== material.transparent) {
+        material.transparent = see
+        material.depthWrite = !see
+        material.needsUpdate = true
+      }
+      invalidate()
+      if (amount < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [inside, invalidate])
+  const dots = useMemo(() => marks.map(mark => ({ mark, at: surface(first, markPoint(mark)) })), [first, marks])
+  const selected = useMemo(() => point && surface(first, point), [first, point])
+  useEffect(() => { invalidate() }, [dots, selected, inside, invalidate])
+  useEffect(() => {
+    if (!fresh) return
+    const start = performance.now()
+    let frame = 0
+    const step = (now: number) => {
+      const phase = (now - start) / 1000
+      if (pulse.current) pulse.current.scale.setScalar(1 + 1.6 * Math.abs(Math.sin(phase * Math.PI)))
+      invalidate()
+      if (phase < 3) frame = requestAnimationFrame(step)
+      else if (pulse.current) pulse.current.scale.setScalar(1)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [fresh, invalidate])
   const select = (event: ThreeEvent<MouseEvent>) => {
     if (!onSelect || event.delta > 5) return
+    if (inside && event.intersections.some(hit => hit.object.userData.organ && hit.object.visible !== false)) return
     event.stopPropagation()
     const region = regionAt(event.point.x, event.point.y, event.point.z)
     const location = event.point.clone().addScaledVector(event.face?.normal ?? new Vector3(), 0.016)
@@ -95,13 +207,19 @@ function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => v
   }
   return (
     <>
-      <mesh geometry={geometry} dispose={null} onClick={select}>
-        <meshStandardMaterial color="#8aa58a" roughness={0.85} />
+      <mesh geometry={geometry} dispose={null} onClick={select} renderOrder={2}>
+        <meshStandardMaterial ref={skin} color="#8aa58a" roughness={0.85} />
       </mesh>
-      {mark && (
-        <mesh position={mark}>
-          <sphereGeometry args={[0.048, 16, 12]} />
-          <meshStandardMaterial color="#a94a32" emissive="#a94a32" emissiveIntensity={0.24} />
+      {dots.map(({ mark, at }) => (
+        <mesh key={mark.id} position={at} ref={mark.id === fresh ? pulse : undefined} renderOrder={3}>
+          <sphereGeometry args={[(inside ? 0.45 : 1) * (0.014 + 0.003 * (mark.severity ?? 2)), 16, 12]} />
+          <meshStandardMaterial color={severityColor[mark.severity ?? 2]} emissive={severityColor[mark.severity ?? 2]} emissiveIntensity={0.45} depthTest={!inside} />
+        </mesh>
+      ))}
+      {selected && (
+        <mesh position={selected} renderOrder={4}>
+          <torusGeometry args={[inside ? 0.022 : 0.03, inside ? 0.003 : 0.006, 8, 32]} />
+          <meshBasicMaterial color="#365333" depthTest={false} />
         </mesh>
       )}
     </>
@@ -110,7 +228,7 @@ function Body({ onSelect, point, onReady }: { onSelect?: (point: BodyPoint) => v
 
 export type BodyZoom = { direction: 'in' | 'out' }
 
-function Rotate({ back, zoom }: { back: boolean; zoom?: BodyZoom | null }) {
+function Camera({ back, zoom, focus }: { back: boolean; zoom?: BodyZoom | null; focus?: BodyPoint | null }) {
   const { camera, gl, invalidate, size } = useThree()
   const [orbit, setOrbit] = useState<OrbitControls | null>(null)
   const lastZoom = useRef<BodyZoom | null>(null)
@@ -125,7 +243,7 @@ function Rotate({ back, zoom }: { back: boolean; zoom?: BodyZoom | null }) {
     camera.position.set(0, 0, back ? -3.2 : 3.2)
     const controls = new OrbitControls(camera, gl.domElement)
     controls.enablePan = false
-    controls.minDistance = 0.8
+    controls.minDistance = 0.45
     controls.maxDistance = 5
     controls.minPolarAngle = Math.PI * 0.32
     controls.maxPolarAngle = Math.PI * 0.69
@@ -135,6 +253,29 @@ function Rotate({ back, zoom }: { back: boolean; zoom?: BodyZoom | null }) {
     invalidate()
     return () => { controls.dispose() }
   }, [back, camera, gl, invalidate])
+  useEffect(() => {
+    if (!orbit) return
+    const pelvic = focus && (focus.region === 'pelvis' || focus.region === 'lower_abdomen')
+    const target = focus ? new Vector3(pelvic ? 0 : focus.x * 0.6, (pelvic ? 0.02 : focus.y) - 0.1, 0.02) : new Vector3()
+    const side = focus ? (focus.z < 0 ? -1 : 1) : back ? -1 : 1
+    const position = focus ? target.clone().add(new Vector3(0.14 * side, 0.06, (pelvic ? 0.75 : insideRegions.includes(focus.region) ? 1.0 : 1.35) * side)) : new Vector3(0, 0, 3.2 * side)
+    const fromTarget = orbit.target.clone()
+    const fromPosition = camera.position.clone()
+    const start = performance.now()
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0
+    const step = (now: number) => {
+      const linear = reduce ? 1 : Math.min(1, (now - start) / 700)
+      const eased = 1 - Math.pow(1 - linear, 3)
+      orbit.target.lerpVectors(fromTarget, target, eased)
+      camera.position.lerpVectors(fromPosition, position, eased)
+      orbit.update()
+      invalidate()
+      if (linear < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [focus, orbit])
   useEffect(() => {
     if (!zoom || !orbit || lastZoom.current === zoom) return
     lastZoom.current = zoom
@@ -147,23 +288,31 @@ function Rotate({ back, zoom }: { back: boolean; zoom?: BodyZoom | null }) {
   return null
 }
 
-export function BodyMap({ point, back, t, onSelect, zoom }: {
+export function BodyMap({ point, back, t, onSelect, zoom, marks = [], focus, inside = false, organ, onOrgan, fresh, still }: {
   point: BodyPoint | null
   back: boolean
   t: Strings
   onSelect?: (point: BodyPoint) => void
   zoom?: BodyZoom | null
+  marks?: BodyMark[]
+  focus?: BodyPoint | null
+  inside?: boolean
+  organ?: Organ | null
+  onOrgan?: (organ: Organ, point: BodyPoint) => void
+  fresh?: string | null
+  still?: boolean
 }) {
   const [ready, setReady] = useState(false)
   return (
     <div className="body-stage nodrag nopan nowheel" role="group" aria-label={t.bodyMap} data-model-ready={ready}>
-      <Canvas camera={{ position: [0, 0, 3.2], fov: 42 }} dpr={[1, 1.5]} frameloop="demand" fallback={<span>{t.bodyChoose}</span>}>
+      <Canvas camera={{ position: [0, 0, 3.2], fov: 42 }} dpr={[1, 1.5]} frameloop="demand" gl={{ preserveDrawingBuffer: !!still }} fallback={<span>{t.bodyChoose}</span>}>
         <ambientLight intensity={1.8} />
         <directionalLight position={[2, 4, 4]} intensity={2.15} />
         <directionalLight position={[-3, 0, -4]} intensity={1.4} />
-        <Rotate back={back} zoom={zoom} />
+        <Camera back={back} zoom={zoom} focus={focus} />
         <Suspense fallback={null}>
-          <Body onSelect={onSelect} point={point} onReady={setReady} />
+          <Body onSelect={onSelect} point={point} marks={marks} inside={inside} fresh={fresh} onReady={setReady} />
+          <Organs visible={inside} highlight={organ} onPick={onOrgan && ((name, at) => onOrgan(name, { region: regionAt(at.x, at.y, at.z), x: at.x, y: at.y, z: at.z }))} />
         </Suspense>
       </Canvas>
     </div>

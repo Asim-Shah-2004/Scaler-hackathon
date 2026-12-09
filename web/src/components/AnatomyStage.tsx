@@ -34,7 +34,7 @@ function decode(text: string) {
   return Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer
 }
 
-function referenceMeshes([scale, vertices, faces, palette]: PackedModel) {
+export function referenceMeshes([scale, vertices, faces, palette]: PackedModel) {
   const coordinates = Float32Array.from(new Int16Array(decode(vertices)), value => value / scale)
   const triplets = new Uint16Array(decode(faces))
   const parts = palette.map(() => [] as number[])

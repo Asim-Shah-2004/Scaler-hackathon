@@ -220,7 +220,7 @@ export type BodyEdit = 'up' | 'down' | 'left' | 'right' | 'undo' | 'redo' | 'zoo
 export type LessonTopic = 'fibroids' | 'pcos' | 'anaemia' | 'endometriosis' | 'menopause' | 'cycle' | 'pelvis' | 'urinary' | 'pregnancy' | 'breast' | 'screening'
 export type AnatomyAction = 'previous' | 'next' | 'read' | 'open' | 'rotate' | 'zoom_in' | 'zoom_out' | 'mark' | 'mark_bladder' | 'mark_uterus' | 'mark_ovaries'
 export type WorkspacePanel = 'body' | 'documents' | 'research' | 'providers' | 'summary'
-export type BodyMark = BodyPoint & { id: string; created_at: string }
+export type BodyMark = { region: BodyRegion; x?: number; y?: number; z?: number; id: string; created_at: string; note?: string | null; severity?: number | null; source?: string }
 export type Measurement = { name: string; value: string; unit: string; source: string }
 export type CareNote = {
   updated_at?: string
