@@ -22,6 +22,7 @@ from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
 from app.services import (
     benefits,
     cards,
+    clinic_call,
     conversation,
     doctor_note,
     effects,
@@ -715,6 +716,15 @@ class Turn:
             else act.CancelCard(type="cancel_card", card_id=card["id"])
         )
         spoken = fastpath.reply(kind, self.language.code)
+        if kind == "yes" and card["type"] == "appointment" and clinic_call.available(self.user, self.c.settings):
+            async for event in self._apply([action]):
+                if event.get("card", {}).get("result", {}).get("clinic_request"):
+                    spoken = fastpath.CLINIC_REQUESTED[self.language.code]
+                yield event
+            async for event in self._say([spoken]):
+                yield event
+            await self._remember(spoken)
+            return
         async for event in self._say([spoken]):
             yield event
         async for event in self._apply([action]):
@@ -780,6 +790,8 @@ class Turn:
             remembered = {**remembered, **await self._cycle_context(snapshot)}
         payload = self._payload(text, snapshot, conversation.select_history(history, text), remembered)
         splitter, sentences = ReplySplitter(), SentenceBuffer()
+        clinic_available = clinic_call.available(self.user, self.c.settings)
+        deferred = []
         try:
             async with asyncio.timeout(25):
                 async for delta in self.c.groq.stream_chat(payload):
@@ -789,21 +801,34 @@ class Turn:
                         self.clock.mark("actions")
                         async for event in self._apply(act.parse(splitter.actions())):
                             yield event
-                    async for event in self._say(sentences.feed(speech)):
-                        yield event
+                    batch = sentences.feed(speech)
+                    if clinic_available and any(isinstance(action, act.BookAppointment) for action in self.held):
+                        deferred.extend(batch)
+                    else:
+                        async for event in self._say(batch):
+                            yield event
         except (ProviderUnavailable, TimeoutError) as error:
             logger.warning("Voice model stream ended early: %s", type(error).__name__)
         self.clock.mark("llm_done")
-        async for event in self._say(sentences.feed(splitter.finish()) + sentences.flush()):
-            yield event
+        batch = sentences.feed(splitter.finish()) + sentences.flush()
         if splitter.actions_pending() or not self.applied:
             async for event in self._apply(act.parse(splitter.actions())):
                 yield event
+        clinic_flow = clinic_available and any(isinstance(action, act.BookAppointment) for action in self.held)
+        if not clinic_flow:
+            async for event in self._say(deferred + batch):
+                yield event
+        clinic_reply = None
         async for event in self._settle(splitter.spoken):
+            if event.get("card", {}).get("result", {}).get("clinic_request"):
+                clinic_reply = fastpath.CLINIC_REQUESTED[self.language.code]
             yield event
+        if clinic_flow:
+            async for event in self._say([clinic_reply] if clinic_reply else deferred + batch):
+                yield event
         async for event in self._rescue_concern(text):
             yield event
-        spoken = splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else ""
+        spoken = clinic_reply or (splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else "")
         if not self.audio_tasks and self.dropped:
             self.said_before, self.closed_before, self.vocative = set(), False, None
             fallback = (

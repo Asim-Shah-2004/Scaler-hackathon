@@ -32,6 +32,7 @@ class BookAppointment(_Action):
     preferred_date: str | None = None
     preferred_time: str | None = None
     mode: Literal["in_person", "teleconsult"] = "in_person"
+    female_doctor: bool | None = None
     reason: str | None = Field(None, max_length=300)
 
 
