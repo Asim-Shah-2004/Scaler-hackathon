@@ -32,3 +32,13 @@ def test_whatsapp_chunks_keep_blocks_under_limit():
     text = "\n\n".join("Block " + "x" * 400 for _ in range(10))
     parts = chunks(text)
     assert all(len(part) <= 1500 for part in parts) and len(parts) > 1
+
+
+def test_concerns_in_different_places_are_not_duplicates():
+    from app.domain.body_regions import guess
+    from app.services.cards import signature
+
+    belly = {"type": "concern", "data": {"specialty": "gynaecology", "summary": "lower belly pain"}}
+    head = {"type": "concern", "data": {"specialty": "gynaecology", "summary": "headache every evening"}}
+    assert signature(belly) != signature(head)
+    assert guess("burning urine") == "pelvis" and guess("swelling in my feet") == "leg"

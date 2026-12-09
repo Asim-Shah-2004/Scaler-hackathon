@@ -1,4 +1,5 @@
 from app.agent import actions as act
+from app.domain import body_regions
 from app.services import effects, proposals, tasks, timeline, users
 from app.store import Doc, DocumentStore
 
@@ -45,7 +46,11 @@ async def handle(store: DocumentStore, user: Doc, action: act.Action) -> tuple[D
 def signature(card: Doc) -> tuple[object, ...]:
     data = card.get("data") or {}
     keys = {
-        "concern": (data.get("specialty"),),
+        "concern": (
+            data.get("specialty"),
+            body_regions.guess(f"{data.get('summary', '')} {' '.join(data.get('symptoms') or [])}")
+            or data.get("region"),
+        ),
         "appointment": (data.get("specialty"), data.get("preferred_date"), data.get("mode")),
         "reminder": (str(data.get("title", "")).strip().lower(), tuple(data.get("times") or ())),
         "period": (data.get("start_date"),),
