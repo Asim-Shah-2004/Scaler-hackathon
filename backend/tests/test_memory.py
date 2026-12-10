@@ -29,3 +29,15 @@ async def test_recent_visit_and_medicine_day_are_remembered():
 async def test_nothing_to_remember_for_a_new_user():
     store, user = await setup()
     assert await memory.facts(store, user, {"reminders": [], "cycle": {}}) == []
+
+
+async def test_late_period_is_not_raised_in_pregnancy_and_clinic_visits_count():
+    store, user = await setup()
+    user = await store.put("users", {**user, "pregnant": True})
+    soon = (now() + timedelta(hours=20)).isoformat(timespec="minutes")
+    await store.put(
+        "appointments",
+        {"id": "a2", "user_id": "u1", "status": "confirmed", "slot": soon, "specialty": "gynaecology"},
+    )
+    found = await memory.facts(store, user, {"reminders": [], "cycle": {"days_until_next": -14}})
+    assert [f["kind"] for f in found] == ["visit_soon"]

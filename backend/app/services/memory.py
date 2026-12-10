@@ -20,7 +20,11 @@ def _when(value: str | None) -> datetime | None:
 async def facts(store: DocumentStore, user: Doc, home: Doc) -> list[Doc]:
     uid, moment = user["id"], now()
     found: list[Doc] = []
-    for visit in await store.find("appointments", user_id=uid, status="booked", limit=20):
+    visits = [
+        *await store.find("appointments", user_id=uid, status="booked", limit=20),
+        *await store.find("appointments", user_id=uid, status="confirmed", limit=20),
+    ]
+    for visit in visits:
         slot = _when(visit.get("slot"))
         if slot and moment - timedelta(days=3) <= slot < moment:
             found.append({"kind": "visit_done", "specialty": visit["specialty"], "where": visit.get("facility_name")})
@@ -42,7 +46,8 @@ async def facts(store: DocumentStore, user: Doc, home: Doc) -> list[Doc]:
         ):
             found.append({"kind": "concern_followup", "concern": task["title"], "days": (moment - opened).days})
     cycle = home.get("cycle") or {}
-    if (cycle.get("days_until_next") or 0) < -2:
+    tracks_cycle = user.get("gender") != "male" and not user.get("pregnant")
+    if tracks_cycle and (cycle.get("days_until_next") or 0) < -2:
         found.append({"kind": "period_late", "days": -cycle["days_until_next"]})
     order = ["visit_done", "visit_soon", "period_late", "medicine_day", "concern_followup"]
     return sorted(found, key=lambda fact: order.index(fact["kind"]))
