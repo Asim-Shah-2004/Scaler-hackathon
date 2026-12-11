@@ -428,7 +428,12 @@ When one is detected:
 
 ## 11a. Call Sakhi (phone and in-app calls)
 
-The Call Sakhi assistant receives calls. The outbound booking assistant calls a fixed demo clinic.
+The Call Sakhi assistant receives calls. The outbound booking assistant calls the user's selected demo doctor.
+
+- Doctor Note shares the app's existing PDF as a WhatsApp attachment, with a separate short message.
+- The patient can approve one share with the selected doctor for one hour. Share after booking submits the note after slot confirmation. Share only if asked requires a request during the booking call.
+- A configured doctor can send `CLINIC READY` to the Sakhi WhatsApp number to open a messaging window and submit any still-approved pending note.
+- In app voice or chat, “Send my doctor note to me on WhatsApp” sends the PDF to the patient's linked WhatsApp.
 
 - **In-app call**
   - A phone icon on Home and on the voice screen opens the "Call Sakhi" sheet. It shows the orb, a timer, mute and end.
@@ -451,7 +456,7 @@ The Call Sakhi assistant receives calls. The outbound booking assistant calls a 
 
 ## 11b. Clinic booking calls (outbound)
 
-- Confirming an in-person visit on an eligible demo account can call the fixed demo clinic. Sakhi introduces herself as a personal assistant and only gives the appointment name if the clinic needs it. When outbound telephony is unconfigured, the visit uses local scheduling.
+- Confirming an in-person visit on an eligible demo account can call the selected demo doctor. Eligible users can change their default under Profile → Settings → Default doctor. New bookings and retries use the saved choice. Profiles without a saved choice use the configured default. Sakhi introduces herself as a personal assistant and only gives the appointment name if the clinic needs it. When outbound telephony is unconfigured, the visit uses local scheduling.
 - The visit stays pending until the clinic confirms it has reserved the slot. The backend records the confirmed date and time, then adds a reminder and a timeline update.
 - If the clinic declines or never confirms, the coordinator sees the result and the patient can retry. Each visit allows three call attempts.
 - The app shows a written update with the confirmed time. Sakhi can read it aloud during an active Live Voice session, and the patient can replay it under Visits.
