@@ -30,6 +30,7 @@ interface Options {
   onUi?: (action: UiAction) => void | Promise<boolean>
   getView?: () => AppView
   getDocument?: () => DocumentDraft | undefined
+  getGlance?: () => string | undefined
 }
 
 type Input = { audio?: Blob; text?: string; local?: boolean }
@@ -71,7 +72,7 @@ function visibleNow(view?: AppView): string | undefined {
   return kind ? `${kind} over the ${page}` : page
 }
 
-export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView, getDocument }: Options) {
+export function useConversation({ language, t, speak, realtime, preloadFillers, onProfile, onUi, getView, getDocument, getGlance }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [items, setItems] = useState<Item[]>([])
   const [level, setLevel] = useState(0)
@@ -96,8 +97,8 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
   const greetingRun = useRef(0)
   handsFreeRef.current = handsFree
   player.current.language = language
-  const context = useRef({ language, getView, onUi, getDocument })
-  context.current = { language, getView, onUi, getDocument }
+  const context = useRef({ language, getView, onUi, getDocument, getGlance })
+  context.current = { language, getView, onUi, getDocument, getGlance }
 
   useEffect(() => {
     if (!speak || !preloadFillers) return
@@ -299,6 +300,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
             chatTour: view?.overlay?.kind === 'chat' ? view.chatTour : undefined,
             cycleEditing: view?.route === 'cycle' ? view.cycleEditing : undefined,
             visible: visibleNow(view),
+            glance: context.current.getGlance?.(),
           },
           controller.signal,
         )) {

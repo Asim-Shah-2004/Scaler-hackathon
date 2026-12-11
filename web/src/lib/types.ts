@@ -290,11 +290,28 @@ export interface DocumentDraft {
   sections: DocumentSection[]
 }
 
+export interface GlanceReminder { title: string; kind: string; times: string[]; taken: boolean; today: boolean }
+export interface GlanceVisit { specialty: string; slot?: string; status?: string; clinic?: string; reason?: string }
+export interface Glance {
+  kind: 'reminders' | 'visits' | 'cycle' | 'care' | 'benefits' | 'today'
+  screen?: string
+  date: string
+  steps: { label: string; say: string }[]
+  reminders?: GlanceReminder[]
+  visits?: GlanceVisit[]
+  cycle?: CycleSummary | null
+  care?: { open_requests: number; in_progress: number; coordinators: string[]; referrals: unknown[] }
+  pending?: number
+  total_inr?: number
+  schemes?: { name: string; benefit: string; amount_inr?: number | null }[]
+  possible?: number
+}
+
 export interface Insight {
   topic: string
   title: string
   line: string
-  stats: { value: string; label: string; share: number; source: string }[]
+  stats: { value: string; label: string; share: number; source: string; url: string }[]
   asks: string[]
   signs: string[]
   steps: { label: string; say: string }[]
@@ -332,6 +349,7 @@ export type UiAction =
   | { type: 'open_whatsapp' }
   | ({ type: 'show_insight' } & Insight)
   | { type: 'show_plan'; plan: CarePlan }
+  | ({ type: 'show_glance' } & Glance)
   | { type: 'draft_provider_message'; draft: string }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }

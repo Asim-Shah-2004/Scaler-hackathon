@@ -844,3 +844,40 @@
 .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.insight-src { grid-column: 2; font-size: 11px; color: #52734D; margin-top: 4px; text-decoration: none; }
+.glance-empty, .glance-note { font-size: 13.5px; color: #4d5a49; margin: 8px 0; }
+.glance-track { position: relative; height: 54px; margin: 14px 6px 6px; }
+.glance-track-line { position: absolute; left: 0; right: 0; top: 26px; height: 6px; border-radius: 3px; background: #E9EFDF; }
+.glance-track-now { position: absolute; top: 18px; width: 2px; height: 22px; background: #c98aa6; }
+.glance-dot { position: absolute; top: 21px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #52734D; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(54,83,51,.25); animation: rise .4s ease both; }
+.glance-dot.taken { background: #b9c8b3; }
+.glance-dot b { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: #365333; white-space: nowrap; }
+.glance-track small { position: absolute; top: 38px; font-size: 10px; color: #7d8a78; }
+.glance-track-a { left: 0; } .glance-track-b { right: 0; }
+.glance-rows, .glance-visits { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.glance-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: #F7F6F2; border-radius: 14px; padding: 10px 12px; animation: rise .4s ease both; }
+.glance-rows li small { flex-basis: 100%; font-size: 12px; color: #4d5a49; }
+.glance-time { background: #E9EFDF; color: #365333; border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 600; }
+.glance-title { flex: 1; font-size: 14px; color: #1f2a1d; font-weight: 500; }
+.glance-chip { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; white-space: nowrap; }
+.glance-chip.done { background: #E9EFDF; color: #365333; }
+.glance-chip.wait { background: #f8d7e4; color: #8e3a5f; }
+.glance-visits li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; background: #F7F6F2; border-radius: 14px; padding: 10px 12px; animation: rise .4s ease both; }
+.glance-visits li small { display: block; font-size: 12px; color: #4d5a49; }
+.glance-date { width: 46px; height: 50px; border-radius: 12px; background: #eee6f8; display: grid; place-items: center; align-content: center; color: #3d2f5c; }
+.glance-date strong { font-size: 20px; line-height: 1; } .glance-date small { font-size: 11px; text-transform: uppercase; }
+.glance-cycle { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; margin-top: 8px; }
+.glance-ring { width: 128px; height: 128px; }
+.glance-ring-bg { fill: none; stroke: #f3e8ee; stroke-width: 12; }
+.glance-ring-fg { fill: none; stroke: #c98aa6; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 1.1s ease; }
+.glance-ring-fg.late { stroke: #8e3a5f; }
+.glance-ring-num { font-size: 30px; font-weight: 600; fill: #365333; }
+.glance-ring-lbl { font-size: 11px; fill: #7d8a78; }
+.glance-cycle dl { margin: 0; display: grid; gap: 8px; }
+.glance-cycle dt { font-size: 11px; color: #7d8a78; text-transform: uppercase; letter-spacing: .06em; }
+.glance-cycle dd { margin: 0; font-size: 14px; color: #1f2a1d; }
+.glance-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.glance-stats div { background: #F7F6F2; border-radius: 14px; padding: 12px; text-align: center; animation: rise .4s ease both; }
+.glance-stats strong { display: block; font-size: 26px; color: #365333; } .glance-stats small { font-size: 11.5px; color: #4d5a49; }
+.glance-total { background: #E9EFDF; border-radius: 16px; padding: 12px 14px; margin-top: 8px; }
+.glance-total small { display: block; font-size: 12px; color: #4d5a49; } .glance-total strong { font-size: 28px; color: #365333; }

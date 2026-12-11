@@ -4,6 +4,7 @@ import { ActionCard } from '../components/ActionCard'
 import { DocumentReview } from '../components/CareNotes'
 import { ConversationDocument } from '../components/ConversationDocument'
 import { InsightPanel } from '../components/InsightPanel'
+import { GlancePanel } from '../components/GlancePanel'
 import { Orb } from '../components/Orb'
 import { PlanPanel } from '../components/PlanPanel'
 import { VapiCall } from '../components/VapiCall'
@@ -23,7 +24,7 @@ function useTimer() {
 
 export function Voice({ seed, welcome = false }: { seed?: string; welcome?: boolean }) {
   const { route, t, language, profile, config, close, open, refresh } = useApp()
-  const { convo, active, begin, end: endSession, uploadKind, closeUpload, documentDraft, insight, plan, setPlan, closeInsight, onUi } = useVoiceSession()
+  const { convo, active, begin, end: endSession, uploadKind, closeUpload, documentDraft, insight, glance, closeGlance, plan, setPlan, closeInsight, onUi } = useVoiceSession()
   const started = useRef(false)
   const clock = useTimer()
   const [typing, setTyping] = useState(false)
@@ -90,8 +91,8 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
   const inlineTool = useRef<HTMLDivElement>(null)
   const hasDocument = Boolean(documentDraft)
   useEffect(() => {
-    if (uploadKind || documentDraft || insight || plan) inlineTool.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  }, [uploadKind, hasDocument, insight?.topic, plan?.id])
+    if (uploadKind || documentDraft || insight || glance || plan) inlineTool.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [uploadKind, hasDocument, insight?.topic, glance, plan?.id])
 
   const cardList = useRef<HTMLDivElement>(null)
   const lastCard = cards.at(-1)?.id
@@ -155,8 +156,9 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
             {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact /> : null))}
           </div>
         )}
-        {(uploadKind || documentDraft || insight || plan) && <div className="voice-inline-tool" ref={inlineTool}>
+        {(uploadKind || documentDraft || insight || glance || plan) && <div className="voice-inline-tool" ref={inlineTool}>
           {plan && <PlanPanel plan={plan} onPlan={setPlan} onMeals={() => void onUi({ type: 'navigate', screen: 'nutrition' })} />}
+          {glance && <GlancePanel glance={glance} onClose={closeGlance} onStep={(text) => void convo.send({ text })} onOpen={(screen) => void onUi({ type: 'navigate', screen } as Parameters<typeof onUi>[0])} />}
           {insight && <InsightPanel insight={insight} onClose={closeInsight} onStep={(text) => void convo.send({ text })} />}
           {uploadKind && <section>
             <button className="btn ghost sm" onClick={closeUpload}>{t.cancelVisit}</button>
