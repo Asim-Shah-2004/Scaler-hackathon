@@ -59,3 +59,21 @@ def test_health_topic_opens_insight_with_sourced_numbers(api):
     insight = next(e["action"] for e in events if e["type"] == "ui")
     assert insight["type"] == "show_insight" and insight["topic"] == "anaemia"
     assert all(stat["source"] for stat in insight["stats"]) and len(insight["steps"]) == 3
+
+
+def test_plan_reply_never_says_booked(api):
+    api.c.groq.replies.append(PLAN.replace("Done. Everything is set up.", "Your visit is booked and confirmed."))
+    events = api.turn(api.login(), text="Do all of it for my low iron")
+    spoken = " ".join(e["text"] for e in events if e["type"] == "text")
+    assert "booked" not in spoken and "requested" in spoken
+
+
+def test_glance_opens_in_voice_and_open_it_goes_to_page(api):
+    headers = api.login()
+    api.c.groq.replies.append("{}###Here they are.")
+    events = api.turn(headers, text="Show my reminders", screen="voice")
+    glance = next(e["action"] for e in events if e["type"] == "ui")
+    assert glance["type"] == "show_glance" and glance["kind"] == "reminders" and glance["screen"] == "reminders"
+    api.c.groq.replies.append("{}###Opening it.")
+    events = api.turn(headers, text="Open it", screen="voice", glance="reminders")
+    assert next(e["action"] for e in events if e["type"] == "ui") == {"type": "navigate", "screen": "reminders"}

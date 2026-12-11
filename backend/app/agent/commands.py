@@ -777,6 +777,25 @@ def document_upload_action(text: str) -> act.OpenDocumentReview | None:
     return act.OpenDocumentReview(type="open_document_review", upload_kind=kind)
 
 
+OPEN_PAGE = re.compile(r"\b(?:open|go to|take me|switch to|full|page|screen)\b|खोलो|पेज", re.I)
+OPEN_IT = re.compile(
+    r"^(?:ok(?:ay)?,? )?(?:please )?(?:open|go to|show me) (?:it|that|this|the (?:full )?page|that page|the full list)"
+    r"(?: page)?(?: please)?[.!]?$|^(?:वो|यह) (?:पेज )?खोलो$",
+    re.I,
+)
+TODAY = re.compile(
+    r"\b(?:my day|today'?s plan|plan for today|what(?:'s| is) (?:on |due )?(?:for )?today|"
+    r"what do i have today|my schedule today)\b|आज क्या है",
+    re.I,
+)
+
+
+def open_glance(text: str, glance: str | None, screens: dict[str, str]) -> act.Navigate | None:
+    if glance in screens and OPEN_IT.search(text.strip()):
+        return act.Navigate(type="navigate", screen=screens[glance])  # type: ignore[arg-type]
+    return None
+
+
 def detect(text: str) -> list[act.Action]:
     if len(text.split()) > 14 or NON_ACTION.search(text):
         return []
@@ -806,6 +825,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.OpenCareSummary(type="open_care_summary"))
     elif providers := _providers(text):
         found.append(providers)
+    elif TODAY.search(text):
+        found.append(act.ShowGlance(type="show_glance", kind="today"))
     elif topic := insights.detect(text):
         found.append(act.ShowInsight(type="show_insight", topic=topic))
     elif lesson := lesson_action(text):

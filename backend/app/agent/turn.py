@@ -26,6 +26,7 @@ from app.services import (
     conversation,
     doctor_note,
     effects,
+    glance,
     home,
     memory,
     plans,
@@ -140,6 +141,9 @@ SCREEN_LINES = {
 }
 
 
+BOOKED = re.compile(r"\b(?:booked|arranged|confirmed)\b", re.I)
+
+
 @dataclass
 class TurnInput:
     user: Doc
@@ -162,6 +166,7 @@ class TurnInput:
     tour_total: int | None = None
     tour_feature: str | None = None
     visible: str | None = None
+    glance: str | None = None
     voice_setup: bool = False
     provider_search: Doc | None = None
     external_chat: bool = False
@@ -661,7 +666,9 @@ class Turn:
             if visible_screen in {"workspace", "clinics"} and not flag
             else None
         )
-        for action in [] if self.compound or self.read_only or authoring else [edit] if edit else commands.detect(text):
+        opened = commands.open_glance(text, self.data.glance, glance.SCREENS)
+        quick = [opened] if opened else [edit] if edit else commands.detect(text)
+        for action in [] if self.compound or self.read_only or authoring else quick:
             if self.setup_wait and not isinstance(action, (act.SetLanguage, act.SetDiscreet, act.EndConversation)):
                 continue
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
@@ -1241,6 +1248,8 @@ class Turn:
         for raw in sentences:
             sentence = re.sub(r"[#*_`>|~]+|^\s*[-•]\s*|\[(.*?)\]\(.*?\)", r"\1", raw.replace("\\n", " ")).strip()
             sentence = self._private_words(sentence)
+            if any(done["type"] == "show_plan" for done in self.ui_done):
+                sentence = BOOKED.sub(lambda m: "requested" if m[0][0].islower() else "Requested", sentence)
             if not any(ch.isalnum() for ch in sentence):
                 continue
             if not self.ui_done and CLAIM.search(sentence):
@@ -1339,6 +1348,14 @@ class Turn:
         return isinstance(action, act.UpdateProfile) and bool(action.pregnant or action.due_date or action.period_alias)
 
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
+        if (
+            isinstance(action, act.Navigate)
+            and self.screen == "voice"
+            and action.screen in glance.SCREENS
+            and not (action.tour or action.city or action.meal or action.diet)
+            and not commands.OPEN_PAGE.search(self.heard)
+        ):
+            action = act.ShowGlance(type="show_glance", kind=action.screen)  # type: ignore[arg-type]
         if self._womens_only(action):
             self.refused = True
             return
@@ -1389,6 +1406,8 @@ class Turn:
             payload, self.user = await ui.apply(self.c.store, self.user, action)
         if payload is not None and isinstance(action, act.ShowInsight):
             payload = {"type": "show_insight", **insights.card(action.topic)}
+        if payload is not None and isinstance(action, act.ShowGlance):
+            payload = {"type": "show_glance", **await glance.build(self.c.store, self.user, action.kind)}
         if payload is None:
             return
         self.ui_done.append(payload)

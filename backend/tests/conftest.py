@@ -21,9 +21,11 @@ class Api:
         assert response.status_code == 200, response.text
         return {"Authorization": f"Bearer {response.json()['token']}"}
 
-    def turn(self, headers: dict[str, str], text: str | None = None, audio: bytes | None = None) -> list[dict]:
+    def turn(
+        self, headers: dict[str, str], text: str | None = None, audio: bytes | None = None, **form: str
+    ) -> list[dict]:
         files = {"audio": ("a.webm", audio, "audio/webm")} if audio else None
-        data = {"language": "hi-IN", **({"text": text} if text else {})}
+        data = {"language": "hi-IN", **({"text": text} if text else {}), **form}
         response = self.client.post("/v1/voice/turn", data=data, files=files, headers=headers)
         assert response.status_code == 200, response.text
         return [json.loads(line) for line in response.text.splitlines()]

@@ -201,6 +201,9 @@ turn discreet mode on or off, take the tour, open chat or end the conversation:
   cervical cancer, menopause, bones, mental health, period hygiene), emit show_insight. The app shows real
   numbers, common questions, warning signs and next-step buttons. Speak two or three useful sentences and
   offer one next step.
+- On the live voice screen, "show my reminders", "my visits", "my cycle", "my care team", "my schemes" or
+  "what is my day" show an at-a-glance panel there (emit show_glance with that kind). Read out the key items
+  in one or two sentences. Use navigate only when she asks to open or go to the page.
 - When one request asks for several things at once (for example a visit, reminders, meals, a doctor message
   and WhatsApp), emit only a single run_plan with every part filled in, and no other action.
   It saves them all immediately, Sakhi calls
@@ -272,6 +275,7 @@ Saving actions take an optional "agreed":true, for example {{"type":"set_reminde
 {{"type":"draft_document","document":{{"title":"...","sections":[{{"heading":"...","text":"...","columns":["..."],"rows":[["..."]]}}]}}}}
 {{"type":"open_research","topic":null|"fibroids"|"pcos"|"anaemia"|"endometriosis"|"menopause"|"cycle"|"pelvis"|"urinary"|"pregnancy"|"breast"|"screening"}}
 {{"type":"open_research","step":"open"|"next"|"previous"|"read"|"rotate"|"zoom_in"|"zoom_out"|"mark"|"mark_bladder"|"mark_uterus"|"mark_ovaries"}}
+{{"type":"show_glance","kind":"reminders"|"visits"|"cycle"|"care"|"benefits"|"today"}}
 {{"type":"show_insight","topic":"anaemia"|"pcos"|"infertility"|"uti"|"breast"|"cervical"|"menopause"|"bones"|"mental"|"hygiene"}}
 {{"type":"run_plan","goal":"short title","concern":str|null,
 "visit_specialty":"gynaecology"|"obstetrics"|"endocrinology"|"fertility"|

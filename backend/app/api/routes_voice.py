@@ -61,6 +61,7 @@ async def turn(
     audio: Annotated[UploadFile | None, File()] = None,
     document_draft: Annotated[str | None, Form(max_length=48000)] = None,
     visible: Annotated[str | None, Form(max_length=160)] = None,
+    glance: Annotated[str | None, Form(max_length=20)] = None,
 ) -> StreamingResponse:
     payload = await audio.read(MAX_AUDIO + 1) if audio else None
     if payload is not None and len(payload) > MAX_AUDIO:
@@ -99,6 +100,7 @@ async def turn(
         voice_setup=voice_setup and screen == "voice",
         provider_search=search,
         visible=visible,
+        glance=glance,
     )
     return StreamingResponse(
         _ndjson(Turn(c, data).run()),

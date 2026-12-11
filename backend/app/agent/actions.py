@@ -359,6 +359,11 @@ class ShowInsight(_Action):
     topic: InsightTopic
 
 
+class ShowGlance(_Action):
+    type: Literal["show_glance"]
+    kind: Literal["reminders", "visits", "cycle", "care", "benefits", "today"]
+
+
 class PlanReminder(BaseModel):
     model_config = ConfigDict(extra="ignore")
     title: str = Field(max_length=120)
@@ -390,6 +395,7 @@ class NewChat(_Action):
 
 UI_TYPES = (
     ShowInsight,
+    ShowGlance,
     NewChat,
     Navigate,
     OpenPeriodLog,
@@ -447,6 +453,7 @@ Action = Annotated[
     | DraftProviderMessage
     | MinimiseApp
     | ShowInsight
+    | ShowGlance
     | RunPlan
     | OpenWhatsApp,
     Field(discriminator="type"),
