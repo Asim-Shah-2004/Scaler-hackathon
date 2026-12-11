@@ -39,7 +39,7 @@ export function Benefits() {
         <span className="benefits-coin"><IndianRupee size={26} /></span>
         <div>
           <small>{t.benefitsYouMayGet}</small>
-          <strong>{found.total_inr ? money.format(found.total_inr) : fmt(t.benefitsCount, { count: String(found.eligible.length) })}</strong>
+          <strong>{found.total_inr ? money.format(found.total_inr) : found.eligible.length === 1 ? t.benefitsOne : fmt(t.benefitsCount, { count: String(found.eligible.length) })}</strong>
           <p>{fmt(t.benefitsSummary, { sure: String(found.eligible.length), maybe: String(found.possible.length) })}</p>
         </div>
       </section>

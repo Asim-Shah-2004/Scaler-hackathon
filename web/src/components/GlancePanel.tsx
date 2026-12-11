@@ -123,7 +123,7 @@ function Schemes({ glance }: { glance: Glance }) {
   if (!glance.schemes?.length) return <p className="glance-empty">{t.glanceNoSchemes}</p>
   return (
     <>
-      <div className="glance-total"><small>{t.glanceTotal}</small><strong>₹{(glance.total_inr ?? 0).toLocaleString('en-IN')}</strong></div>
+      {!!glance.total_inr && <div className="glance-total"><small>{t.glanceTotal}</small><strong>₹{glance.total_inr.toLocaleString('en-IN')}</strong></div>}
       <ul className="glance-rows">
         {glance.schemes.map((s, i) => (
           <li key={s.name} style={{ animationDelay: `${i * 80}ms` }}>

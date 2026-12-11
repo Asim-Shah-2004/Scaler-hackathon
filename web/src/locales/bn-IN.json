@@ -121,6 +121,7 @@
   "benefitsTitle": "তোমার সুবিধা",
   "benefitsYouMayGet": "সরকারি সহায়তা যা তুমি পেতে পারো",
   "benefitsCount": "{count} স্কিম",
+  "benefitsOne": "১ স্কিম",
   "benefitsSummary": "{sure} তুমি যোগ্য, {maybe} চেক করতে",
   "benefitsAskMore": "সাখির সঙ্গে কয়েকটি প্রশ্নের উত্তর দাও, আর {count}টি চেক করো",
   "benefitsCheckSeed": "কোন সরকারী স্কিম আমি পেতে পারি চেক করো",

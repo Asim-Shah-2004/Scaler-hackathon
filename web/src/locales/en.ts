@@ -123,6 +123,7 @@ export const en = {
   benefitsTitle: 'Your benefits',
   benefitsYouMayGet: 'Government support you may get',
   benefitsCount: '{count} schemes',
+  benefitsOne: '1 scheme',
   benefitsSummary: '{sure} you qualify for, {maybe} to check',
   benefitsAskMore: 'Answer a few questions with Sakhi to check {count} more',
   benefitsCheckSeed: 'Check which government schemes I can get',
