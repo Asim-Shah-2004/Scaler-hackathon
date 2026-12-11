@@ -6,7 +6,7 @@ export function VisualPanel({ visual, onStep, onClose }: { visual: Visual; onSte
   const { t } = useApp()
   const style = visual.style
   return (
-    <section className={`insight visual visual-${style}`} aria-label={visual.title}>
+    <section className="insight visual" aria-label={visual.title}>
       <header className="insight-head">
         <div>
           <span className="eyebrow">{t.visualEyebrow}</span>
