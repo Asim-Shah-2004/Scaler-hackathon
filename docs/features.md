@@ -175,10 +175,23 @@ Every feature as it exists in the code today, screen by screen. Labels in quotes
 
 "Tell me about anaemia" (or PCOS, infertility, urine infections, breast health, cervical cancer, menopause, bones, mental health, period hygiene) opens an insight panel inside the voice screen:
 
-- Sourced numbers with a bar for each (NFHS-5, WHO, ICMR-NCRP, NMHS, IOF).
+- Sourced numbers with a bar for each (NFHS-5, WHO, ICMR-NCRP, NMHS, IOF, peer-reviewed meta-analyses). Each source is a link.
 - What women ask most. Tapping a question asks Sakhi.
 - Warning signs that need a doctor.
 - Three next-step buttons (reminder with a set time, meal plan, booking, provider search). Tapping one runs it as a voice request and saves the card.
+
+### At-a-glance panels in live voice
+
+On the voice screen, "show my reminders", "show my visits", "show my cycle", "show my care team", "show my schemes" or "what do I have today?" open a panel inside the call instead of leaving it:
+
+- Reminders: today's timeline (6 AM to midnight) with each reminder time, and taken marks.
+- Visits: date tiles with clinic status (calling clinic or confirmed).
+- Cycle: ring with the cycle day, next period, fertile days and cycle length.
+- Care team: open requests, in progress, referrals and who is working on them.
+- Schemes: amount she may receive and matched schemes.
+- Today: reminders, visits and cycle together.
+
+Each panel has next-step buttons. "Open it" (or the Open full page button) goes to the full page. "Open my reminders" goes straight to the page.
 
 ### One request, many actions (care plan)
 
