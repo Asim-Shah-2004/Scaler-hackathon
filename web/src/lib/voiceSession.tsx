@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApp } from '../state'
 import { haptic } from './haptics'
 import { confirmationText, markConfirmation, pendingConfirmation } from './clinicConfirmation'
-import type { CarePlan, DocumentDraft, DocumentKind, Glance, Insight, Profile, UiAction } from './types'
+import type { CareMatch, CarePlan, DocumentDraft, DocumentKind, Glance, Insight, Profile, UiAction, Visual } from './types'
 import { useConversation } from './useConversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -24,6 +24,10 @@ interface Session {
   insight?: Insight
   glance?: Glance
   closeGlance: () => void
+  visual?: Visual
+  closeVisual: () => void
+  match?: CareMatch
+  closeMatch: () => void
   plan?: CarePlan
   setPlan: (plan?: CarePlan) => void
   closeInsight: () => void
@@ -51,6 +55,11 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   const glanceKind = useRef<string | undefined>(undefined)
   glanceKind.current = glance?.kind
   const closeGlance = useCallback(() => setGlance(undefined), [])
+  const [visual, setVisual] = useState<Visual>()
+  const closeVisual = useCallback(() => setVisual(undefined), [])
+  const [match, setMatch] = useState<CareMatch>()
+  const closeMatch = useCallback(() => setMatch(undefined), [])
+  const clearPanels = useCallback(() => { setInsight(undefined); setGlance(undefined); setVisual(undefined); setMatch(undefined); setPlan(undefined) }, [])
   const closeInsight = useCallback(() => setInsight(undefined), [])
   const setDocumentDraft = useCallback((draft?: DocumentDraft) => {
     documentRef.current = draft
@@ -82,20 +91,30 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
       }
       if (action.type === 'show_insight') {
         const { type: _, ...rest } = action
-        setGlance(undefined)
+        clearPanels()
         setInsight(rest)
         return
       }
       if (action.type === 'show_glance') {
         const { type: _, ...rest } = action
-        setInsight(undefined)
+        clearPanels()
         setGlance(rest)
+        return
+      }
+      if (action.type === 'show_visual') {
+        const { type: _, ...rest } = action
+        clearPanels()
+        setVisual(rest)
+        return
+      }
+      if (action.type === 'show_match') {
+        clearPanels()
+        setMatch(action.match)
         return
       }
       if (action.type === 'navigate') setGlance(undefined)
       if (action.type === 'show_plan') {
-        setInsight(undefined)
-        setGlance(undefined)
+        clearPanels()
         setPlan(action.plan)
         return
       }
@@ -119,7 +138,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
       }
       return onUi(action)
     },
-    [closeUpload, getView, onUi, open, setDocumentDraft, t.networkProblem, t.voicePreviewUnavailable, toast],
+    [clearPanels, closeUpload, getView, onUi, open, setDocumentDraft, t.networkProblem, t.voicePreviewUnavailable, toast],
   )
   const convo = useConversation({ language, t, speak: true, preloadFillers: active, realtime: config?.voice.realtime, onProfile, onUi: handleUi, getView, getDocument, getGlance: () => glanceKind.current })
   const clear = convo.reset
@@ -143,9 +162,7 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     endAfterReply.current = false
     clear()
     closeUpload()
-    setInsight(undefined)
-    setGlance(undefined)
-    setPlan(undefined)
+    clearPanels()
     setActive(false)
   }, [clear, closeUpload])
 
@@ -184,8 +201,8 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [convo.phase, end, active])
 
   const value = useMemo<Session>(
-    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, plan, setPlan, closeInsight }),
-    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, plan, closeInsight],
+    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, plan, setPlan, closeInsight }),
+    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, plan, closeInsight],
   )
   const label = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }
   return <Context.Provider value={value}>

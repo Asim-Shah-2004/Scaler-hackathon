@@ -293,7 +293,7 @@ export interface DocumentDraft {
 export interface GlanceReminder { title: string; kind: string; times: string[]; taken: boolean; today: boolean }
 export interface GlanceVisit { specialty: string; slot?: string; status?: string; clinic?: string; reason?: string }
 export interface Glance {
-  kind: 'reminders' | 'visits' | 'cycle' | 'care' | 'benefits' | 'today'
+  kind: 'reminders' | 'visits' | 'cycle' | 'care' | 'benefits' | 'today' | 'checkups'
   screen?: string
   date: string
   steps: { label: string; say: string }[]
@@ -305,6 +305,28 @@ export interface Glance {
   total_inr?: number
   schemes?: { name: string; benefit: string; amount_inr?: number | null }[]
   possible?: number
+  age?: number | null
+  checkups?: { name: string; when: string; say: string }[]
+  source?: string
+}
+
+export interface Visual {
+  title: string
+  style: 'bars' | 'steps' | 'compare' | 'checklist' | 'facts'
+  intro?: string | null
+  items: { label: string; value?: string | null; share?: number | null; note?: string | null }[]
+  source?: string | null
+  next: { label: string; say: string }[]
+}
+
+export interface CareMatch {
+  id: string
+  concern: string
+  best: ProviderListing & { distance_km?: number | null; phone?: string | null }
+  reasons: string[]
+  others: (ProviderListing & { distance_km?: number | null })[]
+  listings: ProviderListing[]
+  steps: { kind: string; title: string; outcome?: string | null; status: string }[]
 }
 
 export interface Insight {
@@ -350,6 +372,8 @@ export type UiAction =
   | ({ type: 'show_insight' } & Insight)
   | { type: 'show_plan'; plan: CarePlan }
   | ({ type: 'show_glance' } & Glance)
+  | ({ type: 'show_visual' } & Visual)
+  | { type: 'show_match'; match: CareMatch }
   | { type: 'draft_provider_message'; draft: string }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }

@@ -140,7 +140,7 @@ function Schemes({ glance }: { glance: Glance }) {
 export function GlancePanel({ glance, onStep, onClose, onOpen }: Props) {
   const { t } = useApp()
   const titles: Record<Glance['kind'], string> = {
-    reminders: t.glanceReminders, visits: t.glanceVisits, cycle: t.glanceCycle, care: t.glanceCare, benefits: t.glanceBenefits, today: t.glanceToday,
+    reminders: t.glanceReminders, visits: t.glanceVisits, cycle: t.glanceCycle, care: t.glanceCare, benefits: t.glanceBenefits, today: t.glanceToday, checkups: t.glanceCheckups,
   }
   const reminders = glance.reminders ?? []
   return (
@@ -157,6 +157,21 @@ export function GlancePanel({ glance, onStep, onClose, onOpen }: Props) {
       {glance.kind === 'cycle' && <CycleRing glance={glance} />}
       {glance.kind === 'care' && <CareStats glance={glance} />}
       {glance.kind === 'benefits' && <Schemes glance={glance} />}
+      {glance.kind === 'checkups' && (glance.checkups?.length ? (
+        <>
+          <p className="glance-note">{t.glanceForAge.replace('{age}', String(glance.age ?? ''))}</p>
+          <ul className="glance-rows">
+            {glance.checkups.map((c, i) => (
+              <li key={c.name} style={{ animationDelay: `${i * 80}ms` }}>
+                <span className="glance-title">{c.name}</span>
+                <button className="glance-chip wait glance-do" onClick={() => onStep(c.say)}>{t.glanceBook}</button>
+                <small>{c.when}</small>
+              </li>
+            ))}
+          </ul>
+          {glance.source && <p className="tiny">{glance.source}</p>}
+        </>
+      ) : <p className="glance-empty">{t.glanceNoAge}</p>)}
       {glance.kind === 'today' && (
         <>
           <h4>{t.glanceReminders}</h4>
