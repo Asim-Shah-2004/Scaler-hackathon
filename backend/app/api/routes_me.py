@@ -20,7 +20,7 @@ from app.core.ratelimit import TokenBucket
 from app.domain import facilities
 from app.domain.cycle_diary import CycleDay
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import cards, clinic_call, conversation, home, reminders, timeline, users
+from app.services import cards, clinic_call, conversation, home, places, reminders, timeline, users
 from app.store import DocumentStore
 from app.voice.languages import LANGUAGES
 
@@ -424,58 +424,12 @@ async def search_providers(body: ProviderSearch, user: UserDep, c: ContainerDep)
     if not PROVIDER_LIMIT.allow(user["id"]):
         raise HTTPException(429, "Please wait before starting another search")
     await _reserve_provider_search(c.store)
-    specialty = facilities.SPECIALTIES[body.specialty]
-    if body.directory == "clinic":
-        specialty = f"{specialty} clinic"
-    search = {
-        "textQuery": f"{specialty} near {body.city.strip()}, India" if body.city else specialty,
-        "regionCode": "IN",
-        "pageSize": body.limit,
-    }
-    fields = (
-        "places.id,places.displayName,places.formattedAddress,places.businessStatus,"
-        "places.googleMapsUri,places.location,places.rating,places.userRatingCount,places.priceLevel"
-    )
-    if body.lat is not None and body.lon is not None:
-        search["rankPreference"] = "DISTANCE"
-        search["locationBias"] = {
-            "circle": {
-                "center": {"latitude": round(body.lat, 3), "longitude": round(body.lon, 3)},
-                "radius": 15000.0,
-            }
-        }
     try:
-        response = await http.client().post(
-            "https://places.googleapis.com/v1/places:searchText",
-            headers={
-                "X-Goog-Api-Key": c.settings.google_places_api_key,
-                "X-Goog-FieldMask": fields,
-            },
-            json=search,
-            timeout=6.0,
+        listings = await places.search(
+            c.settings, body.specialty, body.directory, body.city, body.lat, body.lon, body.limit
         )
-        response.raise_for_status()
-        places = response.json().get("places", [])
-    except (httpx.HTTPError, ValueError) as error:
+    except places.PlacesUnavailable as error:
         raise HTTPException(502, "Provider directory unavailable") from error
-    listings = [
-        {
-            "id": place["id"],
-            "name": place["displayName"]["text"],
-            "address": place.get("formattedAddress"),
-            **({"rating": place["rating"]} if place.get("rating") is not None else {}),
-            **({"rating_count": place["userRatingCount"]} if place.get("userRatingCount") is not None else {}),
-            **({"price_level": place["priceLevel"]} if place.get("priceLevel") else {}),
-            **({"location": place["location"]} if place.get("location") else {}),
-            **(
-                {"maps_url": place["googleMapsUri"]}
-                if place.get("googleMapsUri", "").startswith("https://maps.google.com/")
-                else {}
-            ),
-        }
-        for place in places
-        if place.get("id") and place.get("displayName", {}).get("text") and place.get("businessStatus") == "OPERATIONAL"
-    ]
 
     if body.remember:
         names = "; ".join(item["name"][:100] for item in listings[:3])
@@ -501,31 +455,9 @@ async def provider_details(
         raise HTTPException(429, "Please wait before opening another listing")
     await _reserve_provider_search(c.store)
     try:
-        response = await http.client().get(
-            f"https://places.googleapis.com/v1/places/{place_id}",
-            headers={
-                "X-Goog-Api-Key": c.settings.google_places_api_key,
-                "X-Goog-FieldMask": (
-                    "nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,accessibilityOptions,"
-                    "reviews,photos,priceRange"
-                ),
-            },
-            timeout=6.0,
-        )
-        response.raise_for_status()
-        place = response.json()
-    except (httpx.HTTPError, ValueError) as error:
+        return await places.details(c.settings, place_id)
+    except places.PlacesUnavailable as error:
         raise HTTPException(502, "Provider details unavailable") from error
-    website = place.get("websiteUri") or ""
-    return {
-        "phone": place.get("nationalPhoneNumber"),
-        "website": website if website.startswith(("https://", "http://")) else None,
-        "hours": place.get("regularOpeningHours", {}).get("weekdayDescriptions", []),
-        "wheelchair_entrance": place.get("accessibilityOptions", {}).get("wheelchairAccessibleEntrance"),
-        **({"reviews": place["reviews"]} if place.get("reviews") else {}),
-        **({"photo": place["photos"][0]} if place.get("photos") else {}),
-        **({"price_range": place["priceRange"]} if place.get("priceRange") else {}),
-    }
 
 
 class ProviderPhoto(BaseModel):
