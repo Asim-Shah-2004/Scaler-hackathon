@@ -76,6 +76,7 @@ async def run(store: DocumentStore, user: Doc, plan: act.RunPlan) -> tuple[Doc, 
                     "Sakhi is calling the clinic" if calling else "Visit requested",
                     _visit_detail(card),
                     "calling" if calling else "done",
+                    slot=(card.get("data") or {}).get("slot"),
                 )
             )
     for reminder in plan.reminders:
@@ -87,7 +88,12 @@ async def run(store: DocumentStore, user: Doc, plan: act.RunPlan) -> tuple[Doc, 
         if card:
             saved.append(card)
             steps.append(
-                _step("reminder", "Reminder and notification set", f"{reminder.title} · {', '.join(reminder.times)}")
+                _step(
+                    "reminder",
+                    "Reminder and notification set",
+                    f"{reminder.title} · {', '.join(reminder.times)}",
+                    times=reminder.times,
+                )
             )
     if plan.meal_goal:
         await users.update(store, user, {"meal_goal": plan.meal_goal})
