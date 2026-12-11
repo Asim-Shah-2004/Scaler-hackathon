@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import logging
 import re
 from datetime import date, datetime, time, timedelta
@@ -20,18 +22,47 @@ _CLINIC_YES = re.compile(r"\byes\b|\bconfirmed\b|\breserved\b|\bbooked\b|हा�
 _CLINIC_NO = re.compile(r"\b(?:no|not|unavailable|cannot|can't)\b|नहीं|नही", re.I)
 
 
+def doctors(settings: Settings) -> dict[str, str]:
+    default = settings.demo_clinic_phone.strip()
+    if not re.fullmatch(r"\+91[6-9]\d{9}", default):
+        return {}
+    configured = [default, *settings.demo_clinic_alternates.split(",")]
+    return {
+        f"doc_{hmac.new(settings.vapi_server_secret.encode(), phone.encode(), hashlib.sha256).hexdigest()[:16]}": phone
+        for raw in configured
+        if re.fullmatch(r"\+91[6-9]\d{9}", phone := raw.strip())
+    }
+
+
+def chosen_doctor(preference: Doc, options: dict[str, str]) -> str | None:
+    chosen = preference.get("doctor_id")
+    return chosen if isinstance(chosen, str) and chosen in options else next(iter(options), None)
+
+
+def doctor_preferences(preference: Doc, options: dict[str, str]) -> Doc:
+    fallback = next(iter(options), None)
+    return {
+        "selected_id": chosen_doctor(preference, options),
+        "doctors": [
+            {"id": ident, "phone_ending": phone[-4:], "is_default": ident == fallback}
+            for ident, phone in options.items()
+        ],
+    }
+
+
 def available(user: Doc, settings: Settings | None = None) -> bool:
     s = settings or get_settings()
+    options = doctors(s)
     return bool(
         s.vapi_enabled
         and s.vapi_api_key
         and s.vapi_outbound_number_id
         and s.vapi_booking_assistant_id
         and len(s.vapi_server_secret) >= 32
-        and re.fullmatch(r"\+91[6-9]\d{9}", s.demo_clinic_phone)
+        and options
         and s.demo_login
         and user.get("role") == "patient"
-        and user.get("phone") in s.demo_numbers
+        and (user.get("phone") in s.demo_numbers or user.get("phone") in options.values())
     )
 
 
@@ -76,6 +107,7 @@ async def queue(store: DocumentStore, user: Doc, visit: Doc, settings: Settings 
     attempt = (visit.get("clinic_attempts") or 0) + 1
     if attempt > 3:
         return False
+    preference = await store.get("clinic_preferences", user["id"])
     started = iso_now()
     updated = {
         **visit,
@@ -94,6 +126,7 @@ async def queue(store: DocumentStore, user: Doc, visit: Doc, settings: Settings 
         "user_id": user["id"],
         "status": "queued",
         "started_at": started,
+        "doctor_id": chosen_doctor(preference or {}, doctors(s)),
     }
     await store.create_if_missing("clinic_calls", booking)
     return True
@@ -146,6 +179,15 @@ async def reconcile(store: DocumentStore, record: Doc, settings: Settings) -> No
 
 
 async def start(store: DocumentStore, user: Doc, visit: Doc, booking: Doc, settings: Settings) -> None:
+    options = doctors(settings)
+    doctor_id = booking.get("doctor_id")
+    if not doctor_id:
+        preference = await store.get("clinic_preferences", user["id"])
+        doctor_id = chosen_doctor(preference or {}, options)
+    destination = options.get(doctor_id)
+    if not destination:
+        await finish(store, booking, "failed", "The selected doctor is unavailable. Choose a doctor and try again.")
+        return
     try:
         current = await store.get("appointments", visit["id"])
         if (
@@ -160,7 +202,7 @@ async def start(store: DocumentStore, user: Doc, visit: Doc, booking: Doc, setti
             json={
                 "assistantId": settings.vapi_booking_assistant_id,
                 "phoneNumberId": settings.vapi_outbound_number_id,
-                "customer": {"number": settings.demo_clinic_phone},
+                "customer": {"number": destination},
                 "assistantOverrides": {"variableValues": variables(user, visit, booking["id"])},
                 "metadata": {"booking_id": booking["id"]},
             },

@@ -31,6 +31,13 @@ PROVIDER_DAILY_LIMIT = 100
 PERSONAL = (
     "cards",
     "appointments",
+    "clinic_preferences",
+    "clinic_document_approvals",
+    "clinic_document_shares",
+    "whatsapp_files",
+    "doctor_notes",
+    "doctor_note_pdfs",
+    "doctor_note_pdf_chunks",
     "reminders",
     "periods",
     "cycle_days",
@@ -141,6 +148,30 @@ async def update_me(body: ProfilePatch, user: UserDep, c: ContainerDep) -> dict[
     if body.language and body.language not in LANGUAGES:
         raise HTTPException(422, "Unsupported language")
     return users.public(await users.update(c.store, user, body.model_dump(exclude_none=True)))
+
+
+class ClinicDoctorSelection(BaseModel):
+    doctor_id: str = Field(pattern=r"^doc_[a-f0-9]{16}$")
+
+
+@router.get("/me/clinic-doctors")
+async def get_clinic_doctors(user: UserDep, c: ContainerDep) -> dict[str, object]:
+    options = clinic_call.doctors(c.settings) if clinic_call.available(user, c.settings) else {}
+    preference = await c.store.get("clinic_preferences", user["id"]) if options else None
+    return clinic_call.doctor_preferences(preference or {}, options)
+
+
+@router.put("/me/clinic-doctors")
+async def set_clinic_doctor(body: ClinicDoctorSelection, user: UserDep, c: ContainerDep) -> dict[str, object]:
+    if not clinic_call.available(user, c.settings):
+        raise HTTPException(403, "Clinic calling is unavailable for this profile")
+    options = clinic_call.doctors(c.settings)
+    if body.doctor_id not in options:
+        raise HTTPException(422, "Choose a configured doctor")
+    preference = await c.store.put(
+        "clinic_preferences", {"id": user["id"], "user_id": user["id"], "doctor_id": body.doctor_id}
+    )
+    return clinic_call.doctor_preferences(preference, options)
 
 
 class PreferenceDraft(BaseModel):

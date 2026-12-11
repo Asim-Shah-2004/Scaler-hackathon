@@ -5,7 +5,7 @@ from typing import Any
 import orjson
 
 from app.agent import commands, prompt
-from app.core.clock import iso_now
+from app.core.clock import now
 from app.providers.groq import Groq
 from app.services import home
 from app.store import Doc, DocumentStore
@@ -126,7 +126,12 @@ async def build(groq: Groq, model: str, store: DocumentStore, user: Doc) -> Doc:
         "max_completion_tokens": 900,
         **prompt.model_options(model),
     }
-    note = {"id": user["id"], "user_id": user["id"], **_parse(await groq.complete(payload)), "created_at": iso_now()}
+    note = {
+        "id": user["id"],
+        "user_id": user["id"],
+        **_parse(await groq.complete(payload)),
+        "created_at": now().isoformat(),
+    }
     note["text"] = render(note, user)
     await store.put(COLLECTION, note)
     return note

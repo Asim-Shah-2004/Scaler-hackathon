@@ -28,7 +28,7 @@ def configure(api, monkeypatch):
     return {"x-vapi-secret": SECRET}
 
 
-def schedule(api, monkeypatch, patient):
+def schedule(api, monkeypatch, patient, expected_phone=None):
     payloads = []
 
     class Provider:
@@ -59,7 +59,7 @@ def schedule(api, monkeypatch, patient):
             break
         time.sleep(0.01)
     assert visit["status"] == "pending_clinic" and not home["reminders"]
-    assert payloads[0]["customer"]["number"] == api.c.settings.demo_clinic_phone
+    assert payloads[0]["customer"]["number"] == (expected_phone or api.c.settings.demo_clinic_phone)
     values = payloads[0]["assistantOverrides"]["variableValues"]
     assert set(values) == {
         "patient_first_name",
@@ -159,6 +159,26 @@ def test_local_booking_fallback_without_outbound_config(api, monkeypatch):
     card = api.propose(patient, {"type": "book_appointment", "specialty": "gynaecology", "agreed": True})
     assert not card["result"].get("clinic_request")
     assert api.client.get("/v1/home", headers=patient).json()["appointments"][0]["status"] == "booked"
+
+
+def test_profile_doctor_selection_validates_and_routes_to_selected_number(api, monkeypatch):
+    configure(api, monkeypatch)
+    alternate = "+919000000098"
+    monkeypatch.setattr(api.c.settings, "demo_clinic_alternates", f"{alternate},+919000000097")
+    patient = api.login(PHONE)
+    path = "/v1/me/clinic-doctors"
+    initial = api.client.get(path, headers=patient).json()
+    assert len(initial["doctors"]) == 3
+    default, selected, _ = initial["doctors"]
+    assert initial["selected_id"] == default["id"] and default["is_default"]
+    assert selected["phone_ending"] == alternate[-4:] and alternate not in str(initial)
+    assert api.client.put(path, headers=patient, json={"doctor_id": "doc_0000000000000000"}).status_code == 422
+    response = api.client.put(path, headers=patient, json={"doctor_id": selected["id"]})
+    assert response.status_code == 200 and response.json()["selected_id"] == selected["id"]
+    assert api.client.get(path, headers=patient).json()["selected_id"] == selected["id"]
+    coordinator = api.login("9000000001")
+    assert api.client.put(path, headers=coordinator, json={"doctor_id": selected["id"]}).status_code == 403
+    schedule(api, monkeypatch, patient, expected_phone=alternate)
 
 
 def test_ended_call_without_webhook_is_reconciled(api, monkeypatch):

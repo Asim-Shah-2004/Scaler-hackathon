@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     vapi_outbound_number_id: str = ""
     vapi_booking_assistant_id: str = ""
     demo_clinic_phone: str = ""
+    demo_clinic_alternates: str = ""
     vapi_patient_callback: bool = False
 
     @property

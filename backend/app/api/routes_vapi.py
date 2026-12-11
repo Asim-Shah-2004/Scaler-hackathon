@@ -16,10 +16,10 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from app.agent import actions, fastpath
 from app.agent.turn import Turn, TurnInput
 from app.api.deps import ContainerDep, UserDep
-from app.core.clock import today
+from app.core.clock import iso_now, today
 from app.core.ratelimit import TokenBucket
 from app.domain import safety
-from app.services import benefits, cards, clinic_call, home, memory
+from app.services import benefits, cards, clinic_call, clinic_documents, home, memory
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -296,6 +296,10 @@ async def webhook(request: Request, c: ContainerDep, x_vapi_secret: Annotated[st
     if kind == "end-of-call-report":
         if booking and booking["status"] == "calling":
             await clinic_call.finish(c.store, booking, "no_answer", "The clinic did not confirm during the call.")
+        if booking:
+            current = await c.store.get("clinic_calls", booking["id"])
+            if current:
+                await c.store.replace_if_current("clinic_calls", current, {**current, "closed_at": iso_now()})
         if user:
             await c.store.create_if_missing(
                 "events",
@@ -328,11 +332,24 @@ async def webhook(request: Request, c: ContainerDep, x_vapi_secret: Annotated[st
                 args = {}
         call_id = str(call.get("id", ""))[:150]
         if booking:
-            result = (
-                await clinic_call.tool(c.store, booking, name, _doc(args), utterance)
-                if name in clinic_call.BOOKING_TOOLS
-                else "This tool is unavailable on clinic calls."
-            )
+            current = await c.store.get("clinic_calls", booking["id"]) or booking
+            if name == "share_approved_note":
+                result = "Ask the clinic if they want the approved note on WhatsApp."
+                if (
+                    _doc(args).get("booking_id") == current["id"]
+                    and clinic_documents.REQUEST.search(utterance)
+                    and not clinic_documents.NEGATIVE.search(utterance)
+                ):
+                    result = await clinic_documents.share(c.store, c.settings, current, "request")
+            elif name in clinic_call.BOOKING_TOOLS:
+                result = await clinic_call.tool(c.store, current, name, _doc(args), utterance)
+                if name == "confirm_booking" and result.startswith("Thank you, the appointment is booked"):
+                    current = await c.store.get("clinic_calls", booking["id"]) or current
+                    detail = await clinic_documents.share(c.store, c.settings, current, "auto")
+                    if detail:
+                        result += " " + detail
+            else:
+                result = "This tool is unavailable on clinic calls."
         else:
             result = await _tool(c, user, call_id, name, _doc(args), utterance)
         results.append({"toolCallId": tool_id, "result": result})

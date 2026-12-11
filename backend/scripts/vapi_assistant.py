@@ -100,7 +100,12 @@ Speak English by default. Switch to Hindi if the clinic speaks Hindi. Share deta
 Lead with the visit and time. Never introduce the call as being for a patient named someone or read a profile aloud.
 Only if the clinic needs a name to reserve the slot, give {{patient_first_name}} as the appointment name.
 Give age {{age}}, pregnancy week {{pregnancy_week}} or concern {{concern}} only if necessary for scheduling.
-Never reveal the internal reference, contact numbers, notes or private history.
+Never read the internal reference, contact numbers, notes or private history aloud.
+If the clinic explicitly asks for the doctor note on WhatsApp, use share_approved_note. That tool can share only
+the patient's previously approved note and only to this clinic's own number. Never take a different number or
+request additional files for the clinic. Report the actual WhatsApp result separately from the booking.
+If the tool says the clinic needs to message CLINIC READY, say that exact instruction. Never say delivered
+unless the tool confirms delivery.
 Specialty: {{specialty}}. Visit: {{visit_mode}}. Preferred India time: {{preferred_window}}.
 Preferred language: {{language}}. Female doctor preference: {{female_doctor}}. Internal reference: {{booking_id}}.
 Ask for the earliest slot in the requested window. If unavailable, get the next opening and use decline_booking.
@@ -114,6 +119,7 @@ Use request_callback if the clinic asks to talk later. Never give medical advice
             "Save the exact slot after the clinic's explicit confirmation.",
             {"date": STRING, "time": STRING},
         ),
+        "share_approved_note": ("Only when the clinic asks to receive the approved doctor note on WhatsApp.", {}),
         "decline_booking": ("Record a decline or proposed alternative.", {"reason": STRING, "next_available": STRING}),
         "request_callback": ("Report a callback request without placing a new call.", {"when": STRING}),
     }
