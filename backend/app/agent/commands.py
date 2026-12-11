@@ -301,6 +301,39 @@ LANGUAGE_CUE = re.compile(
     re.IGNORECASE,
 )
 CLOSE = re.compile(r"\b(?:close|hide|exit|dismiss|leave)\b|बंद", re.I)
+BEST_CARE = re.compile(
+    r"\b(?:find|get|choose|pick|suggest)\b.{0,40}\b(?:best|right|good|top)\b.{0,30}"
+    r"\b(?:doctor|gyn\w*|clinic|specialist|hospital)",
+    re.I,
+)
+CARE_SPECIALTY = (
+    ("obstetrics", r"pregnan|obstetric"),
+    ("fertility", r"fertility|conceive|ivf"),
+    ("mental_health", r"psychiatr|therapist|counsell|mental"),
+    ("endocrinology", r"thyroid|endocrin|diabet"),
+    ("nutrition", r"dietitian|nutrition"),
+    ("general", r"general physician|family doctor|\bgp\b"),
+)
+CARE_NEEDS = (
+    ("female_doctor", r"wom[ae]n doctor|lady doctor|female doctor|\bwoman\b|\bfemale\b|\blady\b"),
+    ("near", r"near|close|nearby"),
+    ("wheelchair", r"wheelchair"),
+    ("low_cost", r"cheap|low cost|affordable|free|govt|government"),
+)
+
+
+def best_care(text: str) -> act.FindBestCare | None:
+    if not BEST_CARE.search(text):
+        return None
+    specialty = next((name for name, pattern in CARE_SPECIALTY if re.search(pattern, text, re.I)), "gynaecology")
+    needs = [name for name, pattern in CARE_NEEDS if re.search(pattern, text, re.I)]
+    concern = re.split(r"\b(?:please |can you |so )?(?:find|get|choose|pick|suggest)\b", text, maxsplit=1, flags=re.I)[
+        0
+    ]
+    concern = concern.strip(" ,.") or text
+    return act.FindBestCare(type="find_best_care", concern=concern[:300], specialty=specialty, needs=needs)
+
+
 SEND_WHATSAPP = re.compile(
     r"\b(?:send|share|forward|whatsapp)\b.*\b(?:whatsapp|to me|my phone)\b|\bsend (?:it|this|that)\b"
     r"|व्हाट्सएप पर भेज|भेज दो",
@@ -784,6 +817,11 @@ OPEN_IT = re.compile(
     r"(?: page)?(?: please)?[.!]?$|^(?:वो|यह) (?:पेज )?खोलो$",
     re.I,
 )
+CHECKUPS = re.compile(
+    r"\b(?:what|which) (?:tests?|check-?ups?|screenings?) (?:should|do|must) i (?:get|do|have)|"
+    r"check-?ups? (?:for|at) my age|tests? (?:for|at) my age",
+    re.I,
+)
 TODAY = re.compile(
     r"\b(?:my day|today'?s plan|plan for today|what(?:'s| is) (?:on |due )?(?:for )?today|"
     r"what do i have today|my schedule today)\b|आज क्या है",
@@ -849,6 +887,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.OpenCareSummary(type="open_care_summary"))
     elif providers := _providers(text):
         found.append(providers)
+    elif CHECKUPS.search(text):
+        found.append(act.ShowGlance(type="show_glance", kind="checkups"))
     elif TODAY.search(text):
         found.append(act.ShowGlance(type="show_glance", kind="today"))
     elif topic := insights.detect(text):

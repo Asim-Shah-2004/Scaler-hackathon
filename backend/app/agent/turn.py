@@ -28,11 +28,14 @@ from app.services import (
     effects,
     glance,
     home,
+    match,
     memory,
+    places,
     plans,
     reminders,
     ui,
     users,
+    visual,
     whatsapp_documents,
     whatsapp_out,
 )
@@ -312,6 +315,28 @@ class Turn:
                 yield event
             return
         visible_screen = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
+        best = None if flag or self.setup_wait or self.read_only else commands.best_care(text)
+        if best:
+            async for event in self._apply([best]):
+                yield event
+            found = next((d["match"] for d in self.ui_done if d["type"] == "show_match"), None)
+            line = "I couldn't reach the clinic directory just now. Please try again in a minute."
+            if found:
+                done = {step["kind"] for step in found["steps"] if step["status"] in {"done", "calling"}}
+                reason = found["reasons"][0] if found["reasons"] else "well rated"
+                line = " ".join(
+                    part
+                    for part in (
+                        f"I compared {len(found['listings'])} clinics near you.",
+                        f"{found['best']['name']} is the best fit: {reason}.",
+                        "I'm calling them to ask for a visit." if "visit" in done else "",
+                        "The name, address and map are on your WhatsApp." if "whatsapp" in done else "",
+                    )
+                    if part
+                )
+            async for event in self._acknowledge_ui(text, line):
+                yield event
+            return
         whatsapp = re.search(r"whats ?app|व्हाट्सऐप|व्हाट्सएप|वॉट्सऐप", text, re.I)
         if not (flag or self.setup_wait) and whatsapp and commands.SEND_WHATSAPP.search(text):
             command = re.split(r":|\bsaying\b|\bthat says\b", text, maxsplit=1, flags=re.I)[0]
@@ -812,6 +837,13 @@ class Turn:
         if not self.data.external_chat and (self.screen == "cycle" or self.underlying_screen == "cycle"):
             remembered = {**remembered, **await self._cycle_context(snapshot)}
         payload = self._payload(text, snapshot, conversation.select_history(history, text), remembered)
+        visual_task = (
+            asyncio.create_task(
+                visual.design(self.c.groq, self.c.settings.llm_model, text, self.language.name, self.user.get("age"))
+            )
+            if self.screen == "voice" and not (self.flagged or self.read_only or self.user.get("gender") == "male")
+            else None
+        )
         splitter, sentences = ReplySplitter(), SentenceBuffer()
         clinic_available = clinic_call.available(self.user, self.c.settings)
         deferred = []
@@ -851,6 +883,18 @@ class Turn:
                 yield event
         async for event in self._rescue_concern(text):
             yield event
+        if visual_task:
+            shown = None
+            if not self.ui_done:
+                try:
+                    async with asyncio.timeout(8):
+                        shown = await visual_task
+                except TimeoutError:
+                    shown = None
+            visual_task.cancel()
+            if shown:
+                self.ui_done.append(shown)
+                yield {"type": "ui", "action": shown}
         spoken = clinic_reply or (splitter.spoken if any(ch.isalnum() for ch in splitter.spoken) else "")
         if not self.audio_tasks and self.dropped:
             self.said_before, self.closed_before, self.vocative = set(), False, None
@@ -939,7 +983,7 @@ class Turn:
             "response_format": {"type": "json_object"},
         }
         try:
-            async with asyncio.timeout(12):
+            async with asyncio.timeout(25):
                 raw = await self.c.groq.complete_structured(payload)
                 clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
                 try:
@@ -1093,7 +1137,7 @@ class Turn:
         ]
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
-        return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
+        return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1200, **options}
 
     async def _send_whatsapp(self, text: str) -> AsyncIterator[Event]:
         line = await self._deliver_whatsapp(text)
@@ -1250,7 +1294,7 @@ class Turn:
         for raw in sentences:
             sentence = re.sub(r"[#*_`>|~]+|^\s*[-•]\s*|\[(.*?)\]\(.*?\)", r"\1", raw.replace("\\n", " ")).strip()
             sentence = self._private_words(sentence)
-            if any(done["type"] == "show_plan" for done in self.ui_done):
+            if any(done["type"] in {"show_plan", "show_match"} for done in self.ui_done):
                 sentence = BOOKED.sub(lambda m: "requested" if m[0][0].islower() else "Requested", sentence)
             if not any(ch.isalnum() for ch in sentence):
                 continue
@@ -1448,6 +1492,8 @@ class Turn:
         actions = [action for action in actions if not self._womens_only(action)]
         if any(isinstance(action, act.RunPlan) for action in actions):
             actions = [action for action in actions if isinstance(action, act.RunPlan)][:1]
+        elif any(isinstance(action, act.FindBestCare) for action in actions):
+            actions = [action for action in actions if isinstance(action, act.FindBestCare)][:1]
         for action in actions:
             if not isinstance(action, act.UI_TYPES):
                 self.acted = True
@@ -1484,6 +1530,18 @@ class Turn:
                     yield event
                 continue
             if self.data.external_chat:
+                continue
+            if isinstance(action, act.FindBestCare):
+                if any(done["type"] == "show_match" for done in self.ui_done):
+                    continue
+                try:
+                    found, saved = await match.run(self.c.store, self.c.settings, self.user, action)
+                except places.PlacesUnavailable:
+                    continue
+                self.saved_now = bool(saved)
+                payload = {"type": "show_match", "match": found}
+                self.ui_done.append(payload)
+                yield {"type": "ui", "action": payload}
                 continue
             if isinstance(action, act.RunPlan):
                 if any(done["type"] == "show_plan" for done in self.ui_done):

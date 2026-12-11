@@ -361,7 +361,31 @@ class ShowInsight(_Action):
 
 class ShowGlance(_Action):
     type: Literal["show_glance"]
-    kind: Literal["reminders", "visits", "cycle", "care", "benefits", "today"]
+    kind: Literal["reminders", "visits", "cycle", "care", "benefits", "today", "checkups"]
+
+
+class VisualItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    label: str = Field(max_length=90)
+    value: str | None = Field(None, max_length=24)
+    share: int | None = Field(None, ge=0, le=100)
+    note: str | None = Field(None, max_length=140)
+
+
+class VisualStep(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    label: str = Field(max_length=40)
+    say: str = Field(max_length=160)
+
+
+class ShowVisual(_Action):
+    type: Literal["show_visual"]
+    title: str = Field(max_length=80)
+    style: Literal["bars", "steps", "compare", "checklist", "facts"] = "facts"
+    intro: str | None = Field(None, max_length=220)
+    items: list[VisualItem] = Field(min_length=2, max_length=6)
+    source: str | None = Field(None, max_length=90)
+    next: list[VisualStep] = Field(default_factory=list, max_length=3)
 
 
 class PlanReminder(BaseModel):
@@ -385,6 +409,18 @@ class RunPlan(_Action):
     send_whatsapp: bool = True
 
 
+class FindBestCare(_Action):
+    type: Literal["find_best_care"]
+    concern: str = Field(max_length=300)
+    specialty: Specialty = "gynaecology"
+    city: str | None = Field(None, max_length=75)
+    needs: list[Literal["female_doctor", "near", "wheelchair", "low_cost"]] = Field(default_factory=list)
+    preferred_date: str | None = None
+    preferred_time: str | None = None
+    book: bool = True
+    send_whatsapp: bool = True
+
+
 class EndConversation(_Action):
     type: Literal["end_conversation"]
 
@@ -396,6 +432,7 @@ class NewChat(_Action):
 UI_TYPES = (
     ShowInsight,
     ShowGlance,
+    ShowVisual,
     NewChat,
     Navigate,
     OpenPeriodLog,
@@ -454,6 +491,8 @@ Action = Annotated[
     | MinimiseApp
     | ShowInsight
     | ShowGlance
+    | ShowVisual
+    | FindBestCare
     | RunPlan
     | OpenWhatsApp,
     Field(discriminator="type"),
