@@ -171,6 +171,26 @@ Every feature as it exists in the code today, screen by screen. Labels in quotes
 - "Which screen am I on?" Sakhi answers.
 - Undo: "cancel that", "हटा दो", "wapas le" removes the last saved item.
 
+### Health insights in live voice
+
+"Tell me about anaemia" (or PCOS, infertility, urine infections, breast health, cervical cancer, menopause, bones, mental health, period hygiene) opens an insight panel inside the voice screen:
+
+- Sourced numbers with a bar for each (NFHS-5, WHO, ICMR-NCRP, NMHS, IOF).
+- What women ask most. Tapping a question asks Sakhi.
+- Warning signs that need a doctor.
+- Three next-step buttons (reminder with a set time, meal plan, booking, provider search). Tapping one runs it as a voice request and saves the card.
+
+### One request, many actions (care plan)
+
+A single request such as "book a gynaecologist, remind me to take iron at nine, adjust my meals for iron, draft a message to my doctor and send the plan to my WhatsApp" becomes one `run_plan` action:
+
+1. The concern is saved for the care team.
+2. The visit is requested and Sakhi calls the clinic (it stays "Calling clinic" until the clinic confirms).
+3. Reminders and notifications are set.
+4. The meal goal is updated.
+5. A message for the doctor is drafted (copy button).
+6. The app renders a one-page plan PDF (steps, statuses, week strip with reminders and the visit day), uploads it to `PUT /v1/me/plans/{id}/pdf`, and the server sends it to her linked WhatsApp.
+
 ### Saving rules
 - Sakhi only offers first. Nothing is saved until one of these holds:
   - She says yes ("haan", "ji", "ok", "हाँ", "ஆம்" and equivalents in all 11 languages).
