@@ -6,8 +6,8 @@ InsightTopic = Literal[
 ]
 
 
-def _stat(value: str, label: str, share: int, source: str) -> dict[str, object]:
-    return {"value": value, "label": label, "share": share, "source": source}
+def _stat(value: str, label: str, share: int, source: str, url: str) -> dict[str, object]:
+    return {"value": value, "label": label, "share": share, "source": source, "url": url}
 
 
 def _step(label: str, say: str) -> dict[str, str]:
@@ -19,9 +19,17 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "Anaemia",
         "line": "Low haemoglobin leaves her tired, breathless and dizzy. It is common, and very treatable.",
         "stats": [
-            _stat("57%", "of women aged 15 to 49 in India are anaemic", 57, "NFHS-5, 2019-21"),
-            _stat("59%", "of girls aged 15 to 19", 59, "NFHS-5, 2019-21"),
-            _stat("52%", "of pregnant women", 52, "NFHS-5, 2019-21"),
+            _stat(
+                "57%",
+                "of women aged 15 to 49 in India are anaemic",
+                57,
+                "NFHS-5, 2019-21",
+                "https://rchiips.org/nfhs/NFHS-5_FCTS/India.pdf",
+            ),
+            _stat(
+                "59%", "of girls aged 15 to 19", 59, "NFHS-5, 2019-21", "https://rchiips.org/nfhs/NFHS-5_FCTS/India.pdf"
+            ),
+            _stat("52%", "of pregnant women", 52, "NFHS-5, 2019-21", "https://rchiips.org/nfhs/NFHS-5_FCTS/India.pdf"),
         ],
         "asks": [
             "Why am I always tired even after sleeping?",
@@ -40,8 +48,20 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "PCOS",
         "line": "A hormone condition behind irregular periods, acne, hair growth and weight gain. Manageable.",
         "stats": [
-            _stat("1 in 5", "Indian women may have PCOS, by common estimates", 20, "PCOS Society of India"),
-            _stat("70%", "of women with PCOS worldwide are undiagnosed", 70, "WHO"),
+            _stat(
+                "1 in 10",
+                "Indian women have PCOS (11%)",
+                11,
+                "Meta-analysis, Cureus 2022",
+                "https://pmc.ncbi.nlm.nih.gov/articles/PMC9826643/",
+            ),
+            _stat(
+                "70%",
+                "of women with PCOS worldwide are undiagnosed",
+                70,
+                "WHO",
+                "https://www.who.int/news-room/fact-sheets/detail/polycystic-ovary-syndrome",
+            ),
         ],
         "asks": [
             "My periods come every 40 to 60 days. Is that PCOS?",
@@ -59,7 +79,15 @@ TOPICS: dict[str, dict[str, object]] = {
     "infertility": {
         "title": "Trying to conceive",
         "line": "Not getting pregnant after a year of trying is common, and help exists for both partners.",
-        "stats": [_stat("1 in 6", "people face infertility in their lifetime", 17, "WHO, 2023")],
+        "stats": [
+            _stat(
+                "1 in 6",
+                "people face infertility in their lifetime",
+                17,
+                "WHO, 2023",
+                "https://www.who.int/news/item/04-04-2023-1-in-6-people-globally-affected-by-infertility",
+            )
+        ],
         "asks": [
             "When are my fertile days?",
             "How long should we try before seeing a doctor?",
@@ -76,7 +104,15 @@ TOPICS: dict[str, dict[str, object]] = {
     "uti": {
         "title": "Urine infections",
         "line": "Burning or frequent urination is usually a treatable infection. Untreated, it can reach the kidneys.",
-        "stats": [_stat("1 in 2", "women get a urine infection at least once", 50, "Global studies")],
+        "stats": [
+            _stat(
+                "1 in 2",
+                "women get a urine infection at least once",
+                50,
+                "Ther Adv Urol, 2019",
+                "https://pubmed.ncbi.nlm.nih.gov/31105774/",
+            )
+        ],
         "asks": [
             "It burns when I pass urine. What should I do?",
             "Why does it keep coming back?",
@@ -94,8 +130,20 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "Breast health",
         "line": "Breast cancer is the most common cancer in Indian women. Found early, it is very often curable.",
         "stats": [
-            _stat("#1", "cancer among women in India", 100, "ICMR-NCRP"),
-            _stat("<1%", "of women aged 30 to 49 have had a breast exam", 1, "NFHS-5, 2019-21"),
+            _stat(
+                "#1",
+                "cancer among women in India",
+                100,
+                "ICMR-NCRP, 2020",
+                "https://ncdirindia.org/All_Reports/Report_2020/default.aspx",
+            ),
+            _stat(
+                "0.9%",
+                "of women aged 30 to 49 have had a breast exam",
+                1,
+                "NFHS-5, 2019-21",
+                "https://pmc.ncbi.nlm.nih.gov/articles/PMC11610822/",
+            ),
         ],
         "asks": [
             "I found a lump. Is it cancer?",
@@ -114,8 +162,20 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "Cervical cancer",
         "line": "Almost fully preventable with the HPV vaccine and a simple screening test every five years.",
         "stats": [
-            _stat("#2", "cancer among women in India", 100, "ICMR-NCRP"),
-            _stat("2%", "of women aged 30 to 49 were ever screened", 2, "NFHS-5, 2019-21"),
+            _stat(
+                "#2",
+                "cancer among women in India",
+                100,
+                "ICMR-NCRP, 2020",
+                "https://ncdirindia.org/All_Reports/Report_2020/default.aspx",
+            ),
+            _stat(
+                "1.9%",
+                "of women aged 30 to 49 were ever screened",
+                2,
+                "NFHS-5, 2019-21",
+                "https://pmc.ncbi.nlm.nih.gov/articles/PMC11610822/",
+            ),
         ],
         "asks": [
             "What is a Pap or VIA test? Does it hurt?",
@@ -134,8 +194,20 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "Menopause",
         "line": "When periods stop for a year. Hot flashes, poor sleep and mood changes are common, and treatable.",
         "stats": [
-            _stat("46", "average age of menopause in India, years earlier than the West", 46, "Indian studies"),
-            _stat("Up to 80%", "of women get hot flashes or night sweats", 80, "Global studies"),
+            _stat(
+                "46",
+                "average age of menopause in India, about 5 years earlier than the West",
+                46,
+                "Indian Menopause Society",
+                "https://doaj.org/article/2505290e8dbd4246b7c86240a31ad0d8",
+            ),
+            _stat(
+                "7 years",
+                "is how long hot flashes and night sweats usually last",
+                58,
+                "SWAN study, JAMA 2015",
+                "https://pubmed.ncbi.nlm.nih.gov/25686030/",
+            ),
         ],
         "asks": [
             "Are these hot flashes menopause?",
@@ -164,6 +236,7 @@ TOPICS: dict[str, dict[str, object]] = {
                 "women over 50 will break a bone from osteoporosis",
                 33,
                 "IOF",
+                "https://www.osteoporosis.foundation/facts-statistics",
             )
         ],
         "asks": [
@@ -188,8 +261,20 @@ TOPICS: dict[str, dict[str, object]] = {
         "title": "Mental health",
         "line": "Low mood, worry and poor sleep are health problems too. Talking helps, and so does care.",
         "stats": [
-            _stat("1 in 5", "new mothers in India have postpartum depression", 22, "Meta-analysis, 2017"),
-            _stat("85%", "of people with common mental disorders get no treatment", 85, "NMHS 2015-16"),
+            _stat(
+                "22%",
+                "of new mothers in India have postpartum depression",
+                22,
+                "Bulletin of WHO, 2017",
+                "https://pmc.ncbi.nlm.nih.gov/articles/PMC5689195/",
+            ),
+            _stat(
+                "85%",
+                "of people with common mental disorders get no treatment",
+                85,
+                "NMHS 2015-16",
+                "https://indianmhs.nimhans.ac.in/phase1/Docs/Summary.pdf",
+            ),
         ],
         "asks": [
             "Why do I feel low all the time?",
@@ -207,7 +292,15 @@ TOPICS: dict[str, dict[str, object]] = {
     "hygiene": {
         "title": "Periods and hygiene",
         "line": "Clean pads or cups, changed often, prevent infections. Free and low-cost options exist.",
-        "stats": [_stat("78%", "of women aged 15 to 24 use a hygienic period method", 78, "NFHS-5, 2019-21")],
+        "stats": [
+            _stat(
+                "77%",
+                "of women aged 15 to 24 use a hygienic period method",
+                77,
+                "NFHS-5, 2019-21",
+                "https://rchiips.org/nfhs/NFHS-5_FCTS/India.pdf",
+            )
+        ],
         "asks": [
             "How often should I change a pad?",
             "Are menstrual cups safe?",

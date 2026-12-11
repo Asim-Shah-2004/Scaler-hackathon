@@ -20,7 +20,7 @@ export function InsightPanel({ insight, onStep, onClose }: { insight: Insight; o
             <strong>{stat.value}</strong>
             <span>{stat.label}</span>
             <i className="insight-bar"><b style={{ width: `${Math.min(100, stat.share)}%` }} /></i>
-            <small>{stat.source}</small>
+            <a className="insight-src" href={stat.url} target="_blank" rel="noreferrer">{stat.source} ↗</a>
           </div>
         ))}
       </div>
