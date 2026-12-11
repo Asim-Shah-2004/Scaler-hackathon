@@ -303,6 +303,30 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
           controller.signal,
         )) {
           if (controller.signal.aborted) break
+          if (event.type === 'prepare_doctor_note_send') {
+            window.clearTimeout(deadline)
+            let message = t.whatsappSendFailed
+            const signal = controller.signal
+            try {
+              const [{ note }, marks, { buildDoctorNotePdf }] = await Promise.all([
+                api.doctorNote(),
+                api.bodyMarks().catch(() => []),
+                import('./doctorNotePdf'),
+              ])
+              if (note && !signal.aborted) {
+                const pdf = await buildDoctorNotePdf(note, marks, t, context.current.language)
+                await api.saveDoctorNotePdf(note.created_at, pdf.output('blob'), signal)
+                await api.sendToWhatsapp('doctor_note', signal)
+                message = t.whatsappSubmitted
+              }
+            } catch {
+              message = t.whatsappSendFailed
+            }
+            if (signal.aborted) break
+            spoke = true
+            handle({ type: 'text', index: 0, text: message }, assistantId, started)
+            continue
+          }
           if (event.type === 'text') window.clearTimeout(deadline)
           if (event.type === 'transcript') {
             if (input.text) continue

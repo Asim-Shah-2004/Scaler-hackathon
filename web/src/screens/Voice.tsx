@@ -91,6 +91,12 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
     if (uploadKind || documentDraft) inlineTool.current?.scrollIntoView({ block: 'nearest' })
   }, [uploadKind, hasDocument])
 
+  const cardList = useRef<HTMLDivElement>(null)
+  const lastCard = cards.at(-1)?.id
+  useEffect(() => {
+    if (lastCard) cardList.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [lastCard])
+
   const end = () => {
     endSession()
     close()
@@ -143,7 +149,7 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
           ) : null,
         )}
         {cards.length > 0 && (
-          <div className="voice-cards">
+          <div className="voice-cards" ref={cardList}>
             {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact /> : null))}
           </div>
         )}
