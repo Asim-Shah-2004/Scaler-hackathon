@@ -82,16 +82,17 @@ export async function drawPlan(plan: CarePlan, t: Strings, name: string) {
   ctx.font = `600 24px ${FONT}`
   ctx.fillText(t.planPdfDone.toUpperCase(), 70, y)
   y += 30
-  const rows = plan.steps.filter((s) => s.kind !== 'message')
+  const rows = plan.steps
   for (const [i, step] of rows.entries()) {
     const [bg, ink] = TONE[step.kind]
     ctx.font = `400 25px ${FONT}`
-    const lines = wrap(ctx, step.outcome, 760).slice(0, 2)
-    const h = 96 + lines.length * 34
+    const detail = step.kind === 'message' && step.draft ? `“${step.draft}”` : step.outcome
+    const lines = wrap(ctx, detail, 760).slice(0, 2)
+    const h = 84 + lines.length * 32
     round(ctx, 70, y, W - 140, h, 26, '#ffffff')
     if (i < rows.length - 1) {
       ctx.fillStyle = '#d7dfd0'
-      ctx.fillRect(132, y + h, 4, 22)
+      ctx.fillRect(132, y + h, 4, 16)
     }
     round(ctx, 98, y + 28, 72, 72, 36, bg)
     ctx.fillStyle = ink
@@ -104,30 +105,14 @@ export async function drawPlan(plan: CarePlan, t: Strings, name: string) {
     ctx.fillText(step.title, 200, y + 58)
     ctx.fillStyle = '#5d6a58'
     ctx.font = `400 25px ${FONT}`
-    lines.forEach((line, j) => ctx.fillText(line, 200, y + 98 + j * 34))
+    lines.forEach((line, j) => ctx.fillText(line, 200, y + 96 + j * 32))
     const label = step.status === 'sending' ? t.planStatusDone : statusLabel(step, t)
     ctx.font = `600 22px ${FONT}`
     const lw = ctx.measureText(label).width + 36
     round(ctx, W - 100 - lw, y + 30, lw, 42, 21, bg)
     ctx.fillStyle = ink
     ctx.fillText(label, W - 82 - lw, y + 59)
-    y += h + 22
-  }
-
-  const message = plan.steps.find((s) => s.kind === 'message')
-  if (message?.draft && y < H - 560) {
-    y += 10
-    ctx.fillStyle = '#52734D'
-    ctx.font = `600 24px ${FONT}`
-    ctx.fillText(t.planPdfMessage.toUpperCase(), 70, y)
-    ctx.font = `italic 400 27px ${FONT}`
-    const lines = wrap(ctx, `“${message.draft}”`, W - 260).slice(0, 3)
-    const h = 60 + lines.length * 40
-    round(ctx, 70, y + 24, W - 140, h, 28, '#e3eef6')
-    ctx.fillStyle = '#2f5875'
-    ctx.fillRect(70, y + 24, 8, h)
-    ctx.fillStyle = '#1f2a1d'
-    lines.forEach((line, j) => ctx.fillText(line, 110, y + 78 + j * 40))
+    y += h + 16
   }
 
   drawWeek(ctx, plan, t)

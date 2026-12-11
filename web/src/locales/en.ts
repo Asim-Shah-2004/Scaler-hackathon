@@ -878,7 +878,6 @@ export const en = {
   planPdfTitle: 'Care plan',
   planPdfAsked: 'What you asked',
   planPdfDone: 'What Sakhi did',
-  planPdfMessage: 'Message for your doctor',
   planPdfWeek: 'Your week',
   planPdfVisit: 'Visit',
   planPdfFooter: 'Made by Sakhi · CARE RELAY. Not a diagnosis. Your care team follows up.',
