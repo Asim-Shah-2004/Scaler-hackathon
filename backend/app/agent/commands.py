@@ -779,7 +779,8 @@ def document_upload_action(text: str) -> act.OpenDocumentReview | None:
 
 OPEN_PAGE = re.compile(r"\b(?:open|go to|take me|switch to|full|page|screen)\b|खोलो|पेज", re.I)
 OPEN_IT = re.compile(
-    r"^(?:ok(?:ay)?,? )?(?:please )?(?:open|go to|show me) (?:it|that|this|the (?:full )?page|that page|the full list)"
+    r"^(?:ok(?:ay)?,? )?(?:please )?(?:open|go to|show me)"
+    r"(?: (?:it|that|this|the (?:full )?page|that page|the full list))?"
     r"(?: page)?(?: please)?[.!]?$|^(?:वो|यह) (?:पेज )?खोलो$",
     re.I,
 )
@@ -788,6 +789,29 @@ TODAY = re.compile(
     r"what do i have today|my schedule today)\b|आज क्या है",
     re.I,
 )
+
+
+GLANCE = re.compile(
+    r"^(?:please )?(?:show(?: me)?|what are|what's|whats|how(?:'s| is)) (?:all )?my "
+    r"(reminders?|visits?|appointments?|cycle|periods?|care team|schemes?|benefits?)(?: please| now)?[.?!]?$",
+    re.I,
+)
+GLANCE_KIND = {
+    "reminder": "reminders",
+    "visit": "visits",
+    "appointment": "visits",
+    "period": "cycle",
+    "scheme": "benefits",
+}
+
+
+def glance_request(text: str) -> act.ShowGlance | None:
+    found = GLANCE.search(text.strip())
+    if not found:
+        return None
+    word = found[1].lower().rstrip("s") if found[1].lower() not in {"cycle", "care team"} else found[1].lower()
+    kind = GLANCE_KIND.get(word, {"care team": "care", "benefit": "benefits"}.get(word, word))
+    return act.ShowGlance(type="show_glance", kind=kind)  # type: ignore[arg-type]
 
 
 def open_glance(text: str, glance: str | None, screens: dict[str, str]) -> act.Navigate | None:

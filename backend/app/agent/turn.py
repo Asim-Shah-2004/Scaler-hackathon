@@ -667,6 +667,8 @@ class Turn:
             else None
         )
         opened = commands.open_glance(text, self.data.glance, glance.SCREENS)
+        if not opened and self.screen == "voice" and self.user.get("gender") != "male":
+            opened = commands.glance_request(text)
         quick = [opened] if opened else [edit] if edit else commands.detect(text)
         for action in [] if self.compound or self.read_only or authoring else quick:
             if self.setup_wait and not isinstance(action, (act.SetLanguage, act.SetDiscreet, act.EndConversation)):
@@ -1348,6 +1350,12 @@ class Turn:
         return isinstance(action, act.UpdateProfile) and bool(action.pregnant or action.due_date or action.period_alias)
 
     async def _ui(self, action: act.Action) -> AsyncIterator[Event]:
+        if (
+            isinstance(action, (act.Navigate, act.OpenCycleView))
+            and any(done["type"] == "show_glance" for done in self.ui_done)
+            and not commands.OPEN_PAGE.search(self.heard)
+        ):
+            return
         if (
             isinstance(action, act.Navigate)
             and self.screen == "voice"
