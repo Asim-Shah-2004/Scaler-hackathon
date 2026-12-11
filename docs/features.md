@@ -193,6 +193,17 @@ On the voice screen, "show my reminders", "show my visits", "show my cycle", "sh
 
 Each panel has next-step buttons. "Open it" (or the Open full page button) goes to the full page. "Open my reminders" goes straight to the page.
 
+### Self-care path (home first, doctor when needed)
+
+For pain, cramps, PCOS, thyroid, sleep, stress, tiredness, bloating, back pain, bones, irregular periods or menopause, when she asks what she can do or asks for yoga, Sakhi opens a care path in the voice screen before suggesting a doctor:
+
+1. Remedies: what she can do at home today.
+2. Food: what to eat more of and what to cut down.
+3. Yoga: a routine of 10 to 60 minutes (30 by default) from 18 poses, starting with breathing and ending in shavasana. Each pose has a drawing, the Sanskrit name, hold time, numbered steps and a caution. Poses unsafe on her period, in pregnancy, with high blood pressure, knee or back injury are left out and listed.
+4. Doctor: the signs that mean she should see a doctor, and the specialty.
+
+Buttons set a daily yoga reminder, make a meal plan, or find the best doctor.
+
 ### Best clinic match
 
 She describes her worry and asks Sakhi to find the best doctor ("I keep bleeding between my periods, find me the best gynaecologist near me, a woman doctor, book it and send it to my WhatsApp").
