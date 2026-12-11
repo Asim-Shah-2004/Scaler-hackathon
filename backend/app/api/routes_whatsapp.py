@@ -20,7 +20,7 @@ from app.core import http
 from app.core.clock import iso_now
 from app.core.ratelimit import TokenBucket
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
-from app.services import benefits, home, users, vision, whatsapp_out
+from app.services import benefits, clinic_documents, home, users, vision, whatsapp_documents, whatsapp_out
 from app.services.container import Container
 from app.store import Doc
 from app.voice.languages import resolve
@@ -358,11 +358,16 @@ async def inbound(request: Request, c: ContainerDep) -> Response:
     phone = sender.removeprefix("whatsapp:")
     if not PHONE.fullmatch(phone):
         return _twiml()
+    command = form.get("Body", "").strip()
+    if command.upper() == "CLINIC READY" and await clinic_documents.ready(
+        c.store, c.settings, phone, form.get("AccountSid", "")
+    ):
+        await clinic_documents.send_waiting(c.store, c.settings, phone)
+        return _twiml("This clinic number is ready to receive approved Sakhi documents for the next 24 hours.")
     user = await c.store.get("users", users.user_id_for(phone))
     if not user:
         return _twiml(f"Sign in with this number to connect WhatsApp: {_app_link(c.settings, 'profile')}")
     link = await c.store.get(COLLECTION, user["id"])
-    command = form.get("Body", "").strip()
     match = LINK.fullmatch(command)
     if match:
         if not link or link["status"] != "pending" or link["expires_at"] <= time.time():
@@ -408,4 +413,47 @@ async def delivery_status(request: Request, c: ContainerDep) -> Response:
         raise HTTPException(503, "WhatsApp is not configured")
     callback = c.settings.whatsapp_webhook_url.rsplit("/", 1)[0] + "/status"
     await _signed_form(request, c.settings, callback)
+    return Response(status_code=204)
+
+
+FILE_TOKEN = re.compile(r"[a-zA-Z0-9_-]{32}")
+PRIVATE_FILE = {"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"}
+
+
+@router.api_route("/file/{token}/{filename}", methods=["GET", "HEAD"])
+async def fetch_file(token: str, filename: str, request: Request, c: ContainerDep) -> Response:
+    file = await c.store.get(whatsapp_out.FILES, token) if FILE_TOKEN.fullmatch(token) else None
+    if not file or file["filename"] != filename or file["expires_at"] <= time.time():
+        return Response(status_code=404, headers=PRIVATE_FILE)
+    data = await whatsapp_documents.read_file(c.store, file)
+    if data is None:
+        return Response(status_code=404, headers=PRIVATE_FILE)
+    return Response(
+        data if request.method == "GET" else b"",
+        media_type=file["mime"],
+        headers={
+            **PRIVATE_FILE,
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(data)),
+        },
+    )
+
+
+@router.post("/file-status/{token}")
+async def file_status(token: str, request: Request, c: ContainerDep) -> Response:
+    if not _configured(c.settings):
+        raise HTTPException(503, "WhatsApp is not configured")
+    callback = c.settings.whatsapp_webhook_url.rsplit("/", 1)[0] + f"/file-status/{token}"
+    form = await _signed_form(request, c.settings, callback)
+    status, sid = form.get("MessageStatus", ""), form.get("MessageSid", "")
+    rank = whatsapp_out.DELIVERY
+    if FILE_TOKEN.fullmatch(token) and status in rank and whatsapp_out.MESSAGE_ID.fullmatch(sid):
+        for _ in range(3):
+            file = await c.store.get(whatsapp_out.FILES, token)
+            if not file or file.get("message_sid", sid) != sid or rank.get(file["status"], -1) >= rank[status]:
+                break
+            if await c.store.replace_if_current(
+                whatsapp_out.FILES, file, {**file, "message_sid": sid, "status": status}
+            ):
+                break
     return Response(status_code=204)
