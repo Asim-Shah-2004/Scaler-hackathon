@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_validator
 
 from app.domain.cycle_diary import CycleDay
+from app.domain.insights import InsightTopic
 
 Specialty = Literal["gynaecology", "obstetrics", "endocrinology", "fertility", "mental_health", "nutrition", "general"]
 Barrier = Literal["transport", "distance", "childcare", "cost", "family", "work", "language", "stigma", "other"]
@@ -353,6 +354,32 @@ class StartTour(_Action):
     type: Literal["start_tour"]
 
 
+class ShowInsight(_Action):
+    type: Literal["show_insight"]
+    topic: InsightTopic
+
+
+class PlanReminder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: str = Field(max_length=120)
+    times: list[str] = Field(default_factory=lambda: ["09:00"], max_length=6)
+    kind: Literal["medicine", "appointment", "test", "water", "other"] = "other"
+
+
+class RunPlan(_Action):
+    type: Literal["run_plan"]
+    goal: str = Field(max_length=200)
+    concern: str | None = Field(None, max_length=400)
+    visit_specialty: Specialty | None = None
+    visit_reason: str | None = Field(None, max_length=300)
+    visit_date: str | None = None
+    visit_time: str | None = None
+    reminders: list[PlanReminder] = Field(default_factory=list, max_length=4)
+    meal_goal: Literal["balanced", "cycle", "pregnancy", "protein", "iron", "calcium"] | None = None
+    doctor_message: str | None = Field(None, max_length=700)
+    send_whatsapp: bool = True
+
+
 class EndConversation(_Action):
     type: Literal["end_conversation"]
 
@@ -362,6 +389,7 @@ class NewChat(_Action):
 
 
 UI_TYPES = (
+    ShowInsight,
     NewChat,
     Navigate,
     OpenPeriodLog,
@@ -418,6 +446,8 @@ Action = Annotated[
     | OpenProviderDetails
     | DraftProviderMessage
     | MinimiseApp
+    | ShowInsight
+    | RunPlan
     | OpenWhatsApp,
     Field(discriminator="type"),
 ]

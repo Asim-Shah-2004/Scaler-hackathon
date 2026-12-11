@@ -15,6 +15,7 @@ from app.services import (
     clinic_call,
     clinic_documents,
     doctor_note,
+    plans,
     whatsapp_documents,
     whatsapp_out,
 )
@@ -123,6 +124,18 @@ async def save_note_pdf(
         raise HTTPException(415, "Expected the doctor note PDF.")
     await whatsapp_documents.save_note_pdf(c.store, note, user, data)
     return {"ready": True}
+
+
+@router.put("/plans/{plan_id}/pdf")
+async def save_plan_pdf(plan_id: str, user: UserDep, c: ContainerDep, pdf: Annotated[UploadFile, File()]) -> dict:
+    data = await pdf.read(plans.PDF_MAX + 1)
+    try:
+        plan = await plans.attach_pdf(c.store, c.settings, user, plan_id, data)
+    except LookupError as exc:
+        raise HTTPException(404, "Plan not found") from exc
+    except ValueError as exc:
+        raise HTTPException(415, "Expected the plan PDF.") from exc
+    return {"plan": plan}
 
 
 class NoteApproval(BaseModel):

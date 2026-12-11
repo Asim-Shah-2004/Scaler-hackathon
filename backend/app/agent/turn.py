@@ -17,7 +17,7 @@ from app.agent import actions as act
 from app.agent import commands, fastpath, prompt
 from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
-from app.domain import safety
+from app.domain import insights, safety
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
 from app.services import (
     benefits,
@@ -28,6 +28,7 @@ from app.services import (
     effects,
     home,
     memory,
+    plans,
     reminders,
     ui,
     users,
@@ -1386,6 +1387,8 @@ class Turn:
             payload = action.model_dump()
         else:
             payload, self.user = await ui.apply(self.c.store, self.user, action)
+        if payload is not None and isinstance(action, act.ShowInsight):
+            payload = {"type": "show_insight", **insights.card(action.topic)}
         if payload is None:
             return
         self.ui_done.append(payload)
@@ -1452,6 +1455,15 @@ class Turn:
                     yield event
                 continue
             if self.data.external_chat:
+                continue
+            if isinstance(action, act.RunPlan):
+                if any(done["type"] == "show_plan" for done in self.ui_done):
+                    continue
+                plan, saved = await plans.run(self.c.store, self.user, action)
+                self.saved_now = bool(saved)
+                payload = {"type": "show_plan", "plan": plan}
+                self.ui_done.append(payload)
+                yield {"type": "ui", "action": payload}
                 continue
             if isinstance(action, act.UndoLast):
                 async for event in self._undo():
