@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from app.agent import actions as act
 from app.agent import fastpath
 from app.core.clock import today
+from app.domain import insights
 from app.voice.languages import LANGUAGES
 
 VERBS = (
@@ -805,6 +806,8 @@ def detect(text: str) -> list[act.Action]:
         found.append(act.OpenCareSummary(type="open_care_summary"))
     elif providers := _providers(text):
         found.append(providers)
+    elif topic := insights.detect(text):
+        found.append(act.ShowInsight(type="show_insight", topic=topic))
     elif lesson := lesson_action(text):
         found.append(lesson)
     elif not language:
