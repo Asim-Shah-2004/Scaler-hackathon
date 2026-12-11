@@ -216,6 +216,7 @@ class Turn:
         self.emergency_answered = False
         self.saved_now = False
         self.ui_done: list[dict[str, object]] = []
+        self.document_retried = False
         self.screen = data.screen
         self.underlying_screen = data.underlying_screen
 
@@ -1009,6 +1010,11 @@ class Turn:
                     document = act.DocumentDraft.model_validate_json(clean)
         except (ProviderNotConfigured, ProviderUnavailable, TimeoutError, ValidationError) as error:
             logger.warning("Document draft generation failed: %s %s", type(error).__name__, str(error)[:300])
+            if not self.document_retried:
+                self.document_retried = True
+                async for event in self._document_turn(text):
+                    yield event
+                return
             yield {
                 "type": "error",
                 "code": "llm_unavailable",

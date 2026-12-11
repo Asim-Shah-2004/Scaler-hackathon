@@ -225,7 +225,10 @@ class DocumentDraft(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def unwrap(cls, data: object) -> object:
-        return data[0] if isinstance(data, list) and len(data) == 1 else data
+        data = data[0] if isinstance(data, list) and len(data) == 1 else data
+        if isinstance(data, dict) and isinstance(data.get("sections"), list):
+            data = {**data, "sections": [item for item in data["sections"] if isinstance(item, dict)]}
+        return data
 
 
 class DraftDocument(_Action):
