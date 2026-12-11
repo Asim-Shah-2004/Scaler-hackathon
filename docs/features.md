@@ -193,6 +193,23 @@ On the voice screen, "show my reminders", "show my visits", "show my cycle", "sh
 
 Each panel has next-step buttons. "Open it" (or the Open full page button) goes to the full page. "Open my reminders" goes straight to the page.
 
+### Best clinic match
+
+She describes her worry and asks Sakhi to find the best doctor ("I keep bleeding between my periods, find me the best gynaecologist near me, a woman doctor, book it and send it to my WhatsApp").
+
+1. Sakhi searches nearby clinics for the specialty and reads details (phone, hours, wheelchair access) for the top three.
+2. Clinics are scored on rating, number of reviews, distance and what she asked for (woman doctor, near, wheelchair, low cost).
+3. The best match opens as a card with a map, the reasons it was chosen and two alternatives.
+4. Sakhi requests a visit (the clinic call starts when calling is set up) and sends the name, address, phone and map link to her WhatsApp.
+
+### Graphics Sakhi designs
+
+For a worried question (heavy bleeding, discharge, tiredness, a late period, foods, tests), a second model call decides whether a graphic helps and designs it: a comparison, checklist, steps, bars or key facts, with up to three next steps she can tap. Greetings and commands get none.
+
+### Check-ups for her age
+
+Sakhi asks her age during setup. "What tests should I get at my age?" shows the check-ups that apply (haemoglobin, blood pressure, cervical screening and breast exam from 30, blood sugar, thyroid from 35, bone health from 45), each with a Book button. Advice is fitted to her age.
+
 ### One request, many actions (care plan)
 
 A single request such as "book a gynaecologist, remind me to take iron at nine, adjust my meals for iron, draft a message to my doctor and send the plan to my WhatsApp" becomes one `run_plan` action:
