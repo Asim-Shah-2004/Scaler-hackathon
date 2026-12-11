@@ -15,6 +15,11 @@
   "clinicNotice": "మీ అపాయింట్‌మెంట్ గురించి కొత్త సమాచారం ఉంది",
   "clinicVoiceConfirmed": "మీ క్లినిక్ అపాయింట్‌మెంట్‌ను భారత కాలమానం ప్రకారం {time}కు బుక్ చేశాను.",
   "clinicPlayUpdate": "నిర్ధారణ వినండి",
+  "profileSettingsTitle": "సెట్టింగ్‌లు",
+  "clinicDoctorTitle": "డిఫాల్ట్ డాక్టర్",
+  "clinicDoctorHint": "కొత్త అపాయింట్‌మెంట్ల కోసం సఖి ఈ డాక్టర్‌కు కాల్ చేస్తుంది.",
+  "clinicDoctorRecommended": "యాప్ డిఫాల్ట్",
+  "clinicDoctorUnavailable": "ఈ ప్రొఫైల్‌లో క్లినిక్‌కు కాల్ చేసే సదుపాయం లేదు.",
   "arrivalMap": "ఉపగ్రహ మ్యాప్",
   "arrivalClinics": "సమీప క్లినిక్స్",
   "arrivalGetStarted": "ప్రారంభించండి",
@@ -1108,5 +1113,13 @@
   "pregAsk": "సఖిని అడగండి",
   "pregDanger": "ఇది ఉంటే ఆసుపత్రికి వెళ్లండి",
   "pregNoDate": "మీ గర్భధారణ తేదీని సఖికి చెప్పండి, మీ వారం చూడండి.",
-  "pregAskSeed": "నేను {n} వారం గర్భధారణలో ఉన్నాను. ఈ వారం నేను ఏమి తెలుసుకోవాలి, ఏమి చేయాలి?"
+  "pregAskSeed": "నేను {n} వారం గర్భధారణలో ఉన్నాను. ఈ వారం నేను ఏమి తెలుసుకోవాలి, ఏమి చేయాలి?",
+  "whatsappSubmitted": "WhatsApp కి పంపించాం. మీ చాట్‌లో డెలివరీ చూసండి.",
+  "clinicNoteShare": "డాక్టర్‌కి పంచుకోండి",
+  "clinicNoteConsent": "తదుపరి గంటలో ఒక బుకింగ్ కాల్ కోసం PDF ని ఆమోదించండి, {digits} తో ముగిసే డాక్టర్‌కి.",
+  "clinicNotePdf": "PDF ని సమీక్షించండి",
+  "clinicNoteAfterBooking": "బుకింగ్ తర్వాత పంచుకోండి",
+  "clinicNoteOnRequest": "అవసరమైతే మాత్రమే పంచుకోండి",
+  "clinicNoteApproved": "పంచుకోవడం {time} వరకు ఆమోదించబడింది.",
+  "clinicNoteRevoke": "ఆమోదాన్ని రద్దు చేయండి"
 }

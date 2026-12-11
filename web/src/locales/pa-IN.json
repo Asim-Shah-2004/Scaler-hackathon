@@ -15,6 +15,11 @@
   "clinicNotice": "ਤੁਹਾਡੀ ਮੁਲਾਕਾਤ ਬਾਰੇ ਨਵੀਂ ਜਾਣਕਾਰੀ ਹੈ",
   "clinicVoiceConfirmed": "ਮੈਂ ਤੁਹਾਡੀ ਕਲੀਨਿਕ ਮੁਲਾਕਾਤ ਭਾਰਤੀ ਸਮੇਂ ਅਨੁਸਾਰ {time} ਲਈ ਬੁੱਕ ਕਰ ਦਿੱਤੀ ਹੈ।",
   "clinicPlayUpdate": "ਪੁਸ਼ਟੀ ਸੁਣੋ",
+  "profileSettingsTitle": "ਸੈਟਿੰਗਾਂ",
+  "clinicDoctorTitle": "ਡਿਫੌਲਟ ਡਾਕਟਰ",
+  "clinicDoctorHint": "ਨਵੀਂ ਮੁਲਾਕਾਤ ਲਈ ਸਾਖੀ ਇਸ ਡਾਕਟਰ ਨੂੰ ਫ਼ੋਨ ਕਰੇਗੀ।",
+  "clinicDoctorRecommended": "ਐਪ ਦਾ ਡਿਫੌਲਟ",
+  "clinicDoctorUnavailable": "ਇਸ ਪ੍ਰੋਫਾਈਲ ਲਈ ਕਲੀਨਿਕ ਕਾਲ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
   "arrivalMap": "ਸੈਟੈਲਾਈਟ ਨਕਸ਼ਾ",
   "arrivalClinics": "ਨੇੜਲੇ ਕਲੀਨਿਕ",
   "arrivalGetStarted": "ਸ਼ੁਰੂ ਕਰੋ",
@@ -1108,5 +1113,13 @@
   "pregAsk": "ਸਾਖੀ ਨੂੰ ਪੁੱਛੋ",
   "pregDanger": "ਜੇ ਹੋਵੇ ਤਾਂ ਹਸਪਤਾਲ ਜਾਓ",
   "pregNoDate": "ਆਪਣਾ ਡਿਊ ਡੇਟ ਸਾਖੀ ਨੂੰ ਦੱਸੋ ਤਾਂ ਜੋ ਆਪਣਾ ਹਫ਼ਤਾ ਵੇਖ ਸਕੋ।",
-  "pregAskSeed": "ਮੈਂ ਹਫ਼ਤਾ {n} ਦੀ ਗਰਭਵਤੀ ਹਾਂ। ਇਸ ਹਫ਼ਤੇ ਮੈਨੂੰ ਕੀ ਜਾਣਨਾ ਤੇ ਕਰਨਾ ਚਾਹੀਦਾ ਹੈ?"
+  "pregAskSeed": "ਮੈਂ ਹਫ਼ਤਾ {n} ਦੀ ਗਰਭਵਤੀ ਹਾਂ। ਇਸ ਹਫ਼ਤੇ ਮੈਨੂੰ ਕੀ ਜਾਣਨਾ ਤੇ ਕਰਨਾ ਚਾਹੀਦਾ ਹੈ?",
+  "whatsappSubmitted": "WhatsApp 'ਤੇ ਭੇਜਿਆ ਗਿਆ। ਡਿਲਿਵਰੀ ਲਈ ਆਪਣੀ ਚੈਟ ਚੈੱਕ ਕਰੋ।",
+  "clinicNoteShare": "ਆਪਣੇ ਡਾਕਟਰ ਨਾਲ ਸਾਂਝਾ ਕਰੋ",
+  "clinicNoteConsent": "ਇਸ PDF ਨੂੰ ਇੱਕ ਬੁਕਿੰਗ ਕਾਲ ਲਈ ਮਨਜ਼ੂਰ ਕਰੋ, ਡਾਕਟਰ ਦੇ ਨੰਬਰ ਦੇ ਅੰਤ {digits} ਨਾਲ।",
+  "clinicNotePdf": "PDF ਵੇਖੋ",
+  "clinicNoteAfterBooking": "ਬੁਕਿੰਗ ਤੋਂ ਬਾਅਦ ਸਾਂਝਾ ਕਰੋ",
+  "clinicNoteOnRequest": "ਸਿਰਫ਼ ਮੰਗਣ 'ਤੇ ਹੀ ਸਾਂਝਾ ਕਰੋ",
+  "clinicNoteApproved": "ਸਾਂਝਾ ਕਰਨਾ {time} ਤੱਕ ਮਨਜ਼ੂਰ ਹੈ।",
+  "clinicNoteRevoke": "ਮਨਜ਼ੂਰੀ ਰੱਦ ਕਰੋ"
 }

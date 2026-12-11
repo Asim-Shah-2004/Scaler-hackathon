@@ -15,6 +15,11 @@
   "clinicNotice": "ଆପଣଙ୍କ ସାକ୍ଷାତ ବିଷୟରେ ନୂଆ ସୂଚନା ଅଛି",
   "clinicVoiceConfirmed": "ଭାରତୀୟ ସମୟ {time}ରେ ଆପଣଙ୍କ କ୍ଲିନିକ୍ ସାକ୍ଷାତ ମୁଁ ବୁକ୍ କରିଛି।",
   "clinicPlayUpdate": "ନିଶ୍ଚିତକରଣ ଶୁଣନ୍ତୁ",
+  "profileSettingsTitle": "ସେଟିଂସ୍",
+  "clinicDoctorTitle": "ଡିଫଲ୍ଟ ଡାକ୍ତର",
+  "clinicDoctorHint": "ନୂଆ ସାକ୍ଷାତ ବୁକିଂ ପାଇଁ ସଖୀ ଏହି ଡାକ୍ତରଙ୍କୁ ଫୋନ୍ କରିବ।",
+  "clinicDoctorRecommended": "ଆପ୍‌ର ଡିଫଲ୍ଟ",
+  "clinicDoctorUnavailable": "ଏହି ପ୍ରୋଫାଇଲ୍‌ରେ କ୍ଲିନିକ୍ କଲ୍ ଉପଲବ୍ଧ ନାହିଁ।",
   "arrivalMap": "ସାଟେଲାଇଟ୍ ମାପ",
   "arrivalClinics": "ନିକଟର କ୍ଲିନିକ୍",
   "arrivalGetStarted": "ଆରମ୍ଭ କରନ୍ତୁ",
@@ -1108,5 +1113,13 @@
   "pregAsk": "ସାଖିଙ୍କୁ ପଚାର",
   "pregDanger": "ଯଦି ଆବଶ୍ୟକ, ହସ୍ପିଟାଲକୁ ଯାଅ",
   "pregNoDate": "ତୁମର ଜନ୍ମ ତାରିଖ ସାଖିଙ୍କୁ କୁହ, ତାହାରୁ ତୁମର ସପ୍ତାହ ଦେଖିପାରିବ",
-  "pregAskSeed": "ମୁଁ {n} ସପ୍ତାହ ଗର୍ଭାବସ୍ଥାରେ ଅଛି। ଏହି ସପ୍ତାହରେ କ'ଣ ଜାଣିବା ଓ କରିବା ଉଚିତ?"
+  "pregAskSeed": "ମୁଁ {n} ସପ୍ତାହ ଗର୍ଭାବସ୍ଥାରେ ଅଛି। ଏହି ସପ୍ତାହରେ କ'ଣ ଜାଣିବା ଓ କରିବା ଉଚିତ?",
+  "whatsappSubmitted": "WhatsApp ରେ ପଠାଗଲା। ଡିଲିଭରି ପାଇଁ ଆପଣଙ୍କର ଚାଟ୍ ଚେକ୍ କରନ୍ତୁ।",
+  "clinicNoteShare": "ଡାକ୍ତରଙ୍କ ସହିତ ଭାଗ କରନ୍ତୁ",
+  "clinicNoteConsent": "ଏହି PDF କୁ ଗୋଟିଏ ବୁକିଂ କଲ୍ ପାଇଁ ଅନୁମୋଦନ କରନ୍ତୁ, ଡାକ୍ତରଙ୍କ ନମ୍ବର {digits} ରେ ଶେଷ ହେଉଛି।",
+  "clinicNotePdf": "PDF କୁ ପୁନଃଦେଖନ୍ତୁ",
+  "clinicNoteAfterBooking": "ବୁକିଂ ପରେ ଭାଗ କରନ୍ତୁ",
+  "clinicNoteOnRequest": "ମାଗିଲେ ମାତ୍ର ଭାଗ କରନ୍ତୁ",
+  "clinicNoteApproved": "ଭାଗ କରିବା ଅନୁମୋଦିତ {time} ପର୍ଯ୍ୟନ୍ତ।",
+  "clinicNoteRevoke": "ଅନୁମୋଦନ ବାତିଲ୍ କରନ୍ତୁ"
 }

@@ -1,9 +1,10 @@
-import { Landmark, Stethoscope, ChevronRight, Compass, FileHeart, SlidersHorizontal, Languages, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
+import { Landmark, Stethoscope, ChevronRight, Compass, FileHeart, Settings, SlidersHorizontal, Languages, LogOut, ShieldCheck, Trash2, Watch } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LanguageOptions } from '../components/LanguageOptions'
 import { PatientBrief } from '../components/PatientBrief'
 import { ProfilePreferences } from '../components/ProfilePreferences'
 import { CareHistoryEntry } from '../components/CareNotes'
+import { ClinicDoctorSettings } from '../components/ClinicDoctorSettings'
 import type { CareNote, Profile as ProfileData } from '../lib/types'
 import { Orb } from '../components/Orb'
 import { Sheet } from '../components/Sheet'
@@ -45,6 +46,7 @@ export function Profile({ onTour }: { onTour: () => void }) {
   }, [])
 
   const [personalSheet, setPersonalSheet] = useState<'brief' | 'preferences' | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
   const [documents, setDocuments] = useState<CareNote[]>([])
   const [gender, setGender] = useState<ProfileData['gender']>(profile?.gender)
   const genders = { female: t.genderFemale, male: t.genderMale, other: t.genderOther, undisclosed: t.genderUndisclosed } as const
@@ -76,7 +78,10 @@ export function Profile({ onTour }: { onTour: () => void }) {
 
   return (
     <div className="page">
-      <TopBar />
+      <TopBar right={<button type="button" className="icon-btn" aria-label={t.profileSettingsTitle} onClick={() => setShowSettings(true)}>
+        <Settings size={20} />
+      </button>} />
+      {showSettings && <ClinicDoctorSettings onClose={() => setShowSettings(false)} />}
       <PageHead eyebrow={t.profileTitle} title={profile?.name || t.yourProfile} />
       <div className="card meadow row">
         <Orb size={58} still />

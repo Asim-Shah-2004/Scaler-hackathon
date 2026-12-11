@@ -15,6 +15,11 @@
   "clinicNotice": "ನಿಮ್ಮ ಭೇಟಿಯ ಕುರಿತು ಹೊಸ ಮಾಹಿತಿ ಇದೆ",
   "clinicVoiceConfirmed": "ನಿಮ್ಮ ಕ್ಲಿನಿಕ್ ಭೇಟಿಯನ್ನು ಭಾರತೀಯ ಸಮಯ {time}ಕ್ಕೆ ಕಾಯ್ದಿರಿಸಿದ್ದೇನೆ.",
   "clinicPlayUpdate": "ದೃಢೀಕರಣವನ್ನು ಕೇಳಿ",
+  "profileSettingsTitle": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+  "clinicDoctorTitle": "ಡೀಫಾಲ್ಟ್ ವೈದ್ಯರು",
+  "clinicDoctorHint": "ಹೊಸ ಭೇಟಿಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲು ಸಖಿ ಈ ವೈದ್ಯರಿಗೆ ಕರೆ ಮಾಡುತ್ತದೆ.",
+  "clinicDoctorRecommended": "ಆ್ಯಪ್‌ನ ಡೀಫಾಲ್ಟ್",
+  "clinicDoctorUnavailable": "ಈ ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ ಕ್ಲಿನಿಕ್ ಕರೆ ಲಭ್ಯವಿಲ್ಲ.",
   "arrivalMap": "ಉಪಗ್ರಹ ನಕ್ಷೆ",
   "arrivalClinics": "ಹತ್ತಿರದ ಕ್ಲಿನಿಕ್‌ಗಳು",
   "arrivalGetStarted": "ಪ್ರಾರಂಭಿಸಿ",
@@ -1108,5 +1113,13 @@
   "pregAsk": "ಸಖಿಗೆ ಕೇಳಿ",
   "pregDanger": "ಇದರಿಂದ ಆಸ್ಪತ್ರೆಗೆ ಹೋಗಿ",
   "pregNoDate": "ನಿಮ್ಮ ಗರ್ಭಧಾರಣೆಯ ದಿನಾಂಕವನ್ನು ಸಖಿಗೆ ಹೇಳಿ, ನಿಮ್ಮ ವಾರವನ್ನು ನೋಡಲು.",
-  "pregAskSeed": "ನಾನು ಗರ್ಭಧಾರಣೆಯ {n}ನೇ ವಾರದಲ್ಲಿದ್ದೇನೆ. ಈ ವಾರ ಏನು ತಿಳಿದುಕೊಳ್ಳಬೇಕು ಮತ್ತು ಏನು ಮಾಡಬೇಕು?"
+  "pregAskSeed": "ನಾನು ಗರ್ಭಧಾರಣೆಯ {n}ನೇ ವಾರದಲ್ಲಿದ್ದೇನೆ. ಈ ವಾರ ಏನು ತಿಳಿದುಕೊಳ್ಳಬೇಕು ಮತ್ತು ಏನು ಮಾಡಬೇಕು?",
+  "whatsappSubmitted": "WhatsApp ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಚಾಟ್‌ನಲ್ಲಿ ವಿತರಣೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+  "clinicNoteShare": "ಡಾಕ್ಟರಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ",
+  "clinicNoteConsent": "ಮುಂದಿನ ಒಂದು ಗಂಟೆಯೊಳಗೆ {digits} ಅಂತ್ಯವಾಗುವ ಡಾಕ್ಟರಿನ ಬುಕ್ಕಿಂಗ್ ಕಾಲ್‌ಗಾಗಿ ಈ PDF ಅನ್ನು ಅನುಮೋದಿಸಿ.",
+  "clinicNotePdf": "PDF ಅನ್ನು ಪರಿಶೀಲಿಸಿ",
+  "clinicNoteAfterBooking": "ಬುಕ್ಕಿಂಗ್‌ ನಂತರ ಹಂಚಿಕೊಳ್ಳಿ",
+  "clinicNoteOnRequest": "ಕೋರಿದಾಗ ಮಾತ್ರ ಹಂಚಿಕೊಳ್ಳಿ",
+  "clinicNoteApproved": "ಹಂಚಿಕೆ {time} ವರೆಗೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.",
+  "clinicNoteRevoke": "ಅನುಮೋದನೆ ರದ್ದುಪಡಿಸಿ"
 }

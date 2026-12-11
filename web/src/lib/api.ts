@@ -7,6 +7,7 @@ import { enqueue, offlineClear, offlineEnabled, offlineRead, offlineWrite, proje
 import { RealtimeSpeech } from './realtimeSpeech'
 import type { AnatomyModel } from './anatomy'
 import type { LessonTopic, AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleDay, CycleDayDraft, CyclePanel, CycleSummary, Facility, Home, Measurement, Profile, Reminder, ProviderDetails, ProviderListing, ProviderSearchContext, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
+import type { ClinicDoctorPreferences, ClinicNoteApproval } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || (offlineEnabled ? 'https://carerelay-344920654513.asia-south1.run.app' : '')
 export const hostedAppUrl = () => new URL('/app/', BASE || window.location.origin)
@@ -214,6 +215,8 @@ export const api = {
   preferenceDraft: (answers?: string[]) => request<{ preferences: string[]; generated: boolean }>('/v1/me/preference-draft', json('POST', answers ? { answers, include_recent: false } : undefined)),
   me: () => request<Profile>('/v1/me'),
   updateMe: (patch: Partial<Profile>) => request<Profile>('/v1/me', json('PATCH', patch)),
+  clinicDoctors: () => request<ClinicDoctorPreferences>('/v1/me/clinic-doctors'),
+  setClinicDoctor: (doctor_id: string) => request<ClinicDoctorPreferences>('/v1/me/clinic-doctors', json('PUT', { doctor_id })),
   forget: async () => {
     if (offlineEnabled) await vault.sync({})
     const result = await request<{ removed: number }>('/v1/me/data', json('DELETE'))
@@ -228,9 +231,27 @@ export const api = {
   providerPhoto: (name: string, signal?: AbortSignal) => request<{ url: string }>('/v1/provider-photo', { ...json('POST', { name }), signal }),
   benefits: () => request<Benefits>('/v1/me/benefits'),
   pregnancy: () => request<Pregnancy>('/v1/me/pregnancy'),
+  clinicNoteApproval: () => request<{ approval: ClinicNoteApproval | null }>('/v1/me/doctor-note/clinic-approval'),
+  approveClinicNote: (doctor_id: string, note_created_at: string, mode: ClinicNoteApproval['mode']) =>
+    request<{ approval: ClinicNoteApproval }>('/v1/me/doctor-note/clinic-approval', json('PUT', { doctor_id, note_created_at, mode })),
+  revokeClinicNote: () => request<{ approval: null }>('/v1/me/doctor-note/clinic-approval', json('DELETE')),
+  saveDoctorNotePdf: (note_created_at: string, pdf: Blob, signal?: AbortSignal) => {
+    const form = new FormData()
+    form.append('note_created_at', note_created_at)
+    form.append('layout', 'clinical-summary-v1')
+    form.append('pdf', pdf, 'sakhi-doctor-note.pdf')
+    return request<{ ready: boolean }>('/v1/me/doctor-note/pdf', { method: 'PUT', body: form, signal })
+  },
+  doctorNotePdf: async () => {
+    const result = await fetch(BASE + '/v1/me/doctor-note/pdf', { headers: headers(), signal: AbortSignal.timeout(12000) })
+    if (result.status === 401 && token) onUnauthorized()
+    if (!result.ok) throw new ApiError(result.status, 'Could not load doctor note PDF')
+    return result.blob()
+  },
   doctorNote: () => request<{ note: DoctorNote | null }>('/v1/me/doctor-note'),
   writeDoctorNote: () => request<{ note: DoctorNote }>('/v1/me/doctor-note', { ...json('POST'), signal: AbortSignal.timeout(45000) }),
-  sendToWhatsapp: (what: 'doctor_note' | 'benefits') => request<{ sent: number }>('/v1/me/whatsapp/send', json('POST', { what })),
+  sendToWhatsapp: (what: 'doctor_note' | 'benefits', signal?: AbortSignal) =>
+    request<{ sent: number }>('/v1/me/whatsapp/send', { ...json('POST', { what }), signal }),
   whatsappStatus: () => request<{ configured: boolean; connected: boolean; pending?: boolean }>('/v1/whatsapp'),
   linkWhatsapp: () => request<{ url: string }>('/v1/whatsapp/link', json('POST')),
   unlinkWhatsapp: () => request<{ connected: boolean }>('/v1/whatsapp/link', json('DELETE')),

@@ -15,6 +15,11 @@
   "clinicNotice": "तुमच्या भेटीबद्दल नवीन माहिती आहे",
   "clinicVoiceConfirmed": "मी तुमची क्लिनिकची भेट भारतीय वेळेनुसार {time} वाजता निश्चित केली आहे.",
   "clinicPlayUpdate": "पुष्टी ऐका",
+  "profileSettingsTitle": "सेटिंग्ज",
+  "clinicDoctorTitle": "डिफॉल्ट डॉक्टर",
+  "clinicDoctorHint": "नवीन भेटींसाठी सखी या डॉक्टरांना फोन करेल.",
+  "clinicDoctorRecommended": "अ‍ॅपचा डिफॉल्ट",
+  "clinicDoctorUnavailable": "या प्रोफाइलसाठी क्लिनिक कॉल उपलब्ध नाही.",
   "arrivalMap": "उपग्रह नकाशा",
   "arrivalClinics": "जवळचे क्लिनिक",
   "arrivalGetStarted": "सुरू करा",
@@ -1108,5 +1113,13 @@
   "pregAsk": "सखीला विचारा",
   "pregDanger": "रुग्णालयात जा जर",
   "pregNoDate": "तुमचा प्रसूतीचा दिवस सखीला सांगा, जेणेकरून तुमचा आठवडा दिसेल.",
-  "pregAskSeed": "मी गर्भधारणेचा {n}वा आठवडा आहे. या आठवड्यात मला काय माहित असावं आणि काय करावं?"
+  "pregAskSeed": "मी गर्भधारणेचा {n}वा आठवडा आहे. या आठवड्यात मला काय माहित असावं आणि काय करावं?",
+  "whatsappSubmitted": "WhatsApp वर पाठवले. तुमचा चॅट तपासा.",
+  "clinicNoteShare": "डॉक्टरांसोबत शेअर करा",
+  "clinicNoteConsent": "या PDF ला एक बुकिंग कॉलसाठी मंजूर करा, डॉक्टराचा नंबर {digits} ने समाप्त होतो.",
+  "clinicNotePdf": "PDF पहा",
+  "clinicNoteAfterBooking": "बुकिंगनंतर शेअर करा",
+  "clinicNoteOnRequest": "फक्त विचारल्यास शेअर करा",
+  "clinicNoteApproved": "शेअरिंग {time} पर्यंत मंजूर आहे.",
+  "clinicNoteRevoke": "मंजुरी रद्द करा"
 }

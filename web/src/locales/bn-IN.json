@@ -15,6 +15,11 @@
   "clinicNotice": "আপনার সাক্ষাতের নতুন তথ্য আছে",
   "clinicVoiceConfirmed": "ভারতীয় সময় {time}-এ ক্লিনিকে আপনার সাক্ষাৎ ঠিক করেছি।",
   "clinicPlayUpdate": "নিশ্চিতকরণ শুনুন",
+  "profileSettingsTitle": "সেটিংস",
+  "clinicDoctorTitle": "ডিফল্ট ডাক্তার",
+  "clinicDoctorHint": "সখী নতুন অ্যাপয়েন্টমেন্টের জন্য এই ডাক্তারকে ফোন করবে।",
+  "clinicDoctorRecommended": "অ্যাপের ডিফল্ট",
+  "clinicDoctorUnavailable": "এই প্রোফাইলে ক্লিনিকে কল করার সুবিধা নেই।",
   "arrivalMap": "স্যাটেলাইট মানচিত্র",
   "arrivalClinics": "নিকটস্থ ক্লিনিকগুলো",
   "arrivalGetStarted": "শুরু করুন",
@@ -1108,5 +1113,13 @@
   "pregAsk": "সাখিকে জিজ্ঞাসা করুন",
   "pregDanger": "যদি ... হলে হাসপাতালে যান",
   "pregNoDate": "আপনার ডিউ ডেট সাখিকে জানান, আপনার সপ্তাহ দেখুন।",
-  "pregAskSeed": "আমি গর্ভধারণের {n} সপ্তাহে আছি। এই সপ্তাহে আমাকে কী জানা ও করা দরকার?"
+  "pregAskSeed": "আমি গর্ভধারণের {n} সপ্তাহে আছি। এই সপ্তাহে আমাকে কী জানা ও করা দরকার?",
+  "whatsappSubmitted": "WhatsApp-এ পাঠানো হয়েছে। ডেলিভারির জন্য আপনার চ্যাট চেক করুন।",
+  "clinicNoteShare": "ডাক্তারকে শেয়ার করুন",
+  "clinicNoteConsent": "এই PDF-টি একবারের বুকিং কলের জন্য অনুমোদন দিন, ডাক্তার {digits} দিয়ে শেষ হয়।",
+  "clinicNotePdf": "PDF দেখুন",
+  "clinicNoteAfterBooking": "বুকিংয়ের পরে শেয়ার করুন",
+  "clinicNoteOnRequest": "শুধু চাওয়া হলে শেয়ার করুন",
+  "clinicNoteApproved": "শেয়ারিং অনুমোদিত আছে {time} পর্যন্ত।",
+  "clinicNoteRevoke": "অনুমোদন বাতিল করুন"
 }

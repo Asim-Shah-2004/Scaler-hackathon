@@ -189,7 +189,13 @@ export interface AppConfig {
   languages: Language[]
 }
 
+export interface ClinicDoctorPreferences {
+  selected_id: string | null
+  doctors: { id: string; phone_ending: string; is_default: boolean }[]
+}
+
 export type TurnEvent =
+  | { type: 'prepare_doctor_note_send' }
   | { type: 'transcript'; text: string; ms?: number | null }
   | { type: 'text'; index: number; text: string }
   | { type: 'audio'; index: number; mime: string; data: string | null }
@@ -311,3 +317,5 @@ export type DoctorNote = { chief_complaint: string; history: string[]; red_flags
 
 export type PregnancyStage = { week: number; fruit: string; length_cm: number; weight_g: number | null; baby: string; body: string; todo: string[] }
 export type Pregnancy = { pregnant: boolean; due_date: string | null; week: number | null; stage: PregnancyStage | null; stages: PregnancyStage[]; danger_signs: string[]; sources: string[] }
+
+export type ClinicNoteApproval = { doctor_id: string; mode: "auto" | "request"; expires_at: number }

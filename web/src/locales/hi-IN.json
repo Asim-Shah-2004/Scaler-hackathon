@@ -15,6 +15,11 @@
   "clinicNotice": "आपकी मुलाकात की नई जानकारी है",
   "clinicVoiceConfirmed": "मैंने आपकी क्लिनिक की मुलाकात {time}, भारतीय समय के लिए तय कर दी है।",
   "clinicPlayUpdate": "पुष्टि सुनें",
+  "profileSettingsTitle": "सेटिंग्स",
+  "clinicDoctorTitle": "डिफ़ॉल्ट डॉक्टर",
+  "clinicDoctorHint": "साखी नई मुलाकातों के लिए इस डॉक्टर को कॉल करेगी।",
+  "clinicDoctorRecommended": "ऐप का डिफ़ॉल्ट",
+  "clinicDoctorUnavailable": "इस प्रोफ़ाइल पर क्लिनिक कॉल उपलब्ध नहीं है।",
   "arrivalMap": "सैटेलाइट मानचित्र",
   "arrivalClinics": "नज़दीकी क्लिनिक",
   "arrivalGetStarted": "शुरू करें",
@@ -1108,5 +1113,13 @@
   "pregAsk": "सखी से पूछें",
   "pregDanger": "अगर ये हो तो अस्पताल जाएँ",
   "pregNoDate": "सखी को अपना ड्यू डेट बताइए, फिर आप अपना हफ्ता देख पाएँगी।",
-  "pregAskSeed": "मैं गर्भावस्था के हफ्ता {n} में हूँ। इस हफ्ते मुझे क्या जानना और करना चाहिए?"
+  "pregAskSeed": "मैं गर्भावस्था के हफ्ता {n} में हूँ। इस हफ्ते मुझे क्या जानना और करना चाहिए?",
+  "whatsappSubmitted": "WhatsApp पर भेजा गया। डिलीवरी के लिए अपना चैट देखें।",
+  "clinicNoteShare": "डॉक्टर को शेयर करें",
+  "clinicNoteConsent": "इस PDF को एक बुकिंग कॉल के लिए मंज़ूर करें, डॉक्टर का नंबर {digits} से समाप्त होता है।",
+  "clinicNotePdf": "PDF देखें",
+  "clinicNoteAfterBooking": "बुकिंग के बाद शेयर करें",
+  "clinicNoteOnRequest": "केवल पूछने पर शेयर करें",
+  "clinicNoteApproved": "शेयरिंग {time} तक मंज़ूर है।",
+  "clinicNoteRevoke": "मंज़ूरी रद्द करें"
 }

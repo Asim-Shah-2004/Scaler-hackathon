@@ -5,6 +5,7 @@ import { PageHead, TopBar } from '../components/TopBar'
 import { api } from '../lib/api'
 import type { BodyMark, DoctorNote as Note } from '../lib/types'
 import { useApp } from '../state'
+import { ClinicNoteSharing } from '../components/ClinicNoteSharing'
 import '../styles/benefits.css'
 
 export function DoctorNote() {
@@ -25,26 +26,33 @@ export function DoctorNote() {
   useEffect(() => {
     api.doctorNote().then(({ note }) => note ? setNote(note) : void write()).catch(() => setStatus(t.networkProblem))
   }, [])
+  async function build(noteToRender: Note) {
+    const { buildDoctorNotePdf } = await import('../lib/doctorNotePdf')
+    return buildDoctorNotePdf(noteToRender, marks, t, language, bodyBox.current?.querySelector<HTMLCanvasElement>('[data-model-ready="true"] canvas') ?? undefined)
+  }
+  async function prepareSharePdf() {
+    if (!note) return
+    const pdf = await build(note)
+    await api.saveDoctorNotePdf(note.created_at, pdf.output('blob'))
+  }
+  const [sending, setSending] = useState(false)
   async function send() {
+    if (sending) return
+    setSending(true)
     setStatus(t.statusThinking)
-    try { await api.sendToWhatsapp('doctor_note'); setStatus(t.sentToWhatsapp) }
-    catch { setStatus(t.whatsappSendFailed) }
+    try {
+      await prepareSharePdf()
+      await api.sendToWhatsapp('doctor_note')
+      setStatus(t.whatsappSubmitted)
+    } catch { setStatus(t.whatsappSendFailed) }
+    finally { setSending(false) }
   }
   async function pdf() {
     if (!note) return
-    const { downloadBrief } = await import('../lib/briefPdf')
-    const sections = [
-      { id: 'main', heading: 'Main problem', lines: [note.chief_complaint] },
-      { id: 'history', heading: 'History', lines: note.history },
-      { id: 'flags', heading: 'Warning signs', lines: note.red_flags },
-      { id: 'meds', heading: 'Medicines', lines: note.medications },
-      { id: 'cycle', heading: 'Cycle', lines: note.cycle ? [note.cycle] : [] },
-      { id: 'reports', heading: 'Reports', lines: note.reports },
-      { id: 'questions', heading: "Patient's questions", lines: note.questions },
-    ].filter(section => section.lines.length)
-    const picture = bodyBox.current?.querySelector('canvas')
-    if (picture && marks.length) sections.splice(1, 0, { id: 'body', heading: 'Where it hurts', lines: marks.slice(0, 6).map(mark => `${regionLabel(t, mark.region)}${mark.note ? ': ' + mark.note : ''}`), image: picture } as typeof sections[number])
-    await downloadBrief('Patient note for the doctor', new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(), t.briefFooter, sections)
+    try {
+      const { saveBrief } = await import('../lib/briefPdf')
+      await saveBrief(await build(note))
+    } catch { setStatus(t.networkProblem) }
   }
   const block = (title: string, lines: string[]) => lines.length > 0 && <section><h3>{title}</h3><ul>{lines.map(line => <li key={line}>{line}</li>)}</ul></section>
   return <div className="page doctor-note">
@@ -67,10 +75,11 @@ export function DoctorNote() {
       {note.her_words && <blockquote translate="yes">“{note.her_words}”</blockquote>}
     </article>}
     {note && !busy && <div className="doctor-actions">
-      <button type="button" className="btn" onClick={() => void send()}><MessageCircle size={18} />{t.sendToWhatsapp}</button>
+      <button type="button" className="btn" disabled={sending} onClick={() => void send()}><MessageCircle size={18} />{t.sendToWhatsapp}</button>
       <button type="button" className="btn ghost" onClick={() => void pdf()}><FileText size={18} />{t.downloadPdf}</button>
       <button type="button" className="btn ghost" onClick={() => void write()}><RefreshCw size={18} />{t.doctorNoteRewrite}</button>
     </div>}
+    {note && !busy && <ClinicNoteSharing key={note.created_at} note={note} preparePdf={prepareSharePdf} />}
     {status && <p role="status" className="muted">{status}</p>}
     <p className="benefits-note">{t.doctorNoteHint}</p>
   </div>

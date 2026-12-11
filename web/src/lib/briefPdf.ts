@@ -3,7 +3,7 @@ import type { BriefSection } from './patientBrief'
 
 const NativePdf = registerPlugin<{ save(value: { base64: string; filename?: string }): Promise<void> }>('PatientPdf')
 
-export async function downloadBrief(title: string, stamp: string, footer: string, sections: BriefSection[], filename = 'sakhi-patient-brief.pdf') {
+export async function buildBrief(title: string, stamp: string, footer: string, sections: BriefSection[], clinical?: { summary: string; quote: string }) {
   const { jsPDF } = await import('jspdf')
   await document.fonts.ready
   const pdf = new jsPDF({ compress: true, format: 'a4' })
@@ -14,7 +14,9 @@ export async function downloadBrief(title: string, stamp: string, footer: string
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('PDF rendering unavailable')
   const font = 'Poppins, system-ui, sans-serif'
-  const width = 1050
+  const width = clinical ? 1000 : 1050
+  const left = clinical ? 116 : 70
+  const lineX = left + (clinical ? 0 : 24)
   let y = 0
   let pages = 0
 
@@ -24,6 +26,30 @@ export async function downloadBrief(title: string, stamp: string, footer: string
     ctx!.strokeStyle = '#c6d6c9'
     ctx!.lineWidth = 2
     ctx!.strokeRect(34, 34, 1122, 1616)
+    if (clinical) {
+      ctx!.fillStyle = '#fff'
+      ctx!.fillRect(49, 61, 1092, 1520)
+      ctx!.strokeStyle = '#e9eee7'
+      for (let line = 126; line < 1580; line += 56) {
+        ctx!.beginPath()
+        ctx!.moveTo(51, line)
+        ctx!.lineTo(1140, line)
+        ctx!.stroke()
+      }
+      ctx!.fillStyle = '#bf5a4c'
+      ctx!.fillRect(49, 61, 2, 1520)
+      ctx!.fillRect(54, 61, 2, 1520)
+      ctx!.fillStyle = '#365333'
+      ctx!.font = '600 35px ' + font
+      ctx!.fillText('Clinical summary', left, 133)
+      ctx!.textAlign = 'right'
+      ctx!.font = '27px ' + font
+      ctx!.fillStyle = '#566657'
+      ctx!.fillText(stamp, left + width, 133)
+      ctx!.textAlign = 'left'
+      y = 213
+      return
+    }
     ctx!.fillStyle = '#16483c'
     ctx!.fillRect(0, 0, canvas.width, 226)
     ctx!.fillStyle = '#d2edd9'
@@ -70,6 +96,13 @@ export async function downloadBrief(title: string, stamp: string, footer: string
     return output
   }
   function sectionHeading(heading: string) {
+    if (clinical) {
+      ctx!.fillStyle = '#52734d'
+      ctx!.font = '700 27px ' + font
+      ctx!.fillText(heading.toLocaleUpperCase(), left, y, width)
+      y += 49
+      return
+    }
     ctx!.fillStyle = '#e0eee1'
     ctx!.fillRect(70, y - 36, width, 68)
     ctx!.fillStyle = '#183e34'
@@ -109,19 +142,29 @@ export async function downloadBrief(title: string, stamp: string, footer: string
     })
   }
   openPage()
+  if (clinical?.summary) {
+    ctx.font = '600 40px ' + font
+    ctx.fillStyle = '#222a22'
+    for (const line of wraps(clinical.summary)) {
+      ctx.fillText(line, left, y)
+      y += 53
+    }
+    y += 17
+  }
   for (const section of sections) {
     if (y > 1390) { finishPage(); openPage() }
     sectionHeading(section.heading)
     if (section.image) {
-      const height = Math.min(520, section.image.height * 420 / section.image.width)
+      const height = clinical ? 510 : Math.min(520, section.image.height * 420 / section.image.width)
       const drawn = section.image.width * height / section.image.height
       if (y + height > 1510) { finishPage(); openPage(); sectionHeading(section.heading) }
-      ctx.drawImage(section.image, 70 + (width - drawn) / 2, y - 20, drawn, height)
+      ctx.drawImage(section.image, left + (width - drawn) / 2, y - 26, drawn, height)
       y += height + 10
     }
     for (const item of section.lines) {
       ctx.font = '29px ' + font
-      for (const line of wraps(item)) {
+      let firstLine = true
+      for (const line of wraps(item, width - (clinical ? 42 : 30))) {
         if (y > 1510) {
           finishPage()
           openPage()
@@ -129,7 +172,9 @@ export async function downloadBrief(title: string, stamp: string, footer: string
           ctx.font = '29px ' + font
         }
         ctx.fillStyle = '#23332e'
-        ctx.fillText(line, 94, y, width - 30)
+        if (clinical && firstLine) ctx.fillText('•', lineX, y)
+        ctx.fillText(line, lineX + (clinical ? 36 : 0), y, width - (clinical ? 42 : 30))
+        firstLine = false
         y += 43
       }
       y += 16
@@ -137,10 +182,27 @@ export async function downloadBrief(title: string, stamp: string, footer: string
     if (section.table) drawTable(section.table, section.heading)
     y += section.table ? 54 : 27
   }
+  if (clinical?.quote) {
+    ctx.font = 'italic 29px ' + font
+    const lines = wraps('“' + clinical.quote + '”', width - 40)
+    if (y + lines.length * 42 > 1510) { finishPage(); openPage(); ctx.font = 'italic 29px ' + font }
+    ctx.fillStyle = '#a9c29e'
+    ctx.fillRect(left, y - 28, 5, lines.length * 42)
+    ctx.fillStyle = '#566657'
+    for (const line of lines) { ctx.fillText(line, left + 24, y); y += 42 }
+  }
   finishPage()
+  return pdf
+}
+
+export async function saveBrief(pdf: Awaited<ReturnType<typeof buildBrief>>, filename = 'sakhi-patient-brief.pdf') {
   if (Capacitor.isPluginAvailable('PatientPdf')) {
     await NativePdf.save({ base64: pdf.output('datauristring').split(',')[1], filename })
   } else {
     pdf.save(filename)
   }
+}
+
+export async function downloadBrief(title: string, stamp: string, footer: string, sections: BriefSection[], filename?: string) {
+  await saveBrief(await buildBrief(title, stamp, footer, sections), filename)
 }
