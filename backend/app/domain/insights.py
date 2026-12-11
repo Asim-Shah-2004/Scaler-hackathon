@@ -85,7 +85,7 @@ TOPICS: dict[str, dict[str, object]] = {
         ],
         "signs": ["Fever or back pain", "Blood in urine", "Pregnant with symptoms", "Burning over two days"],
         "steps": [
-            _step("Water reminders", "Remind me to drink water every two hours"),
+            _step("Water reminders", "Remind me to drink water at ten, one and four"),
             _step("Book a urine test", "Book me a urine test"),
             _step("Note my symptoms", "Note burning urination as a concern for my care team"),
         ],
@@ -105,7 +105,7 @@ TOPICS: dict[str, dict[str, object]] = {
         ],
         "signs": ["A new lump", "Nipple discharge or blood", "Skin dimpling", "Change in shape"],
         "steps": [
-            _step("Monthly self-check reminder", "Remind me to do a breast self check every month"),
+            _step("Self-check reminder", "Remind me to do a breast self check tomorrow at nine"),
             _step("Book a breast exam", "Book me a breast examination"),
             _step("Note it for my care team", "Note a breast lump as a concern for my care team"),
         ],
@@ -127,7 +127,7 @@ TOPICS: dict[str, dict[str, object]] = {
         "steps": [
             _step("Book a screening", "Book me a cervical cancer screening"),
             _step("Free schemes", "Which schemes can I get?"),
-            _step("Five-year reminder", "Remind me about cervical screening every five years"),
+            _step("Find a gynaecologist", "Find a gynaecologist near me"),
         ],
     },
     "menopause": {
@@ -151,7 +151,7 @@ TOPICS: dict[str, dict[str, object]] = {
         ],
         "steps": [
             _step("Log my symptoms", "Open my cycle diary"),
-            _step("Calcium reminder", "Remind me to take calcium every morning"),
+            _step("Calcium reminder", "Remind me to take calcium every morning at eight"),
             _step("Book a check-up", "Book me a menopause check-up"),
         ],
     },
@@ -218,7 +218,7 @@ TOPICS: dict[str, dict[str, object]] = {
         "steps": [
             _step("Free schemes", "Which schemes can I get?"),
             _step("Track my period", "Show my cycle calendar"),
-            _step("Pad change reminder", "Remind me to change my pad every four hours"),
+            _step("Pad change reminder", "Remind me to change my pad at ten, two and six"),
         ],
     },
 }
