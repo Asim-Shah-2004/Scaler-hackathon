@@ -1419,6 +1419,8 @@ class Turn:
     async def _apply(self, actions: list[act.Action]) -> AsyncIterator[Event]:
         self.applied = True
         actions = [action for action in actions if not self._womens_only(action)]
+        if any(isinstance(action, act.RunPlan) for action in actions):
+            actions = [action for action in actions if isinstance(action, act.RunPlan)][:1]
         for action in actions:
             if not isinstance(action, act.UI_TYPES):
                 self.acted = True

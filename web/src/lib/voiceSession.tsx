@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApp } from '../state'
 import { haptic } from './haptics'
 import { confirmationText, markConfirmation, pendingConfirmation } from './clinicConfirmation'
-import type { DocumentDraft, DocumentKind, Profile, UiAction } from './types'
+import type { CarePlan, DocumentDraft, DocumentKind, Insight, Profile, UiAction } from './types'
 import { useConversation } from './useConversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -21,6 +21,10 @@ interface Session {
   setDocumentDraft: (draft?: DocumentDraft) => void
   uploadKind?: DocumentKind
   closeUpload: () => void
+  insight?: Insight
+  plan?: CarePlan
+  setPlan: (plan?: CarePlan) => void
+  closeInsight: () => void
 }
 
 const VoicePreview = registerPlugin<{
@@ -39,6 +43,9 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   const documentRef = useRef<DocumentDraft | undefined>(undefined)
   const [uploadKind, setUploadKind] = useState<DocumentKind>()
   const closeUpload = useCallback(() => setUploadKind(undefined), [])
+  const [insight, setInsight] = useState<Insight>()
+  const [plan, setPlan] = useState<CarePlan>()
+  const closeInsight = useCallback(() => setInsight(undefined), [])
   const setDocumentDraft = useCallback((draft?: DocumentDraft) => {
     documentRef.current = draft
     updateDocument(draft)
@@ -65,6 +72,16 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
       }
       if (action.type === 'open_document_review' && action.upload_kind && getView().overlay?.kind === 'voice') {
         setUploadKind(action.upload_kind)
+        return
+      }
+      if (action.type === 'show_insight') {
+        const { type: _, ...rest } = action
+        setInsight(rest)
+        return
+      }
+      if (action.type === 'show_plan') {
+        setInsight(undefined)
+        setPlan(action.plan)
         return
       }
       if (action.type === 'end_conversation') endAfterReply.current = true
@@ -111,6 +128,8 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
     endAfterReply.current = false
     clear()
     closeUpload()
+    setInsight(undefined)
+    setPlan(undefined)
     setActive(false)
   }, [clear, closeUpload])
 
@@ -149,8 +168,8 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [convo.phase, end, active])
 
   const value = useMemo<Session>(
-    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload }),
-    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload],
+    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, plan, setPlan, closeInsight }),
+    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, plan, closeInsight],
   )
   const label = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }
   return <Context.Provider value={value}>

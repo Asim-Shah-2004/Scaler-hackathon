@@ -290,6 +290,32 @@ export interface DocumentDraft {
   sections: DocumentSection[]
 }
 
+export interface Insight {
+  topic: string
+  title: string
+  line: string
+  stats: { value: string; label: string; share: number; source: string }[]
+  asks: string[]
+  signs: string[]
+  steps: { label: string; say: string }[]
+}
+
+export interface PlanStep {
+  kind: 'concern' | 'visit' | 'reminder' | 'meal' | 'message' | 'whatsapp'
+  title: string
+  outcome: string
+  status: 'done' | 'calling' | 'ready' | 'sending' | 'skipped' | 'failed'
+  draft?: string
+  goal?: string
+}
+
+export interface CarePlan {
+  id: string
+  goal: string
+  steps: PlanStep[]
+  created_at: string
+}
+
 export type UiAction =
   | { type: 'navigate'; reminder_title?: string; reminder_day?: string; reminder_time?: string; city?: string; meal_brief?: string; nutrition_goal?: 'balanced' | 'cycle' | 'pregnancy' | 'protein'; plan_day?: string; plan_action?: 'next' | 'previous' | 'edit' | 'pick'; plan_option?: number; portions?: number; protein_target?: number; tour?: 'start' | 'next' | 'previous' | 'end'; meal?: 'breakfast' | 'lunch' | 'snack' | 'dinner'; diet?: 'vegetarian' | 'vegan' | 'eggs'; screen: 'home' | 'visits' | 'reminders' | 'cycle' | 'care' | 'clinics' | 'profile' | 'chat' | 'workspace' | 'nutrition' | 'watch' | 'benefits' | 'doctor' }
   | { type: 'open_period_log'; day?: string; end?: string; flow?: 'light' | 'medium' | 'heavy'; pain?: number }
@@ -302,6 +328,8 @@ export type UiAction =
   | { type: 'open_provider_details'; index: number }
   | { type: 'minimise_app' }
   | { type: 'open_whatsapp' }
+  | ({ type: 'show_insight' } & Insight)
+  | { type: 'show_plan'; plan: CarePlan }
   | { type: 'draft_provider_message'; draft: string }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }

@@ -7,7 +7,7 @@ import { enqueue, offlineClear, offlineEnabled, offlineRead, offlineWrite, proje
 import { RealtimeSpeech } from './realtimeSpeech'
 import type { AnatomyModel } from './anatomy'
 import type { LessonTopic, AppConfig, AshaVisit, BodyMark, BodyPoint, BodyRegion, Card, CareNote, CycleDay, CycleDayDraft, CyclePanel, CycleSummary, Facility, Home, Measurement, Profile, Reminder, ProviderDetails, ProviderListing, ProviderSearchContext, ProviderSpecialty, Task, TurnEvent, WorkspacePanel } from './types'
-import type { ClinicDoctorPreferences, ClinicNoteApproval } from './types'
+import type { CarePlan, ClinicDoctorPreferences, ClinicNoteApproval } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || (offlineEnabled ? 'https://carerelay-344920654513.asia-south1.run.app' : '')
 export const hostedAppUrl = () => new URL('/app/', BASE || window.location.origin)
@@ -241,6 +241,11 @@ export const api = {
     form.append('layout', 'clinical-summary-v1')
     form.append('pdf', pdf, 'sakhi-doctor-note.pdf')
     return request<{ ready: boolean }>('/v1/me/doctor-note/pdf', { method: 'PUT', body: form, signal })
+  },
+  savePlanPdf: (id: string, pdf: Blob) => {
+    const form = new FormData()
+    form.append('pdf', pdf, 'sakhi-care-plan.pdf')
+    return request<{ plan: CarePlan }>(`/v1/me/plans/${encodeURIComponent(id)}/pdf`, { method: 'PUT', body: form })
   },
   doctorNotePdf: async () => {
     const result = await fetch(BASE + '/v1/me/doctor-note/pdf', { headers: headers(), signal: AbortSignal.timeout(12000) })

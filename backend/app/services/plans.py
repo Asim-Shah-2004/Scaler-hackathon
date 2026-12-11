@@ -1,10 +1,12 @@
 import hashlib
 from base64 import b64encode
+from datetime import datetime
 
 from app.agent import actions as act
 from app.config import Settings
 from app.core.clock import iso_now
 from app.core.ids import new_id
+from app.domain.facilities import SPECIALTIES
 from app.services import cards, timeline, users, whatsapp_out
 from app.store import Doc, DocumentStore
 
@@ -18,6 +20,17 @@ MEALS = {
     "cycle": "Cycle-friendly meals with iron on heavy days",
     "balanced": "Balanced meals across the week",
 }
+
+
+def _visit_detail(card: Doc) -> str:
+    data = card.get("data") or {}
+    slot = str(data.get("slot") or "")
+    when = ""
+    if slot:
+        moment = datetime.fromisoformat(slot)
+        when = moment.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
+    parts = [SPECIALTIES.get(data.get("specialty") or "", ""), when, "awaiting clinic confirmation"]
+    return " · ".join(part for part in parts if part)
 
 
 def _step(kind: str, title: str, outcome: str, status: str = "done", **extra: object) -> Doc:
@@ -61,7 +74,7 @@ async def run(store: DocumentStore, user: Doc, plan: act.RunPlan) -> tuple[Doc, 
                 _step(
                     "visit",
                     "Sakhi is calling the clinic" if calling else "Visit requested",
-                    f"{card.get('title', 'Visit')} · {card.get('detail', '')}".strip(" ·"),
+                    _visit_detail(card),
                     "calling" if calling else "done",
                 )
             )

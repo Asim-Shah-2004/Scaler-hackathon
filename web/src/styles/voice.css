@@ -807,3 +807,40 @@
 .document-editor-section table { table-layout: fixed; width: 100%; border-collapse: collapse; }
 .document-editor-section th, .document-editor-section td { padding: 2px; border: 1px solid var(--line); }
 .document-editor-section td input, .document-editor-section th input { padding: 6px 4px; }
+
+.insight, .plan { background: #fff; border: 1px solid #e4e8df; border-radius: 22px; padding: 18px; margin-top: 12px; box-shadow: 0 10px 26px rgba(54, 83, 51, .08); animation: rise .4s ease both; }
+.insight-head, .plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.insight h3, .plan h3 { margin: 4px 0 0; font-size: 20px; line-height: 1.25; color: #1f2a1d; }
+.insight h4 { margin: 16px 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #52734D; }
+.insight-line { margin: 8px 0 12px; color: #4d5a49; font-size: 14px; line-height: 1.5; }
+.insight-stats { display: grid; gap: 10px; }
+.insight-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; background: #F7F6F2; border-radius: 16px; padding: 12px 14px; animation: rise .45s ease both; }
+.insight-stat strong { font-size: 28px; color: #365333; grid-row: span 2; }
+.insight-stat span { font-size: 13.5px; color: #1f2a1d; line-height: 1.35; }
+.insight-stat small { grid-column: 2; font-size: 11px; color: #7d8a78; margin-top: 4px; }
+.insight-bar { grid-column: 2; display: block; height: 6px; border-radius: 3px; background: #E9EFDF; margin-top: 6px; overflow: hidden; }
+.insight-bar b { display: block; height: 100%; background: #c98aa6; border-radius: 3px; animation: grow 1.1s .3s ease both; transform-origin: left; }
+.insight-asks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.insight-asks button { width: 100%; text-align: start; background: #eee6f8; border: 0; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 13.5px; color: #3d2f5c; cursor: pointer; }
+.insight-signs { display: flex; flex-wrap: wrap; gap: 6px; }
+.insight-signs span { background: #f8d7e4; color: #8e3a5f; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; }
+.insight-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.plan-count { flex: none; background: #E9EFDF; color: #365333; font-weight: 600; font-size: 12.5px; border-radius: 999px; padding: 5px 10px; }
+.plan-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.plan-step { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; background: #F7F6F2; border-radius: 14px; padding: 10px 12px; animation: rise .45s ease both; }
+.plan-step strong { font-size: 14px; color: #1f2a1d; }
+.plan-step p { margin: 2px 0 0; font-size: 12.5px; color: #5d6a58; line-height: 1.4; }
+.plan-step em { font-style: normal; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 3px 9px; background: #E9EFDF; color: #365333; white-space: nowrap; }
+.plan-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #E9EFDF; color: #365333; }
+.plan-step.k-concern .plan-dot { background: #f8d7e4; color: #8e3a5f; }
+.plan-step.k-reminder .plan-dot { background: #eee6f8; color: #5b3f8c; }
+.plan-step.k-meal .plan-dot { background: #fbe9d0; color: #8a5a1c; }
+.plan-step.k-message .plan-dot { background: #e3eef6; color: #2f5875; }
+.plan-step.k-whatsapp .plan-dot { background: #dcf5e3; color: #1d7a46; }
+.plan-step.s-calling em, .plan-step.s-sending em { background: #fbe9d0; color: #8a5a1c; }
+.plan-step.s-skipped em, .plan-step.s-failed em { background: #f1eeea; color: #7d8a78; }
+.plan-message { margin: 12px 0 0; background: #e3eef6; border-left: 4px solid #2f5875; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; color: #1f2a1d; display: grid; gap: 8px; }
+.plan-message .btn { justify-self: start; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
