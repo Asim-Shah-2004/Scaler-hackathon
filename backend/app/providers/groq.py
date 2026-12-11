@@ -54,6 +54,7 @@ class Groq:
 
     async def _stream_model(self, payload: dict[str, Any]) -> AsyncIterator[str]:
         body = {**payload, "stream": True}
+        last = ""
         for key in self._keys():
             started = False
             try:
@@ -64,7 +65,9 @@ class Groq:
                         await response.aread()
                         self._penalize(key, response)
                         if response.status_code in RETRYABLE:
+                            last = f"{response.status_code} {response.text[:200]}"
                             continue
+                        logger.warning("Groq chat %s: %s", response.status_code, response.text[:300])
                         raise ProviderUnavailable(f"groq chat {response.status_code}")
                     async for delta in _deltas(response):
                         started = True
@@ -76,6 +79,7 @@ class Groq:
                 self._penalize(key, None)
                 if started:
                     raise ProviderUnavailable("groq chat stream interrupted") from error
+        logger.warning("Groq chat exhausted keys, last: %s", last)
         raise ProviderUnavailable("groq chat exhausted keys")
 
     async def complete(self, payload: dict[str, Any]) -> str:
