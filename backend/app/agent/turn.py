@@ -31,6 +31,7 @@ from app.services import (
     reminders,
     ui,
     users,
+    whatsapp_documents,
     whatsapp_out,
 )
 from app.services.container import Container
@@ -305,6 +306,18 @@ class Turn:
                 yield event
             return
         visible_screen = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
+        whatsapp = re.search(r"whats ?app|व्हाट्सऐप|व्हाट्सएप|वॉट्सऐप", text, re.I)
+        if not (flag or self.setup_wait) and whatsapp and commands.SEND_WHATSAPP.search(text):
+            command = re.split(r":|\bsaying\b|\bthat says\b", text, maxsplit=1, flags=re.I)[0]
+            if re.search(r"\b(?:don't|don’t|do not|stop|cancel|never)\b|मत भेज", command, re.I):
+                async for event in self._acknowledge_ui(text, "Okay. I haven't sent anything."):
+                    yield event
+                return
+            to_provider = re.search(r"\b(?:to|for) (?:the |my )?(?:doctor|clinic|provider)\b", command, re.I)
+            if not (self.read_only or self.compound or to_provider):
+                async for event in self._send_whatsapp(text):
+                    yield event
+                return
         provider_status_query = re.search(
             r"^(?:(?:what(?:[’']s| is) (?:the )?)?(?:search )?status)"
             r"(?: (?:of|on) (?:the |my |that |our )?(?:last |earlier |current |doctor |clinic )?search)?[.!? ]*$"
@@ -424,6 +437,7 @@ class Turn:
             authoring
             and not (self.data.external_chat or flag or self.read_only or self.setup_wait)
             and not commands.DOCUMENT_OTHER_STEP.search(text)
+            and not commands.SEND_WHATSAPP.search(text)
         ):
             async for event in self._document_turn(text):
                 yield event
@@ -432,7 +446,7 @@ class Turn:
             not self.data.external_chat
             and not flag
             and not self.setup_wait
-            and not (self.read_only or self.compound or authoring)
+            and not (self.read_only or self.compound or (authoring and not whatsapp))
         ):
             command = text.strip(" .!?।")
             if commands.MINIMISE_APP.search(command) or commands.OPEN_WHATSAPP.fullmatch(command):
@@ -531,14 +545,17 @@ class Turn:
                 async for event in self._acknowledge_ui(text, f"You're on the {label}."):
                     yield event
                 return
-            to_provider = re.search(r"\b(?:to|for) (?:the |my )?(?:doctor|clinic|provider)\b", text, re.IGNORECASE)
-            if commands.SEND_WHATSAPP.search(text) and not to_provider:
-                async for event in self._send_whatsapp(text):
-                    yield event
-                return
             if re.search(r"whats\s*app|व्हाट्सऐप|व्हाट्सएप", text, re.IGNORECASE) and re.search(
                 r"\b(?:doctor|clinic|provider|draft|message|send)\b|डॉक्टर|क्लिनिक|मैसेज", text, re.IGNORECASE
             ):
+                if re.search(r"\b(?:note|document|summary|report|prescription|pdf)\b", text, re.I):
+                    async for event in self._ui(act.Navigate(type="navigate", screen="doctor")):
+                        yield event
+                    async for event in self._acknowledge_ui(
+                        text, "Review your doctor note and approve sharing with the selected clinic."
+                    ):
+                        yield event
+                    return
                 draft = re.search(r"[:：]\s*(.+)$|\b(?:saying|that says) (.+)$", text, re.IGNORECASE)
                 message = next((part for part in draft.groups() if part is not None), "") if draft else ""
                 async for event in self._ui(
@@ -637,10 +654,6 @@ class Turn:
                     yield event
                 await self._remember(spoken)
                 return
-        if commands.SEND_WHATSAPP.search(text) and not (self.compound or self.read_only):
-            async for event in self._send_whatsapp(text):
-                yield event
-            return
         workspace_panel = "providers" if visible_screen == "clinics" else self.data.workspace_panel
         edit = (
             commands.workspace_action(text, workspace_panel)
@@ -892,14 +905,18 @@ class Turn:
             return
         current = self.data.document_draft
         context = {"request": text, "current_document_draft": current.model_dump() if current else None}
+        if re.search(r"\b(?:cycle|period|menstrua\w*|diary|history)\b|पीरियड|माहवारी", text, re.I):
+            context["her_health_record"] = await self._health_record()
         instructions = (
             f"Write an editable document in {self.language.name}, preserving any explicitly requested wording. "
             'Output only a JSON object {"title":"...","sections":[{"heading":"...","text":"...",'
-            '"columns":["..."],"rows":[["..."]]}]}. Use at most 6 sections and 3 columns per table. '
+            '"columns":["..."],"rows":[["..."]]}]}. Use at most 6 sections, '
+            "never more than 3 columns and 12 rows per table, "
+            "and keep each cell under 150 characters, summarising longer history. "
             "Use matching row lengths. Put lists in text with newline breaks. "
             "For edits return the complete revised document, keeping every untouched section and table row. "
-            "Use the user's text as source material. Do not add clinical facts, treatment advice, "
-            "or appointment details that the user did not provide."
+            "Use the user's text and her_health_record as source material, with real dates and numbers from it. "
+            "Do not add clinical facts, treatment advice, or appointment details that neither provides."
         )
         payload = {
             "model": self.c.settings.llm_model,
@@ -908,7 +925,7 @@ class Turn:
                 {"role": "user", "content": orjson.dumps(context).decode()},
             ],
             "temperature": 0.1,
-            "max_completion_tokens": 1800,
+            "max_completion_tokens": 3000,
             "response_format": {"type": "json_object"},
         }
         try:
@@ -937,7 +954,7 @@ class Turn:
                     clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
                     document = act.DocumentDraft.model_validate_json(clean)
         except (ProviderNotConfigured, ProviderUnavailable, TimeoutError, ValidationError) as error:
-            logger.warning("Document draft generation failed: %s", type(error).__name__)
+            logger.warning("Document draft generation failed: %s %s", type(error).__name__, str(error)[:300])
             yield {
                 "type": "error",
                 "code": "llm_unavailable",
@@ -977,6 +994,28 @@ class Turn:
             memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
         )
         return {"you_remember": found, "saved_before": notes}
+
+    async def _health_record(self) -> Doc:
+        snapshot = await home.snapshot(self.c.store, self.user)
+        days = await self.c.store.find("cycle_days", user_id=self.user["id"], limit=365)
+        fields = ("symptoms", "mood", "pain", "flow", "sleep_hours", "medication")
+        return {
+            "periods": [
+                {
+                    "dates": " to ".join(filter(None, [period.get("start_date"), period.get("end_date")])),
+                    "flow": period.get("flow"),
+                    "pain": period.get("pain"),
+                }
+                for period in snapshot["periods"][:12]
+            ],
+            "cycle_summary": {
+                key: value for key, value in snapshot["cycle"].items() if not isinstance(value, (list, dict))
+            },
+            "diary": [
+                {"day": entry["day"], **{key: entry.get(key) for key in fields if entry.get(key)}}
+                for entry in sorted(days, key=lambda item: item["day"], reverse=True)[:15]
+            ],
+        }
 
     async def _cycle_context(self, snapshot: Doc) -> Doc:
         selected = next((item for item in self.ui_done if item["type"] == "open_cycle_view"), {})
@@ -1047,48 +1086,107 @@ class Turn:
         return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1400, **options}
 
     async def _send_whatsapp(self, text: str) -> AsyncIterator[Event]:
-        lowered = text.lower()
-        visible = (self.data.visible or "") + " " + self.screen + " " + (self.underlying_screen or "")
-        if re.search(r"doctor|note|summary|डॉक्टर", lowered) or "doctor" in visible:
-            what = "doctor_note"
-        elif re.search(r"benefit|scheme|yojana|योजना", lowered) or "benefits" in visible:
-            what = "benefits"
-        else:
-            note = await doctor_note.latest(self.c.store, self.user)
-            what = "doctor_note" if note else "benefits"
-        line = await self._deliver(what)
+        line = await self._deliver_whatsapp(text)
+        if line is None:
+            yield {"type": "prepare_doctor_note_send"}
+            return
         async for event in self._say(re.split(r"(?<=[.!?])\s+", line)):
             yield event
         await self._remember(line)
         async for event in self._drain():
             yield event
 
-    async def _message(self, what: str) -> str | None:
-        if what == "benefits":
-            return benefits.message(self.user)
-        note = await doctor_note.latest(self.c.store, self.user)
-        return note["text"] if note else None
-
-    async def _deliver(self, what: str) -> str:
-        if self.data.external_chat:
-            body = await self._message(what)
-            return body or "There is nothing to send yet."
+    async def _deliver_whatsapp(self, text: str) -> str | None:
+        command, *quote = re.split(r":|\bsaying\b|\bthat says\b", text, maxsplit=1, flags=re.I)
+        quoted = quote[0] if quote else ""
+        if re.search(r"\b(?:don't|do not|stop|cancel|never)\b|मत भेज", command, re.I):
+            return "Okay. I haven't sent anything."
+        if re.search(r"\b(?:send|share|forward)\b.*\bto (?!me\b|my (?:phone|whats ?app)\b|myself\b)\w+", command, re.I):
+            return "I can send to your own linked WhatsApp. Approve doctor sharing on the Doctor note page."
+        location = self.underlying_screen if self.screen in {"chat", "voice"} else self.screen
+        if self.data.visible in {"doctor", "doctor note", "benefits"}:
+            location = self.data.visible.replace("doctor note", "doctor")
+        file = None
+        body = quoted.strip()[:1500]
+        label = "message"
         try:
-            if what == "doctor_note" and not await doctor_note.latest(self.c.store, self.user):
-                await doctor_note.build(self.c.groq, self.c.settings.llm_model, self.c.store, self.user)
-            body = await self._message(what)
+            if not body and re.search(r"\b(?:prescription|report)\b|रिपोर्ट|पर्ची", command, re.I):
+                kind = "prescription" if re.search(r"prescription|पर्ची", command, re.I) else "report"
+                matches = await whatsapp_documents.sources(self.c.store, self.user, kind)
+                if not matches:
+                    return f"I couldn't find a saved {kind} photo. Upload it in Documents first."
+                if len(matches) > 1 and not re.search(r"\b(?:latest|newest|last|most recent)\b|नवीनतम", command, re.I):
+                    return f"You have more than one saved {kind}. Say latest {kind} to send the newest one."
+                file = await whatsapp_documents.photo_file(self.c.store, self.user, matches[0])
+                if not file:
+                    return f"I couldn't load the original {kind}."
+                label = f"saved {kind}"
+            elif not body and (
+                re.search(r"\b(?:doctor note|clinical summary|health brief)\b|डॉक्टर.*नोट", command, re.I)
+                or location == "doctor"
+                and re.search(r"\b(?:it|this|note|pdf)\b", command, re.I)
+            ):
+                note = await doctor_note.latest(self.c.store, self.user)
+                if not note:
+                    return "Open Doctor note and prepare your note before sending it."
+                if self.data.external_chat:
+                    return "Ask for the doctor note PDF from the Sakhi app."
+                file = await whatsapp_documents.note_file(self.c.store, note, self.user)
+                if not file:
+                    return None
+                label = "doctor note PDF"
+            elif not body and (
+                re.search(r"\b(?:benefits|schemes|yojana)\b|योजना", command, re.I) or location == "benefits"
+            ):
+                body = benefits.message(self.user) or ""
+                label = "list of benefits"
+            elif not body and self.data.document_draft and re.search(r"\b(?:it|this|draft|document)\b", command, re.I):
+                draft = self.data.document_draft
+                body = "\n\n".join(
+                    [
+                        draft.title,
+                        *[
+                            "\n".join(
+                                filter(
+                                    None,
+                                    [
+                                        section.heading,
+                                        section.text,
+                                        " | ".join(section.columns),
+                                        *[" | ".join(row) for row in section.rows],
+                                    ],
+                                )
+                            )
+                            for section in draft.sections
+                        ],
+                    ]
+                )
+                if len(body) > 8500:
+                    return "This draft is too long to send as a chat message. Download it from the document preview."
+                label = "current draft"
+            if file:
+                if self.data.external_chat:
+                    return "Ask for that attachment from the Sakhi app so I can send it to your linked WhatsApp."
+                status = await whatsapp_out.send_file(
+                    self.c.store,
+                    self.c.settings,
+                    self.user,
+                    file,
+                    accompanying_note="Here is your Sakhi doctor note." if label == "doctor note PDF" else None,
+                )
+                if status in {"failed", "undelivered"}:
+                    return "WhatsApp did not accept the attachment. Send Sakhi a WhatsApp message, then try again."
+                return f"I submitted your {label} to WhatsApp."
             if not body:
-                return "I couldn't find anything to send yet. Tell me a little more about your health first."
+                return "What would you like me to send to your WhatsApp?"
+            if self.data.external_chat:
+                return body
             await whatsapp_out.send(self.c.store, self.c.settings, self.user, body)
         except whatsapp_out.NotLinked:
-            return (
-                "Your WhatsApp is not linked yet. Open your profile and tap Link WhatsApp, "
-                "then send Sakhi one message there, and I can send it."
-            )
-        except (httpx.HTTPError, ProviderUnavailable, ProviderNotConfigured):
-            return "I couldn't send it right now. Please try again in a minute."
-        label = "doctor note" if what == "doctor_note" else "list of benefits"
-        return f"Done. I've sent your {label} to your WhatsApp."
+            return "Link WhatsApp in Profile and send Sakhi a message there first. Then ask me again."
+        except (httpx.HTTPError, ValueError):
+            return "I couldn't verify the WhatsApp send. Check your chat, or message Sakhi there and try again."
+        return f"I submitted your {label} to WhatsApp."
 
     def _profile_line(self) -> str:
         user = self.user
