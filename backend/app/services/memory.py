@@ -84,3 +84,48 @@ Items: {items}"""
 async def remember_opener(store: DocumentStore, user: Doc, text: str) -> None:
     message = {"id": new_id("msg"), "user_id": user["id"], "role": "assistant", "text": text, "ts": time.time()}
     await store.put("messages", message)
+
+
+SUMMARIES = "conversation_summaries"
+SUMMARY = """Update a private running summary of a woman's earlier conversations with Sakhi, a women's health
+assistant. Keep under 150 words, plain English, third person. Keep only what helps future care: health worries
+and since when, what she tried, what she decided, family or money barriers, preferences, people she named.
+Drop greetings and small talk. Never add facts that are not in the text. Output only the summary."""
+_running: set[asyncio.Task[None]] = set()
+
+
+async def summary(store: DocumentStore, user_id: str) -> str | None:
+    found = await store.get(SUMMARIES, user_id)
+    return found.get("text") if found else None
+
+
+async def refresh_summary(store: DocumentStore, groq: object, model: str, user_id: str) -> None:
+    rows = sorted(await store.find("messages", user_id=user_id, limit=60), key=lambda m: m.get("ts", 0))
+    if len(rows) < 40:
+        return
+    found = await store.get(SUMMARIES, user_id) or {}
+    if rows[-30].get("ts", 0) <= found.get("upto", 0):
+        return
+    older = rows[:-16]
+    lines = "\n".join(f"{m['role']}: {m['text'][:300]}" for m in older)
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SUMMARY},
+            {"role": "user", "content": f"Current summary: {found.get('text') or 'none'}\n\nConversation:\n{lines}"},
+        ],
+        "temperature": 0.2,
+        "max_completion_tokens": 400,
+    }
+    try:
+        text = (await groq.complete(payload)).strip()
+    except Exception:
+        return
+    if text:
+        await store.put(SUMMARIES, {"id": user_id, "text": text[:1200], "upto": older[-1].get("ts", 0)})
+
+
+def schedule_summary(store: DocumentStore, groq: object, model: str, user_id: str) -> None:
+    task = asyncio.create_task(refresh_summary(store, groq, model, user_id))
+    _running.add(task)
+    task.add_done_callback(_running.discard)

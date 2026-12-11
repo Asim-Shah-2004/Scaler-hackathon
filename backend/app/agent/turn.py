@@ -1050,10 +1050,12 @@ class Turn:
 
     async def _memory(self) -> Doc:
         snapshot = await self.snapshot_task
-        found, notes = await asyncio.gather(
-            memory.facts(self.c.store, self.user, snapshot), memory.recent_notes(self.c.store, self.user)
+        found, notes, earlier = await asyncio.gather(
+            memory.facts(self.c.store, self.user, snapshot),
+            memory.recent_notes(self.c.store, self.user),
+            memory.summary(self.c.store, self.user["id"]),
         )
-        return {"you_remember": found, "saved_before": notes}
+        return {"you_remember": found, "saved_before": notes, **({"earlier_conversations": earlier} if earlier else {})}
 
     async def _health_record(self) -> Doc:
         snapshot = await home.snapshot(self.c.store, self.user)
@@ -1639,6 +1641,8 @@ class Turn:
                 yield {"type": "card", "card": card}
 
     async def _remember(self, reply: str) -> None:
+        if reply and not self.data.external_chat:
+            memory.schedule_summary(self.c.store, self.c.groq, self.c.settings.llm_model, self.user["id"])
         if reply:
             await self.c.store.put(
                 "messages",
