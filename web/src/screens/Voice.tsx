@@ -7,6 +7,7 @@ import { InsightPanel } from '../components/InsightPanel'
 import { GlancePanel } from '../components/GlancePanel'
 import { VisualPanel } from '../components/VisualPanel'
 import { MatchPanel } from '../components/MatchPanel'
+import { CarePathPanel } from '../components/CarePathPanel'
 import { Orb } from '../components/Orb'
 import { PlanPanel } from '../components/PlanPanel'
 import { VapiCall } from '../components/VapiCall'
@@ -26,7 +27,7 @@ function useTimer() {
 
 export function Voice({ seed, welcome = false }: { seed?: string; welcome?: boolean }) {
   const { route, t, language, profile, config, close, open, refresh } = useApp()
-  const { convo, active, begin, end: endSession, uploadKind, closeUpload, documentDraft, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, plan, setPlan, closeInsight, onUi } = useVoiceSession()
+  const { convo, active, begin, end: endSession, uploadKind, closeUpload, documentDraft, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, carePath, closeCarePath, plan, setPlan, closeInsight, onUi } = useVoiceSession()
   const started = useRef(false)
   const clock = useTimer()
   const [typing, setTyping] = useState(false)
@@ -93,8 +94,8 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
   const inlineTool = useRef<HTMLDivElement>(null)
   const hasDocument = Boolean(documentDraft)
   useEffect(() => {
-    if (uploadKind || documentDraft || insight || glance || visual || match || plan) inlineTool.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  }, [uploadKind, hasDocument, insight?.topic, glance, visual, match?.id, plan?.id])
+    if (uploadKind || documentDraft || insight || glance || visual || match || carePath || plan) inlineTool.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [uploadKind, hasDocument, insight?.topic, glance, visual, match?.id, carePath, plan?.id])
 
   const cardList = useRef<HTMLDivElement>(null)
   const lastCard = cards.at(-1)?.id
@@ -158,9 +159,10 @@ export function Voice({ seed, welcome = false }: { seed?: string; welcome?: bool
             {cards.map((item) => (item.kind === 'card' ? <ActionCard key={item.id} card={item.card} onDecide={convo.decide} compact /> : null))}
           </div>
         )}
-        {(uploadKind || documentDraft || insight || glance || visual || match || plan) && <div className="voice-inline-tool" ref={inlineTool}>
+        {(uploadKind || documentDraft || insight || glance || visual || match || carePath || plan) && <div className="voice-inline-tool" ref={inlineTool}>
           {plan && <PlanPanel plan={plan} onPlan={setPlan} onMeals={() => void onUi({ type: 'navigate', screen: 'nutrition' })} />}
           {visual && <VisualPanel visual={visual} onClose={closeVisual} onStep={(text) => void convo.send({ text })} />}
+          {carePath && <CarePathPanel path={carePath} onClose={closeCarePath} onStep={(text) => void convo.send({ text })} />}
           {match && <MatchPanel match={match} onClose={closeMatch} />}
           {glance && <GlancePanel glance={glance} onClose={closeGlance} onStep={(text) => void convo.send({ text })} onOpen={(screen) => void onUi({ type: 'navigate', screen } as Parameters<typeof onUi>[0])} />}
           {insight && <InsightPanel insight={insight} onClose={closeInsight} onStep={(text) => void convo.send({ text })} />}

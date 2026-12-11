@@ -319,6 +319,30 @@ export interface Visual {
   next: { label: string; say: string }[]
 }
 
+export interface CarePose {
+  id: string
+  name: string
+  sanskrit: string
+  hold: string
+  minutes: number
+  steps: string[]
+  benefit: string
+  caution?: string | null
+}
+
+export interface CarePath {
+  concern: string
+  focus: 'all' | 'yoga' | 'remedies' | 'food'
+  title: string
+  remedies: string[]
+  eat: string[]
+  limit: string[]
+  yoga: { minutes: number; poses: CarePose[]; skipped: string[]; why_skipped?: string | null }
+  doctor_if: string[]
+  specialty: string
+  meal_goal: string
+}
+
 export interface CareMatch {
   id: string
   concern: string
@@ -374,6 +398,7 @@ export type UiAction =
   | ({ type: 'show_glance' } & Glance)
   | ({ type: 'show_visual' } & Visual)
   | { type: 'show_match'; match: CareMatch }
+  | ({ type: 'show_care_path' } & CarePath)
   | { type: 'draft_provider_message'; draft: string }
   | { type: 'open_care_summary' }
   | { type: 'find_providers'; specialty: ProviderSpecialty; city?: string | null }

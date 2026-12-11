@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApp } from '../state'
 import { haptic } from './haptics'
 import { confirmationText, markConfirmation, pendingConfirmation } from './clinicConfirmation'
-import type { CareMatch, CarePlan, DocumentDraft, DocumentKind, Glance, Insight, Profile, UiAction, Visual } from './types'
+import type { CareMatch, CarePath, CarePlan, DocumentDraft, DocumentKind, Glance, Insight, Profile, UiAction, Visual } from './types'
 import { useConversation } from './useConversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -28,6 +28,8 @@ interface Session {
   closeVisual: () => void
   match?: CareMatch
   closeMatch: () => void
+  carePath?: CarePath
+  closeCarePath: () => void
   plan?: CarePlan
   setPlan: (plan?: CarePlan) => void
   closeInsight: () => void
@@ -59,7 +61,9 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   const closeVisual = useCallback(() => setVisual(undefined), [])
   const [match, setMatch] = useState<CareMatch>()
   const closeMatch = useCallback(() => setMatch(undefined), [])
-  const clearPanels = useCallback(() => { setInsight(undefined); setGlance(undefined); setVisual(undefined); setMatch(undefined); setPlan(undefined) }, [])
+  const [carePath, setCarePath] = useState<CarePath>()
+  const closeCarePath = useCallback(() => setCarePath(undefined), [])
+  const clearPanels = useCallback(() => { setInsight(undefined); setGlance(undefined); setVisual(undefined); setMatch(undefined); setPlan(undefined); setCarePath(undefined) }, [])
   const closeInsight = useCallback(() => setInsight(undefined), [])
   const setDocumentDraft = useCallback((draft?: DocumentDraft) => {
     documentRef.current = draft
@@ -105,6 +109,12 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
         const { type: _, ...rest } = action
         clearPanels()
         setVisual(rest)
+        return
+      }
+      if (action.type === 'show_care_path') {
+        const { type: _, ...rest } = action
+        clearPanels()
+        setCarePath(rest)
         return
       }
       if (action.type === 'show_match') {
@@ -201,8 +211,8 @@ export function VoiceSessionProvider({ children, onUi }: { children: ReactNode; 
   }, [convo.phase, end, active])
 
   const value = useMemo<Session>(
-    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, plan, setPlan, closeInsight }),
-    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, plan, closeInsight],
+    () => ({ convo, active, begin, end, onUi: handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, carePath, closeCarePath, plan, setPlan, closeInsight }),
+    [convo, active, begin, end, handleUi, documentDraft, getDocument, setDocumentDraft, uploadKind, closeUpload, insight, glance, closeGlance, visual, closeVisual, match, closeMatch, carePath, closeCarePath, plan, closeInsight],
   )
   const label = { idle: t.statusIdle, listening: t.statusListening, thinking: t.statusThinking, speaking: t.statusSpeaking }
   return <Context.Provider value={value}>
