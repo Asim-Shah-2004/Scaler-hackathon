@@ -307,6 +307,8 @@ export interface PlanStep {
   status: 'done' | 'calling' | 'ready' | 'sending' | 'skipped' | 'failed'
   draft?: string
   goal?: string
+  slot?: string
+  times?: string[]
 }
 
 export interface CarePlan {
