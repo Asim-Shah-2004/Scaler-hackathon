@@ -108,16 +108,14 @@ export function Chat({ seed, tour, tourId, onFeature }: {
 
   const photoInput = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
-  const [photoPreview, setPhotoPreview] = useState<string>()
-  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
   const sharePhoto = async (file: File | undefined) => {
     if (!file || reading) return
-    setPhotoPreview(URL.createObjectURL(file))
+    const preview = URL.createObjectURL(file)
     const question = draft.trim()
     setDraft('')
     setReading(true)
     setShowHub(false)
-    convo.addExchange(question || t.photoShared, '', [])
+    convo.addExchange(question || t.photoShared, '', [], preview)
     try {
       let image = await shrink(file, 1200, 0.72)
       if (image.size > 600_000) image = await shrink(file, 900, 0.62)
@@ -198,7 +196,8 @@ export function Chat({ seed, tour, tourId, onFeature }: {
             if (item.kind === 'card') return <ActionCard key={item.id} card={item.card} onDecide={decide} compact />
             if (item.kind === 'user')
               return (
-                <div key={item.id} className={`msg-user ${item.past ? 'past' : ''}`}>
+                <div key={item.id} className={`msg-user ${item.past ? 'past' : ''}${item.image ? ' with-photo' : ''}`}>
+                  {item.image && <img className="msg-photo" src={item.image} alt={t.documentPreview} />}
                   {item.text}
                 </div>
               )
@@ -267,9 +266,6 @@ export function Chat({ seed, tour, tourId, onFeature }: {
         </div>
         <MiniVoice docked />
         <div className="composer">
-          {photoPreview && <button type="button" className="chat-photo-preview private" onClick={() => setPhotoPreview(undefined)} aria-label={t.back}>
-            <img src={photoPreview} alt={t.documentPreview} />
-          </button>}
           <input
             ref={photoInput}
             type="file"

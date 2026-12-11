@@ -15,7 +15,7 @@ import type { Card, DocumentDraft, Profile, TurnEvent, UiAction } from './types'
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
 export type Item =
-  | { id: string; kind: 'user'; text: string; past?: boolean }
+  | { id: string; kind: 'user'; text: string; past?: boolean; image?: string }
   | { id: string; kind: 'assistant'; text: string; past?: boolean }
   | { id: string; kind: 'card'; card: Card }
   | { id: string; kind: 'notice'; text: string; retry?: boolean }
@@ -33,7 +33,7 @@ interface Options {
   getGlance?: () => string | undefined
 }
 
-type Input = { audio?: Blob; text?: string; local?: boolean }
+type Input = { audio?: Blob; text?: string; local?: boolean; retried?: boolean }
 
 let counter = 0
 const key = () => `i${(counter += 1)}`
@@ -207,7 +207,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       lastInput.current = input
       player.current.reset()
       setPhase('thinking')
-      if (input.text) {
+      if (input.text && !input.retried) {
         setHeard(input.text)
         setItems((list) => [...list, { id: key(), kind: 'user', text: input.text! }])
       }
@@ -219,6 +219,8 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
       let skippedNavigation = false
       let cycleSaveConfirmed = false
       let confirmedRequest = requestedPage(input.text)
+      let heardText = ''
+      let retryText = ''
       const suppressedAudio = new Set<number>()
       const getCurrentView = context.current.getView
       const view = getCurrentView?.()
@@ -332,7 +334,13 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
           if (event.type === 'text') window.clearTimeout(deadline)
           if (event.type === 'transcript') {
             if (input.text) continue
+            heardText = event.text
             confirmedRequest = requestedPage(event.text)
+          }
+          if (event.type === 'error' && event.code === 'llm_unavailable' && !input.retried && !spoke && (input.text || heardText)) {
+            retryText = input.text || heardText
+            ended = true
+            continue
           }
           if (event.type === 'audio' || event.type === 'error') window.clearTimeout(filler)
           if (event.type === 'text') {
@@ -406,6 +414,7 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
         window.clearTimeout(deadline)
       }
       if (controller.signal.aborted) return
+      if (retryText) return send({ text: retryText, retried: true })
       if (spoke && speak) player.current.finish()
       else {
         player.current.reset()
@@ -660,10 +669,10 @@ export function useConversation({ language, t, speak, realtime, preloadFillers, 
     })
   }, [])
 
-  const addExchange = useCallback((said: string, reply: string, cards: Card[]) => {
+  const addExchange = useCallback((said: string, reply: string, cards: Card[], image?: string) => {
     setItems((list) => [
       ...list,
-      ...(said ? [{ id: key(), kind: 'user' as const, text: said }] : []),
+      ...(said ? [{ id: key(), kind: 'user' as const, text: said, image }] : []),
       ...(reply ? [{ id: key(), kind: 'assistant' as const, text: reply }] : []),
       ...cards.map((card) => ({ id: key(), kind: 'card' as const, card })),
     ])
