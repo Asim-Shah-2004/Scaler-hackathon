@@ -1135,15 +1135,23 @@ class Turn:
                 "channel": "WhatsApp",
                 "emergency": self.flagged,
             }
-        system = {"role": "system", "content": prompt.system_prompt(self.language, context)}
+        recent = next((m["text"] for m in reversed(history) if m.get("role") == "user"), "")
+        modules = prompt.route(text, recent, context)
+        system = {"role": "system", "content": prompt.system_prompt(self.language, context, modules)}
         messages = [
             system,
-            *prompt.fit(prompt.history(history), len(system["content"]) + len(text)),
+            *prompt.fit(prompt.history(history), prompt.tokens(system["content"]) + prompt.tokens(text)),
             {"role": "user", "content": text},
         ]
         model = self.c.settings.llm_model
         options = prompt.model_options(model)
-        return {"model": model, "messages": messages, "temperature": 0.5, "max_completion_tokens": 1200, **options}
+        return {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.5,
+            "max_completion_tokens": prompt.REPLY_TOKENS,
+            **options,
+        }
 
     async def _send_whatsapp(self, text: str) -> AsyncIterator[Event]:
         line = await self._deliver_whatsapp(text)
