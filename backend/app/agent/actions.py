@@ -412,6 +412,27 @@ class RunPlan(_Action):
     send_whatsapp: bool = True
 
 
+class ShowCarePath(_Action):
+    type: Literal["show_care_path"]
+    concern: Literal[
+        "cramps",
+        "pcos",
+        "back_pain",
+        "stress",
+        "sleep",
+        "fatigue",
+        "menopause",
+        "bloating",
+        "irregular_periods",
+        "pregnancy",
+        "bones",
+        "thyroid",
+    ]
+    minutes: int = Field(30, ge=10, le=60)
+    on_period: bool = False
+    focus: Literal["all", "yoga", "remedies", "food"] = "all"
+
+
 class FindBestCare(_Action):
     type: Literal["find_best_care"]
     concern: str = Field(max_length=300)
@@ -434,6 +455,7 @@ class NewChat(_Action):
 
 UI_TYPES = (
     ShowInsight,
+    ShowCarePath,
     ShowGlance,
     ShowVisual,
     NewChat,
@@ -494,6 +516,7 @@ Action = Annotated[
     | MinimiseApp
     | ShowInsight
     | ShowGlance
+    | ShowCarePath
     | ShowVisual
     | FindBestCare
     | RunPlan

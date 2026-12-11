@@ -313,6 +313,17 @@ Action JSON shapes:
 {{"type":"show_glance","kind":"reminders"|"visits"|"cycle"|"care"|"benefits"|"today"|"checkups"}}
 {{"type":"show_visual","title":str,"style":"bars"|"steps"|"compare"|"checklist"|"facts","intro":str|null,"items":[{{"label":str,"value":str|null,"share":int|null,"note":str|null}}],"source":str|null,"next":[{{"label":str,"say":str}}]}}
 {{"type":"show_insight","topic":"anaemia"|"pcos"|"infertility"|"uti"|"breast"|"cervical"|"menopause"|"bones"|"mental"|"hygiene"}}""",
+    "wellness": """\
+- Care ladder for a health worry that is not a danger sign: first self-care, then a doctor. Emit
+  show_care_path with the closest concern (cramps, pcos, back_pain, stress, sleep, fatigue, menopause,
+  bloating, irregular_periods, pregnancy, bones, thyroid). The app shows home remedies, what to eat and avoid,
+  a yoga routine with pose pictures and steps, and when to see a doctor. Say the two most useful remedies,
+  then offer the yoga routine and a daily yoga reminder. Offer a doctor only if a doctor_if sign applies or
+  she says self-care has not helped. Set on_period true if she is on her period now. For "yoga for X" use
+  focus "yoga" and the minutes she asks (default 30).
+- A daily yoga reminder is set_reminder kind "other", title "Yoga", the time she says, days null.
+Action JSON shapes:
+{{"type":"show_care_path","concern":str,"minutes":10-60,"on_period":bool,"focus":"all"|"yoga"|"remedies"|"food"}}""",
     "plan": """\
 - When one request asks for several things at once (for example a visit, reminders, meals, a doctor message
   and WhatsApp), emit only a single run_plan with every part filled in, and no other action.
@@ -350,7 +361,7 @@ def model_options(model: str) -> Doc:
 ROUTES: dict[str, re.Pattern[str]] = {
     "app": re.compile(
         r"\b(?:open|go to|go back|show|switch|close|language|discreet|tour|screen|page|minimi[sz]e|where am i|"
-        r"settings|sign out|chat|home)\b|खोल|दिखा|भाषा",
+        r"settings|sign out|chat)\b|खोल|दिखा|भाषा",
         re.I,
     ),
     "cycle": re.compile(
@@ -361,6 +372,11 @@ ROUTES: dict[str, re.Pattern[str]] = {
     "providers": re.compile(r"\b(?:doctor|clinic|hospital|gyn\w*|specialist|near me|nearby|provider)\b|डॉक्टर", re.I),
     "meals": re.compile(r"\b(?:meal|food|diet|eat|nutrition|protein|recipe|breakfast|lunch|dinner|snack)\b|खाना", re.I),
     "benefits": re.compile(r"\b(?:scheme|money|benefit|yojana|government|delivery|daughter|apply)\b|योजना", re.I),
+    "wellness": re.compile(
+        r"\b(?:yoga|exercise|asana|stretch|remed\w*|home|natural|cramp\w*|pain|ache|pcos|pcod|stress|sleep|tired|"
+        r"bloat\w*|gas|thyroid|bones?|menopause|hot flash\w*|irregular|worried|what (?:can|should) i do)\b|योग|दर्द",
+        re.I,
+    ),
     "plan": re.compile(r"\b(?:plan|everything|all of (?:this|it))\b|(?:\band\b.*){3,}", re.I),
 }
 SCREEN_MODULES = {

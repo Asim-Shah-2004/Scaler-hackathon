@@ -569,7 +569,8 @@ def tour_action(text: str, touring: bool, step: int | None = None, total: int | 
             return act.Navigate(type="navigate", screen="chat", tour="end")
     if (
         re.search(
-            r"\b(?:what (?:can (?:i|we|you) (?:do|help)|does (?:this|the) app do)|"
+            r"^(?:so |okay |ok )?what can (?:i|we|you) (?:do|help with)(?: (?:here|in this app|with this app))?$|"
+            r"\b(?:what can (?:i|we|you) do (?:in|with) (?:this|the) app|what does (?:this|the) app do|"
             r"show (?:me )?(?:your|the|all) features|"
             r"(?:app|feature) tour|how (?:can|do) i use (?:this|the) app)\b|इस ऐप में क्या|ऐप के फीचर",
             words,
@@ -856,6 +857,46 @@ def open_glance(text: str, glance: str | None, screens: dict[str, str]) -> act.N
     if glance in screens and OPEN_IT.search(text.strip()):
         return act.Navigate(type="navigate", screen=screens[glance])  # type: ignore[arg-type]
     return None
+
+
+CARE_CONCERNS = (
+    ("menopause", r"menopause|hot flash|night sweat"),
+    ("pcos", r"\bpco[sd]\b|polycystic"),
+    ("thyroid", r"thyroid"),
+    ("irregular_periods", r"irregular (?:period|cycle)|periods? (?:are|is|keep) (?:irregular|late|early)"),
+    ("cramps", r"cramp|period pain|periods? (?:hurt|pain)|painful periods?|pain (?:in|during) (?:my )?periods?"),
+    ("back_pain", r"back ?(?:pain|ache|hurts)|lower back"),
+    ("bloating", r"bloat|\bgas\b|acidity|indigestion|constipat"),
+    ("sleep", r"can'?t sleep|cannot sleep|insomnia|sleep (?:badly|problem)|trouble sleeping|awake at night"),
+    ("stress", r"stress|anxious|anxiety|tense|overthink|racing"),
+    ("fatigue", r"tired|exhausted|no energy|fatigue|weak(?:ness)?\b"),
+    ("bones", r"\bbones?\b|joint pain|knee pain|osteopor"),
+)
+CARE_INTENT = re.compile(
+    r"what (?:can|should|do) i do|how (?:can|do|should) i (?:reduce|stop|ease|manage|fix|help|feel)|remed|home|"
+    r"natural|yoga|exercise|routine|stretch|tips|relief|help me|can'?t sleep|cannot sleep|without (?:medicine|tablets)",
+    re.I,
+)
+CARE_SKIP = re.compile(r"\b(?:doctor|clinic|hospital|book|appointment|gyn\w*|specialist)\b", re.I)
+
+
+def care_request(text: str, pregnant: bool = False) -> act.ShowCarePath | None:
+    if CARE_SKIP.search(text) or not CARE_INTENT.search(text):
+        return None
+    concern = next((name for name, pattern in CARE_CONCERNS if re.search(pattern, text, re.I)), None)
+    if concern is None and pregnant and re.search(r"yoga|exercise", text, re.I):
+        concern = "pregnancy"
+    if concern is None:
+        return None
+    minutes = re.search(r"(\d{2})\s*(?:-|to)?\s*(?:\d{2}\s*)?min", text)
+    focus = "yoga" if re.search(r"yoga|exercise|routine|stretch|asana", text, re.I) else "all"
+    return act.ShowCarePath(
+        type="show_care_path",
+        concern=concern,
+        minutes=min(60, max(10, int(minutes.group(1)))) if minutes else 30,
+        on_period=bool(re.search(r"\b(?:on|during) my periods?\b|period (?:started|is on)", text, re.I)),
+        focus=focus,
+    )
 
 
 def detect(text: str) -> list[act.Action]:

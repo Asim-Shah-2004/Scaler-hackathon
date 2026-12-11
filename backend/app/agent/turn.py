@@ -17,7 +17,7 @@ from app.agent import actions as act
 from app.agent import commands, fastpath, prompt
 from app.agent.splitter import ReplySplitter
 from app.core.ids import new_id
-from app.domain import insights, safety
+from app.domain import insights, safety, yoga
 from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
 from app.services import (
     benefits,
@@ -545,6 +545,7 @@ class Turn:
                 return
             if (
                 commands.SYMPTOM.search(text)
+                and not (self.screen == "voice" and commands.care_request(text))
                 and not (visible_screen == "workspace" and self.data.workspace_panel == "body")
                 and not await self._said_earlier(text)
             ):
@@ -695,8 +696,11 @@ class Turn:
         opened = commands.open_glance(text, self.data.glance, glance.SCREENS)
         if not opened and self.screen == "voice" and self.user.get("gender") != "male":
             opened = commands.glance_request(text)
+        if not opened and self.screen == "voice" and self.user.get("gender") != "male" and not flag:
+            opened = commands.care_request(text, bool(self.user.get("pregnant")))
         quick = [opened] if opened else [edit] if edit else commands.detect(text)
-        for action in [] if self.compound or self.read_only or authoring else quick:
+        care = isinstance(opened, act.ShowCarePath)
+        for action in [] if (self.compound and not care) or self.read_only or authoring else quick:
             if self.setup_wait and not isinstance(action, (act.SetLanguage, act.SetDiscreet, act.EndConversation)):
                 continue
             if self.data.external_chat and not isinstance(action, act.UI_TYPES):
@@ -1474,6 +1478,12 @@ class Turn:
             payload, self.user = await ui.apply(self.c.store, self.user, action)
         if payload is not None and isinstance(action, act.ShowInsight):
             payload = {"type": "show_insight", **insights.card(action.topic)}
+        if payload is not None and isinstance(action, act.ShowCarePath):
+            payload = {
+                "type": "show_care_path",
+                "focus": action.focus,
+                **yoga.care_path(action.concern, self.user, action.minutes, action.on_period),
+            }
         if payload is not None and isinstance(action, act.ShowGlance):
             payload = {"type": "show_glance", **await glance.build(self.c.store, self.user, action.kind)}
         if payload is None:
