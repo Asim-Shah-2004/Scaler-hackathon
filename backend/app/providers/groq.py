@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -9,6 +10,7 @@ from app.providers.errors import ProviderNotConfigured, ProviderUnavailable
 from app.providers.keypool import KeyPool
 
 BASE_URL = "https://api.groq.com/openai/v1"
+logger = logging.getLogger(__name__)
 RETRYABLE = {401, 403, 408, 409, 413, 429, 500, 502, 503, 504}
 
 
@@ -92,7 +94,11 @@ class Groq:
                     result = response.json()["choices"][0]["message"].get("content")
                     if isinstance(result, str) and result:
                         return result
+                elif "json_validate_failed" in response.text and "response_format" in payload:
+                    payload = {name: value for name, value in payload.items() if name != "response_format"}
+                    continue
                 elif response.status_code not in RETRYABLE:
+                    logger.warning("Groq structured %s: %s", response.status_code, response.text[:200])
                     break
             except (httpx.TransportError, ValueError, KeyError, IndexError):
                 pass

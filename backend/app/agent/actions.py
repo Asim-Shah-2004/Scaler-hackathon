@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_validator
 
 from app.domain.cycle_diary import CycleDay
 
@@ -191,6 +191,24 @@ class DocumentSection(BaseModel):
     columns: list[Annotated[str, Field(max_length=70)]] = Field(default_factory=list, max_length=3)
     rows: list[list[Annotated[str, Field(max_length=160)]]] = Field(default_factory=list, max_length=12)
 
+    @model_validator(mode="before")
+    @classmethod
+    def fold_wide_tables(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+
+        def fold(cells: object) -> object:
+            if not isinstance(cells, list) or len(cells) <= 3:
+                return cells
+            return [*cells[:2], " · ".join(str(cell) for cell in cells[2:])]
+
+        columns, rows = data.get("columns") or [], data.get("rows") or []
+        return {
+            **data,
+            "columns": fold(columns),
+            "rows": [fold(row) for row in rows][:12] if isinstance(rows, list) else rows,
+        }
+
     @field_validator("rows")
     @classmethod
     def row_width(cls, rows: list[list[str]]) -> list[list[str]]:
@@ -202,6 +220,11 @@ class DocumentSection(BaseModel):
 class DocumentDraft(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     sections: list[DocumentSection] = Field(min_length=1, max_length=6)
+
+    @model_validator(mode="before")
+    @classmethod
+    def unwrap(cls, data: object) -> object:
+        return data[0] if isinstance(data, list) and len(data) == 1 else data
 
 
 class DraftDocument(_Action):
