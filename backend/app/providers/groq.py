@@ -14,6 +14,17 @@ logger = logging.getLogger(__name__)
 RETRYABLE = {401, 403, 408, 409, 413, 429, 500, 502, 503, 504}
 
 
+class TooLarge(ProviderUnavailable):
+    pass
+
+
+def shrink(payload: dict[str, Any]) -> dict[str, Any]:
+    messages = payload["messages"]
+    rules, _, context = messages[0]["content"].partition("\n\nContext:\n")
+    system = {**messages[0], "content": f"{rules}\n\nContext:\n{context[:2500]}" if context else rules}
+    return {**payload, "messages": [system, messages[-1]], "max_completion_tokens": 700}
+
+
 class Groq:
     def __init__(self, keys: list[str], max_attempts: int = 4, fallback_model: str = "") -> None:
         self.pool = KeyPool(keys)
@@ -44,7 +55,14 @@ class Groq:
         for index, model in enumerate(models):
             started = False
             try:
-                async for delta in self._stream_model({**payload, "model": model}):
+                try:
+                    async for delta in self._stream_model({**payload, "model": model}):
+                        started = True
+                        yield delta
+                    return
+                except TooLarge:
+                    logger.warning("Groq request too large, retrying smaller")
+                async for delta in self._stream_model({**shrink(payload), "model": model}):
                     started = True
                     yield delta
                 return
@@ -64,6 +82,8 @@ class Groq:
                     if response.status_code != 200:
                         await response.aread()
                         self._penalize(key, response)
+                        if response.status_code == 413 and "Request too large" in response.text:
+                            raise TooLarge(response.text[:200])
                         if response.status_code in RETRYABLE:
                             last = f"{response.status_code} {response.text[:200]}"
                             continue
